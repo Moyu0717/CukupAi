@@ -73,3 +73,8 @@ begin
    where user_id = auth.uid();
   return r;
 end $$;
+
+-- Keep-alive for the free tier: a tiny real query the daily cron can call without signing in.
+create or replace function ping() returns integer
+language sql stable security invoker as $$ select count(*)::integer from (select 1 from profiles limit 1) t $$;
+grant execute on function ping() to anon;

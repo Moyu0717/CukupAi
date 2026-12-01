@@ -64,6 +64,7 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | POST | `/api/chat` | Talk to Milo → proposed actions or a simulation |
 | POST | `/api/actions/:id/confirm` · `/reject` | Confirm or reject Milo's proposal |
 | POST | `/api/transcribe` | Audio (`audio` form field) → text |
+| GET | `/api/cron/keepalive` | Daily Vercel Cron ping so the free Supabase project is never paused |
 | POST | `/api/demo/reset` | Reload demo numbers (only when `ALLOW_DEMO_RESET=1`) |
 
 ## Known limitations
