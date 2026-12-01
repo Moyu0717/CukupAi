@@ -28,3 +28,4 @@
 - 00:30 新增 `mobile/`：Expo SDK 58 原生 app 骨架（expo-router、TypeScript、网页版的配色和插图）。页面包括登录（邮箱+密码）、onboarding（含州）、首页（今天还能花、生命线图、即将到来的事件/生日/假期）、Milo 文字聊天 + 确认卡片、What-if + 时间倒流、记账（含通知来的待确认）、Planner（计划、生日、学术日历贴文字识别、公共假期）、设置（常驻通知开关、通知自动入账、模拟通知、登出、删除数据）。常驻通知已接（Android 锁屏可见）。tsc 通过，`expo export -p android` 打包成功。未在手机上实测。
 - 待办：语音、widget、真实读通知、后台刷新（需要在 celine 电脑上编译测试）。
 - 00:35 web 的 tsconfig 排除 mobile/，加 .vercelignore，避免 Vercel 编译网页时去检查手机代码（上一个 commit 的 Vercel 部署可能失败，旧版本不受影响）。next build 通过。
+- 02:00 celine 跑了 migration 002。在她电脑上 git pull 到 d975261（本地 package-lock 的改动先 stash 了），用线上环境跑 smoke：26/26 全部通过（含 12 项 v2：州、生日预留、日历、今日额度、时间倒流、通知解析和确认、OTP 忽略、假期 feed、删除数据）。m4a 语音还没测（没有 m4a 文件）。
