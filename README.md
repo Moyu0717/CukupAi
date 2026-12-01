@@ -17,7 +17,7 @@ CukupAI helps university students in Malaysia see how many days their money will
 - **Confirm before write.** Nothing reaches the database until the user confirms it on screen.
 - **Ask, don't guess.** If a date, amount or payment status is missing, Milo asks.
 - **Pending ≠ cash.** Expected money is used only in clearly labelled scenarios.
-- **Privacy.** Row-level security isolates each user's data. No bank passwords, no payments, no transfers.
+- **Privacy.** Row-level security isolates each user's data, and users can wipe their own data (`DELETE /api/me`). No bank passwords, no payments, no transfers.
 
 ## AI models
 
@@ -65,7 +65,14 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | POST | `/api/actions/:id/confirm` · `/reject` | Confirm or reject Milo's proposal |
 | POST | `/api/transcribe` | Audio (`audio` form field) → text |
 | GET | `/api/cron/keepalive` | Daily Vercel Cron ping so the free Supabase project is never paused |
+| DELETE | `/api/me` | Delete all of my financial data |
 | POST | `/api/demo/reset` | Reload demo numbers (only when `ALLOW_DEMO_RESET=1`) |
+
+## Frontend integration
+
+- `client/cukup-api.ts`: a typed, framework-free client for every endpoint. Copy it into the frontend.
+- `mocks/*.json`: sample responses (state, what-if, chat) generated from the real engine, so the UI can be built before signing in.
+- CORS: `localhost:3000` and `localhost:5173` are allowed; add other frontend origins in `ALLOWED_ORIGINS`.
 
 ## Known limitations
 
