@@ -1,0 +1,59 @@
+// Milo answers in the user's language (ILMUcode review #14). Fixed strings for when the model
+// isn't the one talking: clarifying questions and fallbacks.
+export type Lang = "zh" | "ms" | "en";
+
+const MALAY = /\b(saya|aku|tak|tidak|duit|beli|berapa|hari ini|semalam|bayar|belanja|kawan|makan|boleh|nak|untuk|dengan|minggu)\b/i;
+
+export function detectLang(text: string): Lang {
+  if (/[一-鿿]/.test(text)) return "zh";
+  if (MALAY.test(text)) return "ms";
+  return "en";
+}
+
+type Strings = {
+  noReceivable: (who: string) => string;
+  manyReceivables: (list: string) => string;
+  confirmDetail: (msg: string) => string;
+  shortfall: (date: string) => string;
+  canSpend: (rm: number) => string;
+  rewindWhich: string;
+  rewindNotFound: (q: string) => string;
+  sayAgain: string;
+  confirmCards: string;
+};
+
+export const T: Record<Lang, Strings> = {
+  zh: {
+    noReceivable: (w) => `我找不到「${w}」的待收款。是谁还你钱呢？`,
+    manyReceivables: (l) => `有好几笔：${l}。是哪一笔？`,
+    confirmDetail: (m) => `我需要再确认一下：${m}`,
+    shortfall: (d) => `这样的话，你可能在 ${d} 开始缺钱。`,
+    canSpend: (rm) => `这样做之后，你还有 RM${rm} 可以额外使用。`,
+    rewindWhich: "你想倒流哪一笔开销呢？例如「上周的奶茶」。",
+    rewindNotFound: (q) => `我在记录里找不到「${q}」的开销。`,
+    sayAgain: "嗯？可以再说一次吗？",
+    confirmCards: "帮你整理好了，确认一下？",
+  },
+  ms: {
+    noReceivable: (w) => `Saya tak jumpa hutang daripada "${w}". Siapa yang bayar balik?`,
+    manyReceivables: (l) => `Ada beberapa: ${l}. Yang mana satu?`,
+    confirmDetail: (m) => `Saya perlu sahkan dulu: ${m}`,
+    shortfall: (d) => `Kalau begitu, duit anda mungkin tak cukup mulai ${d}.`,
+    canSpend: (rm) => `Selepas itu, anda masih boleh belanja RM${rm} lagi.`,
+    rewindWhich: 'Perbelanjaan mana yang anda nak "undur masa"? Contoh: "bubble tea minggu lepas".',
+    rewindNotFound: (q) => `Saya tak jumpa perbelanjaan "${q}" dalam rekod.`,
+    sayAgain: "Hmm? Boleh ulang sekali lagi?",
+    confirmCards: "Dah siap, sila sahkan.",
+  },
+  en: {
+    noReceivable: (w) => `I can't find money owed by "${w}". Who paid you back?`,
+    manyReceivables: (l) => `There are a few: ${l}. Which one?`,
+    confirmDetail: (m) => `Let me check one thing: ${m}`,
+    shortfall: (d) => `If you do that, you may run short from ${d}.`,
+    canSpend: (rm) => `After that, you can still spend RM${rm} extra.`,
+    rewindWhich: 'Which spending do you want to rewind? For example "bubble tea last week".',
+    rewindNotFound: (q) => `I can't find any "${q}" spending in your records.`,
+    sayAgain: "Sorry, could you say that again?",
+    confirmCards: "Here you go, please confirm.",
+  },
+};

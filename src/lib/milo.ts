@@ -6,6 +6,7 @@ import type { Scenario } from "./lifeline";
 import { toRM, toSen } from "./money";
 import { createEvent, createReceivable, findDuplicate, recordTransaction, settleReceivable } from "./ops";
 import { findRewindTransactions, rewind } from "./rewind";
+import { detectLang, T, type Lang } from "./lang";
 import { check } from "./supabase";
 import { TOOLS, WRITE_TOOLS, type WriteTool } from "./tools";
 import { eventArgs, receivableArgs, transactionArgs, type EventArgs, type ReceivableArgs, type TransactionArgs } from "./validate";
@@ -53,7 +54,8 @@ ${owed}`;
 }
 
 /** Validate one write tool call from the model. Returns the checked args, or a question to ask the user. */
-export function propose(s: Snapshot, name: WriteTool, raw: Record<string, unknown>): ProposedArgs | { ask: string } {
+export function propose(s: Snapshot, name: WriteTool, raw: Record<string, unknown>, lang: Lang = "en"): ProposedArgs | { ask: string } {
+  const t = T[lang];
   try {
     switch (name) {
       case "record_transaction":
@@ -65,8 +67,8 @@ export function propose(s: Snapshot, name: WriteTool, raw: Record<string, unknow
       case "settle_receivable": {
         const who = String(raw.who ?? "").trim().toLowerCase();
         const matches = s.receivables.filter((r) => who && (r.who.toLowerCase().includes(who) || who.includes(r.who.toLowerCase())));
-        if (matches.length === 0) return { ask: `我找不到「${raw.who ?? ""}」的待收款。是谁还你钱呢？` };
-        if (matches.length > 1) return { ask: `有好几笔：${matches.map((m) => m.who).join("、")}。是哪一笔？` };
+        if (matches.length === 0) return { ask: t.noReceivable(String(raw.who ?? "")) };
+        if (matches.length > 1) return { ask: t.manyReceivables(matches.map((m) => m.who).join(", ")) };
         const r = matches[0];
         const outstanding = r.amount_sen - r.received_sen;
         const amount_sen = raw.amount == null ? outstanding : Math.min(toSen(raw.amount, "amount"), outstanding);
@@ -74,7 +76,7 @@ export function propose(s: Snapshot, name: WriteTool, raw: Record<string, unknow
       }
     }
   } catch (err) {
-    if (err instanceof ApiError) return { ask: `我需要再确认一下：${err.message}` };
+    if (err instanceof ApiError) return { ask: t.confirmDetail(err.message) };
     throw err;
   }
 }
@@ -116,6 +118,7 @@ export function describeAction(a: ProposedArgs): Record<string, unknown> {
 }
 
 async function explainSimulation(question: string, facts: Record<string, unknown>): Promise<string> {
+  const t = T[detectLang(question)];
   try {
     const r = await chat({
       purpose: "explain",
@@ -134,12 +137,13 @@ async function explainSimulation(question: string, facts: Record<string, unknown
   }
   const sim = facts.simulated as { safe_to_spend: number; shortfall_date: string | null };
   return sim.shortfall_date
-    ? `这样的话，你可能在 ${sim.shortfall_date} 开始缺钱。`
-    : `这样做之后，你还有 RM${sim.safe_to_spend} 可以额外使用。`;
+    ? t.shortfall(sim.shortfall_date)
+    : t.canSpend(sim.safe_to_spend);
 }
 
 export async function handleChat(supabase: SupabaseClient, message: string, history: ChatTurn[] = []) {
   const snap = await loadSnapshot(supabase);
+  const lang = detectLang(message);
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt(snap) },
     ...history.slice(-10).map((h) => ({ role: h.role, content: h.content.slice(0, 1000) })),
@@ -187,9 +191,9 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
   if (rw) {
     const keyword = typeof rw.args.keyword === "string" ? rw.args.keyword : undefined;
     const category = typeof rw.args.category === "string" ? rw.args.category : undefined;
-    if (!keyword && !category) return { reply: "你想倒流哪一笔开销呢？例如「上周的奶茶」。", actions: [], simulation: null };
+    if (!keyword && !category) return { reply: T[lang].rewindWhich, actions: [], simulation: null };
     const txs = await findRewindTransactions(supabase, snap.today, { keyword, category, days: Number(rw.args.days) || 30 });
-    if (txs.length === 0) return { reply: `我在记录里找不到「${keyword ?? category}」的开销。`, actions: [], simulation: null };
+    if (txs.length === 0) return { reply: T[lang].rewindNotFound(String(keyword ?? category)), actions: [], simulation: null };
     const r = rewind(snap, txs);
     const facts = {
       kind: "rewind: what would be different if the user had NOT made these past purchases",
@@ -206,13 +210,13 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
   const questions: string[] = [];
   for (const call of result.tool_calls) {
     if (!(WRITE_TOOLS as readonly string[]).includes(call.name)) continue;
-    const p = propose(snap, call.name as WriteTool, call.args);
+    const p = propose(snap, call.name as WriteTool, call.args, lang);
     if ("ask" in p) questions.push(p.ask);
     else proposals.push(p);
   }
 
   if (questions.length) return { reply: questions[0], actions: [], simulation: null };
-  if (proposals.length === 0) return { reply: result.content?.trim() || "嗯？可以再说一次吗？", actions: [], simulation: null };
+  if (proposals.length === 0) return { reply: result.content?.trim() || T[lang].sayAgain, actions: [], simulation: null };
 
   const before = runLifeline(snap).safe_to_spend_sen;
   const after = runLifeline(applyToSnapshot(snap, proposals)).safe_to_spend_sen;
@@ -234,7 +238,7 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
   );
 
   return {
-    reply: result.content?.trim() || "帮你整理好了，确认一下？",
+    reply: result.content?.trim() || T[lang].confirmCards,
     actions,
     preview: { safe_to_spend_before: toRM(before), safe_to_spend_after: toRM(after) },
     simulation: null,

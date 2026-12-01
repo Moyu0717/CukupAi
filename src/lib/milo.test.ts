@@ -42,3 +42,12 @@ describe("Milo proposals", () => {
     expect(runLifeline(applyToSnapshot(s, [p as never])).safe_to_spend_sen).toBe(runLifeline(s).safe_to_spend_sen);
   });
 });
+
+import { detectLang } from "./lang";
+describe("language of fixed replies (ILMUcode #14)", () => {
+  it("detects zh / ms / en and asks in that language", () => {
+    expect([detectLang("我今天吃饭花了8块"), detectLang("Saya beli nasi lemak RM5"), detectLang("Lunch RM8")]).toEqual(["zh", "ms", "en"]);
+    const p = propose(snap(), "settle_receivable", { who: "Mei", amount: 10 }, "ms");
+    expect("ask" in p && p.ask.startsWith("Saya tak jumpa")).toBe(true);
+  });
+});

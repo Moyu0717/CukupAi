@@ -18,3 +18,42 @@ describe("notification parser", () => {
     expect(parseNotification("Shopee", "Your order of RM30.00 is on the way")).toEqual({ ok: false, reason: "unclear" });
   });
 });
+
+describe("ILMUcode review cases", () => {
+  const p = (title: string, text: string) => parseNotification(title, text);
+  it("#1 DR / CR bank SMS", () => {
+    expect(p("CIMB", "CIMB: Acct xxxx1234 DR RM45.00 02Dec 16:45 TNG MALAYSIA")).toMatchObject({ ok: true, parsed: { type: "expense", amount: 45 } });
+    expect(p("RHB", "RHB: RM120.00 CR 02/12 Acct xx8890 REF DUITNOW")).toMatchObject({ ok: true, parsed: { type: "income", amount: 120 } });
+    expect(p("Maybank", "RM45.00 telah didebit daripada akaun anda")).toMatchObject({ ok: true, parsed: { type: "expense", merchant: null } });
+    expect(p("Maybank", "RM50.00 dikreditkan ke akaun anda")).toMatchObject({ ok: true, parsed: { type: "income" } });
+  });
+  it("#2 DuitNow", () => {
+    expect(p("MAE", "DuitNow transfer of RM50.00 to MUHAMMAD ALI is successful")).toMatchObject({ ok: true, parsed: { type: "expense", amount: 50, merchant: "MUHAMMAD ALI" } });
+    expect(p("MAE", "Pembayaran QR DuitNow RM12.90 di TEALIVE berjaya")).toMatchObject({ ok: true, parsed: { type: "expense", merchant: "TEALIVE", category: "food" } });
+  });
+  it("#3 balance is not the amount", () => {
+    expect(p("TNG Digital", "Balance RM120.50. Payment RM25.00 to KK SUPER MART successful.")).toMatchObject({ ok: true, parsed: { amount: 25, merchant: "KK SUPER MART", category: "shopping" } });
+    expect(p("TNG", "Baki RM45.20. Bayaran RM8.50 kepada ZUS COFFEE berjaya.")).toMatchObject({ ok: true, parsed: { amount: 8.5, merchant: "ZUS COFFEE" } });
+    expect(p("BigPay", "Available balance RM300.00. Transaction RM45.00 at AIRASIA approved.")).toMatchObject({ ok: true, parsed: { amount: 45, type: "expense" } });
+  });
+  it("#4 wallet top-up is ignored", () => {
+    expect(p("TNG eWallet", "Top-up of RM100.00 successful.")).toEqual({ ok: false, reason: "ignored" });
+    expect(p("TNG", "Top-up RM100.00 berjaya.")).toEqual({ ok: false, reason: "ignored" });
+  });
+  it("#5 #6 more success words", () => {
+    expect(p("Boost", "Boost: RM10.00 sent to FOODPANDA successfully")).toMatchObject({ ok: true, parsed: { type: "expense", merchant: "FOODPANDA", category: "food" } });
+    expect(p("OCTO", "Transaksi RM88.00 di UNIQLO telah diluluskan")).toMatchObject({ ok: true, parsed: { type: "expense", merchant: "UNIQLO", category: "shopping" } });
+    expect(p("GO by Bank Islam", "RM30.00 transaksi kepada KEDAI UTEM pada 02/12")).toMatchObject({ ok: true, parsed: { type: "expense", merchant: "KEDAI UTEM", category: "education" } });
+    expect(p("PBe", "Pindahan dana RM500.00 kepada ALI bin ABU telah berjaya")).toMatchObject({ ok: true, parsed: { type: "expense", amount: 500 } });
+  });
+  it("#8 no over-broad category matches", () => {
+    expect(p("Maybank", "You paid RM30.00 to ABC BUSINESS SDN BHD")).toMatchObject({ ok: true, parsed: { category: "other" } });
+    expect(p("Maybank", "You paid RM30.00 to SURPLUS TRADING yesterday")).toMatchObject({ ok: true, parsed: { category: "other" } });
+    expect(p("GrabPay", "Paid with GrabPay RM6.50 at TEA LIVE")).toMatchObject({ ok: true, parsed: { category: "food" } });
+    expect(p("Court", "You paid RM20.00 to FUTSAL ARENA for badminton game")).toMatchObject({ ok: true, parsed: { category: "other" } });
+  });
+  it("#13 Malay incoming transfer and merchant in title", () => {
+    expect(p("MAE", "Pindahan RM50.00 dari ALI bin ABU berjaya")).toMatchObject({ ok: true, parsed: { type: "income", amount: 50 } });
+    expect(p("Paid at WARUNG KAK NAH", "You paid RM9.00")).toMatchObject({ ok: true, parsed: { merchant: "WARUNG KAK NAH", category: "food" } });
+  });
+});
