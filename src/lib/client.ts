@@ -1,0 +1,233 @@
+"use client";
+
+// ── Frontend API layer ──────────────────────────────────────────
+// Mirrors the real backend contracts in src/app/api. Two modes:
+//  - live: Supabase session token attached to every request
+//  - preview: no Supabase keys configured — deterministic sample data
+//    so the UI can be demonstrated. Clearly labelled in the UI.
+
+export interface Profile {
+  display_name: string | null;
+  language: string | null;
+  balance: number;
+  daily_essential: number;
+  emergency_reserve: number;
+  next_income_date: string | null;
+  next_income: number | null;
+}
+
+export interface Lifeline {
+  safe_to_spend: number;
+  end_balance: number;
+  min_balance: number;
+  risk_date: string | null;
+  shortfall_date: string | null;
+  horizon_days: number;
+  horizon_estimated: boolean;
+  days: { day: string; date: string; balance: number }[];
+}
+
+export interface EventItem {
+  id: string;
+  name: string;
+  date: string;
+  budget: number;
+  paid: number;
+  status: "planned" | "cancelled" | "completed";
+}
+
+export interface Receivable {
+  id: string;
+  who: string;
+  amount: number;
+  received: number;
+  expected_date: string | null;
+  status: "pending" | "settled";
+}
+
+export interface Transaction {
+  id: string;
+  type: "expense" | "income";
+  amount: number;
+  category: string;
+  note: string | null;
+  occurred_on: string;
+  source: string;
+  event_id: string | null;
+  created_at: string;
+}
+
+export interface StateResponse {
+  today: string;
+  profile: Profile;
+  lifeline: Lifeline;
+  events: EventItem[];
+  receivables: Receivable[];
+  transactions: Transaction[];
+}
+
+export interface ChatAction {
+  id: string;
+  tool_name: string;
+  args: Record<string, unknown>;
+  possible_duplicate: boolean;
+}
+
+export interface ChatResponse {
+  reply: string;
+  actions: ChatAction[];
+  preview?: { safe_to_spend_before: number; safe_to_spend_after: number };
+  simulation?: {
+    baseline: Lifeline;
+    simulated: Lifeline;
+    alternative: Lifeline | null;
+    delta_end_balance: number;
+  } | null;
+}
+
+export interface WhatIfResponse {
+  baseline: Lifeline;
+  simulated: Lifeline;
+  delta_end_balance: number;
+}
+
+// ── Auth (Supabase magic link) ──────────────────────────────────
+
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SUPABASE_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+export const supabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON);
+
+type Session = { access_token: string; user: { email?: string } | null };
+
+let session: Session | null = null;
+const listeners = new Set<() => void>();
+
+function notify() {
+  listeners.forEach((l) => l());
+}
+
+export function onSessionChange(fn: () => void) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function getSession() {
+  return session;
+}
+
+export async function sendMagicLink(email: string): Promise<void> {
+  if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
+  const { createClient } = await import("@supabase/supabase-js");
+  const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+  const { error } = await sb.auth.signInWithOtp({ email });
+  if (error) throw new Error(error.message);
+}
+
+export async function tryRestoreSession(): Promise<void> {
+  if (!supabaseConfigured || session) return;
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    const { data } = await sb.auth.getSession();
+    const s = data.session;
+    if (s) {
+      session = { access_token: s.access_token, user: { email: s.user.email } };
+      notify();
+    }
+  } catch {
+    /* not signed in */
+  }
+}
+
+// Detect ?token=... / hash magic-link returns, exchange for a session.
+export async function tryCompleteMagicLink(): Promise<boolean> {
+  if (!supabaseConfigured) return false;
+  if (typeof window === "undefined") return false;
+  const hasHash = window.location.hash.includes("access_token") || window.location.search.includes("code=");
+  if (!hasHash) return false;
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    const { data } = await sb.auth.getSession();
+    const s = data.session;
+    if (s) {
+      session = { access_token: s.access_token, user: { email: s.user.email } };
+      notify();
+      return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+export function signOutLocal() {
+  session = null;
+  notify();
+}
+
+// ── fetch helpers ───────────────────────────────────────────────
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json", ...(init?.headers as Record<string, string>) };
+  if (session) headers.Authorization = `Bearer ${session.access_token}`;
+  const res = await fetch(path, { ...init, headers });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiError(res.status, body.error || `Request failed (${res.status})`, body.code);
+  }
+  return body as T;
+}
+
+export const get = <T,>(path: string) => api<T>(path);
+export const post = <T,>(path: string, body?: unknown) =>
+  api<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+
+// ── API surface ─────────────────────────────────────────────────
+
+export const fetchState = () => get<StateResponse>("/api/state");
+export const fetchWhatIf = (extra: number, onTime: boolean) =>
+  get<WhatIfResponse>(`/api/lifeline?extra=${extra}&onTime=${onTime ? 1 : 0}`);
+export const sendChat = (message: string, history: { role: "user" | "assistant"; content: string }[]) =>
+  post<ChatResponse>("/api/chat", { message, history });
+export const confirmAction = (id: string) => post<StateResponse>(`/api/actions/${id}/confirm`);
+export const rejectAction = (id: string) => post<StateResponse>(`/api/actions/${id}/reject`);
+export const saveOnboarding = (p: {
+  display_name?: string;
+  balance: number;
+  daily_essential: number;
+  emergency_reserve?: number;
+  next_income_date?: string | null;
+  next_income?: number | null;
+}) => post<StateResponse>("/api/onboarding", p);
+export const createTransaction = (t: {
+  type: "expense" | "income";
+  amount: number;
+  category: string;
+  note?: string;
+  occurred_on?: string;
+  force?: boolean;
+}) => post<{ transaction: Transaction }>("/api/transactions", t);
+export const deleteTransaction = (id: string) => api(`/api/transactions/${id}`, { method: "DELETE" });
+export const fetchTransactions = () => get<{ transactions: Transaction[] }>("/api/transactions?limit=100");
+export const fetchEvents = () => get<{ events: EventItem[] }>("/api/events");
+export const createEvent = (e: { name: string; date: string; budget: number; paid?: number }) =>
+  post<{ event: EventItem }>("/api/events", e);
+export const patchEvent = (id: string, p: { name?: string; date?: string; budget?: number; status?: string }) =>
+  api<{ event: EventItem }>(`/api/events/${id}`, { method: "PATCH", body: JSON.stringify(p) });
+export const fetchReceivables = () => get<{ receivables: Receivable[] }>("/api/receivables");
+export const createReceivable = (r: { who: string; amount: number; expected_date?: string }) =>
+  post<{ receivable: Receivable }>("/api/receivables", r);
+export const settleReceivable = (id: string, amount?: number) =>
+  post<{ receivable: Receivable }>(`/api/receivables/${id}/settle`, amount == null ? {} : { amount });
