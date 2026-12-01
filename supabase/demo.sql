@@ -27,3 +27,4 @@ begin
   insert into receivables (user_id, who, amount_sen, expected_date)
   values (auth.uid(), 'Ali', 8000, today + 4);
 end $$;
+grant execute on function reset_demo() to authenticated;

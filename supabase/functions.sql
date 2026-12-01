@@ -76,5 +76,9 @@ end $$;
 
 -- Keep-alive for the free tier: a tiny real query the daily cron can call without signing in.
 create or replace function ping() returns integer
-language sql stable security invoker as $$ select count(*)::integer from (select 1 from profiles limit 1) t $$;
+language sql stable security definer set search_path = public as $$ select count(*)::integer from (select 1 from profiles limit 1) t $$;
 grant execute on function ping() to anon;
+
+grant execute on function add_transaction(text, integer, text, text, date, text, uuid) to authenticated;
+grant execute on function delete_transaction(uuid) to authenticated;
+grant execute on function settle_receivable(uuid, integer) to authenticated;
