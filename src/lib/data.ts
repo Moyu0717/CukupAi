@@ -77,6 +77,12 @@ export async function loadProfile(supabase: SupabaseClient): Promise<ProfileRow>
   return profile;
 }
 
+/** v2 tables: until migration 002 is run, behave as if they were empty instead of failing. */
+function optional<T>(r: { data: T[] | null; error: { code?: string; message: string } | null }): T[] {
+  if (r.error && (r.error.code === "42P01" || r.error.code === "PGRST205" || /does not exist|schema cache/.test(r.error.message))) return [];
+  return check(r) as T[];
+}
+
 export async function loadSnapshot(supabase: SupabaseClient): Promise<Snapshot> {
   const today = todayMY();
   const profile = await loadProfile(supabase);
@@ -94,8 +100,8 @@ export async function loadSnapshot(supabase: SupabaseClient): Promise<Snapshot> 
     profile,
     events: check(events) as EventRow[],
     receivables: check(receivables) as ReceivableRow[],
-    calendar: check(calendar) as CalendarRow[],
-    people: check(people) as PersonRow[],
+    calendar: optional(calendar) as CalendarRow[],
+    people: optional(people) as PersonRow[],
     habitTxs: check(txs) as HabitTx[],
     holidays: hol.holidays,
   };
