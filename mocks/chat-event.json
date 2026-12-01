@@ -1,0 +1,21 @@
+{
+  "reply": "收到！KL Hackathon 12月7日，预算 RM150，还没付。确认的话我就帮你预留。",
+  "actions": [
+    {
+      "id": "a1",
+      "tool_name": "create_event",
+      "args": {
+        "name": "KL Hackathon",
+        "date": "2026-12-07",
+        "budget": 150,
+        "paid": 0
+      },
+      "possible_duplicate": false
+    }
+  ],
+  "preview": {
+    "safe_to_spend_before": 200,
+    "safe_to_spend_after": 50
+  },
+  "simulation": null
+}
