@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
 import { PlusIcon, AlertIcon, MealsIcon, CartIcon, BusIcon, BookIcon, ReceiptIcon, FilmIcon, BankIcon, CaseIcon, PinIcon } from "@/components/icons";
@@ -30,6 +31,7 @@ const CATEGORIES = ["food", "transport", "study", "bills", "fun", "other", "allo
 
 export default function RecordsPage() {
   const { previewMode, refresh } = useApp();
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("Transactions");
   const [tx, setTx] = useState<Transaction[] | null>(null);
   const [events, setEvents] = useState<EventItem[] | null>(null);
@@ -68,12 +70,23 @@ export default function RecordsPage() {
       setEvents(e.events);
       setRecvs(r.receivables);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load records.");
+      const e2 = err as Error & { status?: number };
+      if (e2.status === 401) {
+        // no session — send the visitor to the sign-in flow
+        router.replace("/welcome");
+        return;
+      }
+      setError(e2.message || "Could not load records.");
     }
   };
 
+  // load after mount — calling setState during render throws (React rules)
+  useEffect(() => {
+    void loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const loaded = tx !== null;
-  if (!loaded && !error) void loadAll();
   if (!loaded) return error ? <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void loadAll()} /></div> : <Loading />;
 
   const submitTx = async (e?: FormEvent, force = false) => {
