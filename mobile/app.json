@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "CukupAI",
+    "slug": "cukup-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F8F1E5",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "my.cukupai.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-image",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "CukupAI uses the microphone so you can tell Milo what you spent."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#6F8B5E"
+        }
+      ]
+    ],
+    "scheme": "cukupai",
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

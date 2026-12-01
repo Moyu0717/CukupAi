@@ -21,3 +21,9 @@
 - 00:10 发现队友 Chong Kai Li 已经在仓库里用 Next.js 做好网页版前端（PR #1-#3：首页、Milo、What-if、Planner、Records、Onboarding、设置）。把 v2 的两个 commit rebase 到最新 main 上，tsc、测试、next build 都通过，已推上 GitHub（41f177f、bda8e58）。仓库地址改为 Moyu0717/CukupAi。
 - 00:12 加保护：数据库还没跑 migration 时，新表当空表处理，API 不会 500（dfc7b0e）。
 - 待办：celine 在 Supabase SQL Editor 跑 `supabase/migrations/002_lifeline_v2.sql`，再在电脑上 git pull 后跑 `BASE_URL=https://cukup-ai.vercel.app npm run smoke`。
+- 00:00 celine 要正常的原生手机 app（不内嵌网页）。写好 `docs/MOBILE_PLAN.md`：把队友的网页版逐页改写成 Expo 原生（mobile/ 文件夹），加常驻通知、widget、读通知。等确认。
+
+## 2026-12-02
+- 00:00 celine：backend 写完就先停，明天她跑 migration 后再验证；有空就帮忙写前端框架。
+- 00:30 新增 `mobile/`：Expo SDK 58 原生 app 骨架（expo-router、TypeScript、网页版的配色和插图）。页面包括登录（邮箱+密码）、onboarding（含州）、首页（今天还能花、生命线图、即将到来的事件/生日/假期）、Milo 文字聊天 + 确认卡片、What-if + 时间倒流、记账（含通知来的待确认）、Planner（计划、生日、学术日历贴文字识别、公共假期）、设置（常驻通知开关、通知自动入账、模拟通知、登出、删除数据）。常驻通知已接（Android 锁屏可见）。tsc 通过，`expo export -p android` 打包成功。未在手机上实测。
+- 待办：语音、widget、真实读通知、后台刷新（需要在 celine 电脑上编译测试）。

@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { FlatList, KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Body, Button, Card, Pill, s } from "@/components/ui";
+import type { ChatReply, ChatTurn, ProposedAction } from "@/lib/cukup-api";
+import { useSession } from "@/lib/session";
+import { api } from "@/lib/supabase";
+import { C, rm } from "@/lib/theme";
+
+interface Msg extends ChatTurn { reply?: ChatReply }
+
+// TODO(voice): record with expo-audio (useAudioRecorder + RecordingPresets.HIGH_QUALITY → m4a),
+// send to api.transcribe(file), then send the text here. Test m4a with ILMU ASR first.
+export default function Milo() {
+  const { setState } = useSession();
+  const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", content: "Hi, I'm Milo. Tell me what you spent, plan a trip, or ask \"what if\"." }]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<Record<string, string>>({});
+
+  async function send() {
+    const message = text.trim();
+    if (!message) return;
+    setText("");
+    const history = msgs.slice(-10).map(({ role, content }) => ({ role, content }));
+    setMsgs((m) => [...m, { role: "user", content: message }]);
+    setBusy(true);
+    try {
+      const reply = await api.chat(message, history);
+      setMsgs((m) => [...m, { role: "assistant", content: reply.reply, reply }]);
+    } catch (e) {
+      setMsgs((m) => [...m, { role: "assistant", content: (e as Error).message }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function act(a: ProposedAction, ok: boolean) {
+    try {
+      if (ok) setState(await api.confirm(a.id));
+      else await api.reject(a.id);
+      setDone((d) => ({ ...d, [a.id]: ok ? "Saved" : "Cancelled" }));
+    } catch (e) {
+      setDone((d) => ({ ...d, [a.id]: (e as Error).message }));
+    }
+  }
+
+  const render = ({ item }: { item: Msg }) => (
+    <View style={{ alignItems: item.role === "user" ? "flex-end" : "flex-start", gap: 6 }}>
+      <View style={{ maxWidth: "85%", padding: 12, borderRadius: 16, backgroundColor: item.role === "user" ? C.forest : C.card }}>
+        <Text style={{ color: item.role === "user" ? "#fff" : C.ink, fontSize: 15 }}>{item.content}</Text>
+      </View>
+      {item.reply?.actions.map((a) => (
+        <Card key={a.id} style={{ width: "85%" }}>
+          <Pill tone={a.possible_duplicate ? "warn" : "sage"}>{a.possible_duplicate ? "Possible duplicate" : a.tool_name.replace("_", " ")}</Pill>
+          {Object.entries(a.args).filter(([, v]) => v != null).map(([k, v]) => <Body key={k}>{k}: {String(v)}</Body>)}
+          {done[a.id] ? <Body soft>{done[a.id]}</Body> : (
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flex: 1 }}><Button title="Confirm" onPress={() => act(a, true)} /></View>
+              <View style={{ flex: 1 }}><Button title="Cancel" variant="ghost" onPress={() => act(a, false)} /></View>
+            </View>
+          )}
+        </Card>
+      ))}
+      {item.reply?.preview && <Body soft>Safe to spend: {rm(item.reply.preview.safe_to_spend_before)} → {rm(item.reply.preview.safe_to_spend_after)}</Body>}
+      {item.reply?.rewind && <Body soft>Without those {item.reply.rewind.count} purchases: +{rm(item.reply.rewind.amount)}, {item.reply.rewind.extra_days_covered} more days covered</Body>}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.cream }} edges={["top"]}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <FlatList data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} />
+        <View style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderColor: C.line }}>
+          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? "Milo is thinking…" : "Lunch RM8 at mamak"} value={text} onChangeText={setText} onSubmitEditing={send} editable={!busy} />
+          <Button title="Send" onPress={send} disabled={busy || !text.trim()} />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}

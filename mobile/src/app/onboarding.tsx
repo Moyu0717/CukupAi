@@ -1,0 +1,66 @@
+import { router } from "expo-router";
+import { useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { Body, Button, Card, H1, Label, Screen, s } from "@/components/ui";
+import { useSession } from "@/lib/session";
+import { api } from "@/lib/supabase";
+import { C } from "@/lib/theme";
+
+const STATES: [string, string][] = [
+  ["JHR", "Johor"], ["KDH", "Kedah"], ["KTN", "Kelantan"], ["KUL", "Kuala Lumpur"], ["LBN", "Labuan"], ["MLK", "Melaka"],
+  ["NSN", "Negeri Sembilan"], ["PHG", "Pahang"], ["PNG", "Penang"], ["PRK", "Perak"], ["PLS", "Perlis"], ["PJY", "Putrajaya"],
+  ["SBH", "Sabah"], ["SWK", "Sarawak"], ["SGR", "Selangor"], ["TRG", "Terengganu"],
+];
+
+export default function Onboarding() {
+  const { setState } = useSession();
+  const [f, setF] = useState({ name: "", balance: "", daily: "", income: "", incomeDate: "", state: "MLK" });
+  const [err, setErr] = useState<string | null>(null);
+  const field = (key: keyof typeof f, label: string, placeholder: string, numeric = true) => (
+    <View style={{ gap: 4 }}>
+      <Label>{label}</Label>
+      <TextInput style={s.input} placeholder={placeholder} keyboardType={numeric ? "decimal-pad" : "default"} value={f[key]} onChangeText={(v) => setF({ ...f, [key]: v })} />
+    </View>
+  );
+
+  async function save() {
+    try {
+      setErr(null);
+      await api.onboarding({
+        display_name: f.name || undefined,
+        balance: Number(f.balance),
+        daily_essential: Number(f.daily),
+        next_income_date: f.incomeDate,
+        next_income: f.income ? Number(f.income) : undefined,
+      });
+      setState(await api.updateProfile({ state_code: f.state }));
+      router.replace("/");
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  return (
+    <Screen>
+      <H1>Set up your lifeline</H1>
+      <Body soft>Four numbers. You can change them later.</Body>
+      <Card>
+        {field("name", "Your name", "Ali", false)}
+        {field("balance", "Money you have now (RM)", "450")}
+        {field("daily", "Usual spending per day (RM)", "25")}
+        {field("incomeDate", "Next allowance / PTPTN date", "YYYY-MM-DD", false)}
+        {field("income", "How much (RM, optional)", "500")}
+        <Label>State (for public holidays)</Label>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {STATES.map(([code, name]) => (
+            <Pressable key={code} onPress={() => setF({ ...f, state: code })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: f.state === code ? C.forest : C.sand }}>
+              <Text style={{ color: f.state === code ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {err && <Text style={{ color: C.risk }}>{err}</Text>}
+        <Button title="Start" onPress={save} disabled={!f.balance || !f.daily || !/^\d{4}-\d{2}-\d{2}$/.test(f.incomeDate)} />
+      </Card>
+    </Screen>
+  );
+}

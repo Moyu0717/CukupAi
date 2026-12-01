@@ -1,0 +1,70 @@
+import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { Switch, View } from "react-native";
+import { Body, Button, Card, Label, Screen } from "@/components/ui";
+import { useSession } from "@/lib/session";
+import { getSetting, setSetting } from "@/lib/settings";
+import { api, supabase } from "@/lib/supabase";
+import { C } from "@/lib/theme";
+import { clearTodayNotification, updateTodayNotification } from "@/lib/today-notification";
+
+function Row({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flex: 1 }}>
+        <Body>{label}</Body>
+        <Body soft>{hint}</Body>
+      </View>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.sage }} thumbColor={value ? C.forest : undefined} />
+    </View>
+  );
+}
+
+export default function Settings() {
+  const { state, setState } = useSession();
+  const [ongoing, setOngoing] = useState(true);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    getSetting("ongoingNotification").then(setOngoing);
+  }, []);
+
+  async function toggleOngoing(v: boolean) {
+    setOngoing(v);
+    await setSetting("ongoingNotification", v);
+    if (!v) return clearTodayNotification();
+    const p = await Notifications.requestPermissionsAsync();
+    if (p.granted) await updateTodayNotification(state?.today_budget);
+  }
+
+  async function simulate() {
+    const r = await api.simulateNotification(Math.floor(Math.random() * 4));
+    setMsg(r.status === "proposed" ? "A bank notification arrived. Check Records to confirm it." : `Notification ${r.status}`);
+    setState(await api.state());
+  }
+
+  return (
+    <Screen>
+      <Card>
+        <Label>Today's budget</Label>
+        <Row label="Show on lock screen & notification bar" hint="An ongoing notification with what's left for today" value={ongoing} onChange={toggleOngoing} />
+      </Card>
+      <Card>
+        <Label>Bank & e-wallet notifications (Android)</Label>
+        <Row
+          label="Record automatically"
+          hint="Off = each one waits for you to confirm"
+          value={state?.profile.auto_record_notifications ?? false}
+          onChange={async (v) => setState(await api.updateProfile({ auto_record_notifications: v }))}
+        />
+        {/* TODO(native): notification listener module → api.ingestNotification({package,title,text,posted_at}) */}
+        <Button title="Simulate a bank notification (demo)" variant="ghost" onPress={simulate} />
+        {msg && <Body soft>{msg}</Body>}
+      </Card>
+      <Card>
+        <Button title="Sign out" variant="ghost" onPress={async () => { await clearTodayNotification(); await supabase.auth.signOut(); router.replace("/signin"); }} />
+        <Button title="Delete all my data" variant="danger" onPress={async () => { await api.deleteMyData(); router.replace("/onboarding"); }} />
+      </Card>
+    </Screen>
+  );
+}
