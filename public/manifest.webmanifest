@@ -1,0 +1,12 @@
+{
+  "name": "CukupAI — Plan. Sustain. Grow.",
+  "short_name": "CukupAI",
+  "description": "Your financial lifeline for everyday life.",
+  "theme_color": "#F7F4EC",
+  "background_color": "#F7F4EC",
+  "display": "standalone",
+  "start_url": "/",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
