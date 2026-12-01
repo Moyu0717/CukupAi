@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
 import { BalanceAreaChart, EmptyLeaves } from "@/components/illustrations";
-import { WhatIfScene } from "@/components/scenes";
-import { AlertIcon, CheckIcon, CloseIcon, EditIcon } from "@/components/icons";
+import { AlertIcon, CheckIcon, CloseIcon, AlertIcon as AlertTri, CartIcon, EditIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import { fetchWhatIf, type WhatIfResponse } from "@/lib/client";
 import { previewWhatIf } from "@/lib/preview";
@@ -58,42 +57,41 @@ export default function WhatIfPage() {
           </div>
         </div>
 
-        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
-          <WhatIfScene className="h-32 w-full" />
-        </div>
+        <Hero src="/assets/cukup/whatif-paths.webp" alt="Two branching paths with wooden signs: one smooth, one rocky" height={180} className="mt-2" />
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
         {/* big input card */}
-        <Card className="mt-4 flex items-center gap-3.5 p-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sand/70 text-[20px]" aria-hidden>
-            🛍️
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium text-ink">What if I buy this?</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-[15px] font-semibold text-ink-soft">RM</span>
-              <input
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-32 border-b-2 border-line bg-transparent pb-0.5 text-[26px] font-semibold text-ink focus:border-forest focus:outline-none"
-              />
+        <Card className="mt-4 p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sand text-warn" aria-hidden>
+              <CartIcon size={20} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-medium text-ink">What if I buy this?</p>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-[15px] font-semibold text-ink-soft">RM</span>
+                <input
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="w-32 border-b-2 border-line bg-transparent pb-0.5 text-[26px] font-semibold text-ink focus:border-forest focus:outline-none"
+                />
+              </div>
             </div>
+            <EditIcon size={17} className="shrink-0 text-ink-soft" aria-hidden />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <div className="flex gap-1.5">
-              {QUICK.map((q) => (
-                <button
-                  key={q}
-                  onClick={() => setAmount(`${q}.00`)}
-                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-all ${
-                    Number(amount) === q ? "bg-forest text-cream" : "bg-sand/70 text-ink-soft hover:text-ink"
-                  }`}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
+          <div className="mt-3 flex gap-1.5">
+            {QUICK.map((q) => (
+              <button
+                key={q}
+                onClick={() => setAmount(`${q}.00`)}
+                className={`rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-all ${
+                  Number(amount) === q ? "bg-forest text-white" : "bg-sand text-ink-soft hover:text-ink"
+                }`}
+              >
+                {q}
+              </button>
+            ))}
           </div>
         </Card>
 
@@ -112,34 +110,36 @@ export default function WhatIfPage() {
         </Button>
         {error && <p className="mt-2 text-center text-[12.5px] text-risk">{error}</p>}
 
-        {/* scenario comparison */}
+        {/* scenario comparison — risk derived from actual results, not scenario name */}
         {result && (
           <div className="mt-4 space-y-3 animate-fade">
             <div className="grid grid-cols-2 gap-3">
-              <Card className="bg-[#eef3e8] p-4">
+              <Card className="bg-[#eef3e4] p-4">
                 <p className="flex items-center gap-1.5 text-[12px] font-semibold text-forest">
                   <CheckIcon size={14} /> Repayment on time
                 </p>
                 <p className="mt-2 text-[11px] text-ink-soft">Projected end balance</p>
                 <p className="text-[22px] font-semibold text-ink">{rm(result.onTime.simulated.end_balance)}</p>
+                <p className="text-[11px] text-ink-soft">Safe to spend {rm(result.onTime.simulated.safe_to_spend)}</p>
                 {result.onTime.simulated.shortfall_date ? (
-                  <Pill tone="risk" className="mt-2"><AlertIcon size={11} /> Shortfall {fmtDay(result.onTime.simulated.shortfall_date)}</Pill>
+                  <Pill tone="risk" className="mt-2"><AlertTri size={11} /> Shortfall {fmtDay(result.onTime.simulated.shortfall_date)}</Pill>
                 ) : (
-                  <Pill tone="sage" className="mt-2">No shortfall</Pill>
+                  <Pill tone="sage" className="mt-2"><CheckIcon size={11} /> No shortfall</Pill>
                 )}
               </Card>
-              <Card className="bg-[#f7e8e5] p-4" delay={60}>
+              <Card className="bg-[#f8e0d8] p-4" delay={60}>
                 <p className="flex items-center gap-1.5 text-[12px] font-semibold text-risk">
                   <CloseIcon size={14} /> Repayment delayed
                 </p>
                 <p className="mt-2 text-[11px] text-ink-soft">Projected end balance</p>
-                <p className={`text-[22px] font-semibold ${result.delayed.delta_end_balance < result.onTime.delta_end_balance ? "text-risk" : "text-ink"}`}>
+                <p className={`text-[22px] font-semibold ${result.delayed.simulated.shortfall_date ? "text-risk" : "text-ink"}`}>
                   {rm(result.delayed.simulated.end_balance)}
                 </p>
+                <p className="text-[11px] text-ink-soft">Safe to spend {rm(result.delayed.simulated.safe_to_spend)}</p>
                 {result.delayed.simulated.shortfall_date ? (
-                  <Pill tone="risk" className="mt-2"><AlertIcon size={11} /> Shortfall {fmtDay(result.delayed.simulated.shortfall_date)}</Pill>
+                  <Pill tone="risk" className="mt-2"><AlertTri size={11} /> Shortfall {fmtDay(result.delayed.simulated.shortfall_date)}</Pill>
                 ) : (
-                  <Pill tone="sage" className="mt-2">No shortfall</Pill>
+                  <Pill tone="sage" className="mt-2"><CheckIcon size={11} /> No shortfall</Pill>
                 )}
               </Card>
             </div>
@@ -169,7 +169,7 @@ export default function WhatIfPage() {
                 <BalanceAreaChart days={result.delayed.simulated.days} riskDate={result.delayed.simulated.risk_date} shortfallDate={result.delayed.simulated.shortfall_date} className="absolute inset-0 h-24 w-full" />
               </div>
               {result.delayed.simulated.shortfall_date && (
-                <Pill tone="risk" className="mt-2"><AlertIcon size={12} /> Money could run short from {fmtDay(result.delayed.simulated.shortfall_date)}</Pill>
+                <Pill tone="risk" className="mt-2"><AlertTri size={12} /> Money could run short from {fmtDay(result.delayed.simulated.shortfall_date)}</Pill>
               )}
             </Card>
 

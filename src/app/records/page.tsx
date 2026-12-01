@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BottomNav, Card, Pill, PreviewBanner, PageTitle, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { RecordsScene } from "@/components/scenes";
-import { PlusIcon, ArrowDownIcon, ArrowUpIcon, AlertIcon, WalletIcon, ClockIcon } from "@/components/icons";
+import { PlusIcon, AlertIcon, MealsIcon, CartIcon, BusIcon, BookIcon, ReceiptIcon, FilmIcon, BankIcon, CaseIcon, PinIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   fetchTransactions,
@@ -170,11 +169,12 @@ export default function RecordsPage() {
   const monthEarned = monthTx.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
 
   const catIcon = (c: string) => {
-    const map: Record<string, string> = {
-      food: "🍜", groceries: "🛒", transport: "🚌", study: "📚",
-      bills: "🧾", fun: "🎬", allowance: "🏦", salary: "💼", other: "📌",
+    const map: Record<string, (props: { size?: number; className?: string }) => React.ReactElement> = {
+      food: MealsIcon, groceries: CartIcon, transport: BusIcon, study: BookIcon,
+      bills: ReceiptIcon, fun: FilmIcon, allowance: BankIcon, salary: CaseIcon, other: PinIcon,
     };
-    return map[c] ?? "📌";
+    const Icon = map[c] ?? PinIcon;
+    return <Icon size={16} />;
   };
 
   return (
@@ -187,9 +187,7 @@ export default function RecordsPage() {
           </div>
         </div>
 
-        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
-          <RecordsScene className="h-28 w-full" />
-        </div>
+        <Hero src="/assets/cukup/records-wallet.webp" alt="Open journal with sage wallet, coins and receipts" height={175} className="mt-2" />
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
         <div className="mt-4 flex rounded-xl bg-sand/70 p-1">
@@ -231,8 +229,8 @@ export default function RecordsPage() {
             {tx.map((t, i) => (
               <Card key={t.id} className="flex items-center gap-3 px-4 py-3" delay={Math.min(i * 30, 200)}>
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[13px] ${
-                    t.type === "income" ? "bg-sage-soft text-forest" : "bg-sand/70 text-warn"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    t.type === "income" ? "bg-sage-soft text-forest" : "bg-sand text-warn"
                   }`}
                   aria-hidden
                 >

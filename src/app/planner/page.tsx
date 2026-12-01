@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { PlannerScene } from "@/components/scenes";
 import { PlusIcon, AlertIcon, EditIcon, CalendarIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
@@ -129,9 +128,7 @@ export default function PlannerPage() {
           </div>
         </div>
 
-        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
-          <PlannerScene className="h-32 w-full" />
-        </div>
+        <Hero src="/assets/cukup/planner-calendar.webp" alt="Miniature calendar, sage backpack and desk plants" height={190} className="mt-2" />
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
         {/* Upcoming / Past toggle */}
@@ -205,6 +202,12 @@ export default function PlannerPage() {
               </Card>
             );
           })}
+
+          {tab === "upcoming" && upcoming.length > 0 && (
+            <Button className="w-full" onClick={openAdd}>
+              <PlusIcon size={16} /> Add Event
+            </Button>
+          )}
 
           {tab === "past" && past.length === 0 && (
             <Card className="px-4 py-8 text-center text-[13px] text-ink-soft">No past events.</Card>

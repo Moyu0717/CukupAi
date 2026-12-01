@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Button, ProgressBar } from "@/components/ui";
-import { SproutLogo } from "@/components/illustrations";
+
 import { saveOnboarding, supabaseConfigured, type StateResponse } from "@/lib/client";
 
 const STEPS = ["Balance", "Daily essentials", "Emergency reserve", "Next income"] as const;
@@ -62,8 +62,14 @@ export default function Onboarding() {
     <div className="paper-texture flex min-h-dvh flex-col px-6 pb-10 pt-12">
       <div className="mx-auto w-full max-w-sm">
         <div className="flex flex-col items-center">
-          <SproutLogo className="h-8 w-13" />
-          <p className="mt-2 text-[12px] font-medium tracking-[0.18em] text-ink-soft">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/cukup/onboarding-journal.webp"
+            alt=""
+            aria-hidden
+            className="h-28 w-auto object-contain"
+          />
+          <p className="mt-1 text-[12px] font-medium tracking-[0.18em] text-ink-soft">
             STEP {step + 1} OF 4
           </p>
         </div>

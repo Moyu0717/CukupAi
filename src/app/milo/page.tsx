@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AppHeader, BottomNav, Card, Pill, PreviewBanner, rm, Loading } from "@/components/ui";
+import { AppHeader, BottomNav, Card, Pill, PreviewBanner, rm, Loading, Hero } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { MiloScene } from "@/components/scenes";
-import { MicIcon, SendIcon, CheckIcon, CloseIcon, AlertIcon, CalendarIcon, WalletIcon, ArrowDownIcon } from "@/components/icons";
+import { MicIcon, SendIcon, CheckIcon, CloseIcon, AlertIcon, CalendarIcon, WalletIcon, ArrowDownIcon, SproutIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   sendChat,
@@ -161,6 +160,7 @@ export default function MiloPage() {
   const [thinking, setThinking] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordNote, setRecordNote] = useState("");
+  const [recordSeconds, setRecordSeconds] = useState(0);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -169,6 +169,14 @@ export default function MiloPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [turns, thinking]);
+
+  // recording duration ticker
+  useEffect(() => {
+    if (!recording) return;
+    setRecordSeconds(0);
+    const id = setInterval(() => setRecordSeconds((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [recording]);
 
   const say = (message: string) => {
     if (!message.trim() || thinking) return;
@@ -185,10 +193,17 @@ export default function MiloPage() {
         historyRef.current.push({ role: "user", content: message.trim() });
         historyRef.current.push({ role: "assistant", content: res.reply });
       } catch (err) {
-        setTurns((t) => [
-          ...t,
-          { role: "assistant", content: err instanceof Error ? err.message : "Milo is unavailable right now. Please use manual entry." },
-        ]);
+        const e = err as Error & { code?: string; status?: number };
+        // 429 rate limit: keep the user's message so they can retry without retyping
+        if (e.status === 429 || e.code === "rate_limited") {
+          setInput(message.trim());
+          setTurns((t) => [...t, { role: "assistant", content: `${e.message}. Your message is kept in the input — try again in a moment.` }]);
+        } else {
+          setTurns((t) => [
+            ...t,
+            { role: "assistant", content: e.message || "Milo is unavailable right now. Please use manual entry." },
+          ]);
+        }
       } finally {
         setThinking(false);
       }
@@ -217,14 +232,17 @@ export default function MiloPage() {
             fd.append("audio", blob, "speech.webm");
             const res = await fetch("/api/transcribe", { method: "POST", body: fd });
             const body = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(body.error || "Transcription failed.");
-            say(String(body.text || ""));
+            if (!res.ok) throw Object.assign(new Error(body.error || "Transcription failed."), { status: res.status, code: body.code });
+            // Review before sending: transcript goes into the input, not straight to chat
+            setInput(String(body.text || ""));
+            setRecordNote("Transcription ready — review it, then press send.");
           } else {
-            say("I spent RM8 on lunch");
-            setRecordNote("Preview mode: transcribed a sample sentence.");
+            setInput("I spent RM8 on lunch");
+            setRecordNote("Preview mode: sample transcription — review, then send.");
           }
         } catch (err) {
-          setRecordNote(err instanceof Error ? err.message : "Could not transcribe.");
+          const e = err as Error & { status?: number };
+          setRecordNote(e.status === 429 ? `${e.message}. Try again in a moment.` : e.message || "Could not transcribe.");
         } finally {
           setThinking(false);
         }
@@ -266,9 +284,7 @@ export default function MiloPage() {
             <p className="text-[12px] text-ink-soft">Your financial assistant</p>
           </div>
         </div>
-        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
-          <MiloScene className="h-28 w-full" />
-        </div>
+        <Hero src="/assets/cukup/milo-microphone.webp" alt="Premium desk microphone with plants and coins" height={150} className="mt-2" />
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
         {/* conversation */}
@@ -294,9 +310,12 @@ export default function MiloPage() {
                 <p className="mt-1 pr-1 text-right text-[10.5px] text-ink-soft/70">{nowTime()}</p>
               </div>
             ) : (
-              <div key={i} className="animate-rise">
-                <div className="flex justify-start">
-                  <div className="max-w-[88%] rounded-2xl rounded-bl-md bg-card px-4 py-2.5 text-[14px] leading-relaxed text-ink shadow-card">
+              <div className="animate-rise">
+                <div className="flex justify-start gap-2">
+                  <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sage-soft text-forest" aria-hidden>
+                    <SproutIcon size={15} />
+                  </span>
+                  <div className="max-w-[82%] rounded-2xl rounded-bl-md bg-card px-4 py-2.5 text-[14px] leading-relaxed text-ink shadow-card">
                     {t.content}
                   </div>
                 </div>
@@ -313,9 +332,11 @@ export default function MiloPage() {
             ),
           )}
           {thinking && (
-            <div className="flex items-center gap-2 px-1">
+            <div className="flex items-center gap-2 px-9">
               <Waveform active />
-              <span className="text-[12.5px] text-ink-soft">{recording ? "Recording…" : "Thinking…"}</span>
+              <span className="text-[12.5px] text-ink-soft">
+                {recording ? `Recording… ${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, "0")}` : "Thinking…"}
+              </span>
             </div>
           )}
           {recordNote && <p className="px-1 text-[12px] text-warn">{recordNote}</p>}

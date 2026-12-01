@@ -148,3 +148,67 @@ export const EditIcon = ({ className, size }: IconProps) => (
     <path d="m14.5 5.5 3 3" />
   </svg>
 );
+
+export const MealsIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M5 3.5v7a2 2 0 0 0 2 2v8M9 3.5V8M5 3.5v4M20.5 3.5c-1.5 0-2.5 1.8-2.5 4v4.5h2.5v9" />
+  </svg>
+);
+
+export const CartIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M3.5 5H6l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h7.6a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6" />
+    <circle cx="9.5" cy="20" r="1.4" />
+    <circle cx="17" cy="20" r="1.4" />
+  </svg>
+);
+
+export const BusIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <rect x="4.5" y="4" width="15" height="13" rx="3" />
+    <path d="M4.5 10.5h15M8 17v2.5M16 17v2.5" />
+    <circle cx="8.5" cy="13.7" r="0.9" />
+    <circle cx="15.5" cy="13.7" r="0.9" />
+  </svg>
+);
+
+export const BookIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M12 6.5C10.5 5 8.4 4.5 4.5 4.5v14c3.9 0 6 .5 7.5 2 1.5-1.5 3.6-2 7.5-2v-14c-3.9 0-6 .5-7.5 2Z" />
+    <path d="M12 6.5v14" />
+  </svg>
+);
+
+export const ReceiptIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M6 3.5h12v17l-2.5-1.5L13 20.5l-2.5-1.5L8 20.5l-2-1.5Z" />
+    <path d="M9 8h6M9 11.5h6M9 15h3.5" />
+  </svg>
+);
+
+export const FilmIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+    <path d="M8 5v14M16 5v14M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5" />
+  </svg>
+);
+
+export const BankIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M3.5 9.5 12 4l8.5 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3.5 20.5h17" />
+  </svg>
+);
+
+export const CaseIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <rect x="3.5" y="8" width="17" height="12" rx="2.5" />
+    <path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3.5 12.5h17" />
+  </svg>
+);
+
+export const PinIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M12 21s6.5-6.2 6.5-11a6.5 6.5 0 1 0-13 0c0 4.8 6.5 11 6.5 11Z" />
+    <circle cx="12" cy="10" r="2.2" />
+  </svg>
+);

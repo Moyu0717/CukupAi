@@ -1,31 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  /* ── CukupAI botanical palette ─────────────────── */
-  --color-cream: #F7F4EC;
-  --color-card: #FFFCF6;
-  --color-forest: #5B7A5B;
-  --color-forest-deep: #4A664A;
-  --color-sage: #8FAF8A;
-  --color-sage-soft: #E3EBDD;
-  --color-sand: #E7E1D3;
-  --color-clay: #D9B892;
-  --color-ink: #253328;
-  --color-ink-soft: #626B5D;
-  --color-line: #E6E1D4;
-  --color-warn: #A16A45;
-  --color-risk: #B85C55;
+  /* ── CukupAI botanical palette (premium 3D asset pack) ── */
+  --color-cream: #F7F3EA;          /* main background */
+  --color-card: #FFF9F1;           /* warm ivory card */
+  --color-forest: #6F8B5E;         /* primary olive green */
+  --color-forest-deep: #5C7550;    /* darker olive, hover */
+  --color-sage: #A8BE97;           /* secondary sage */
+  --color-sage-soft: #E7EDD9;      /* positive background */
+  --color-sand: #EADFCF;           /* soft beige */
+  --color-line: #E7DDCF;           /* border */
+  --color-ink: #252B23;            /* dark text */
+  --color-ink-soft: #62665D;       /* secondary text */
+  --color-warn: #A66A28;           /* warning text */
+  --color-warn-bg: #F7E8D2;        /* warning background */
+  --color-risk: #B84235;           /* negative text */
+  --color-risk-bg: #F8E0D8;        /* negative background */
+  --color-charcoal: #42443D;       /* dark mic button */
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Lora", "Georgia", ui-serif, serif;
 
-  --shadow-card: 0 1px 2px rgba(37, 51, 40, 0.04), 0 6px 16px rgba(37, 51, 40, 0.05);
-  --shadow-lift: 0 4px 8px rgba(37, 51, 40, 0.06), 0 12px 26px rgba(37, 51, 40, 0.1);
+  --shadow-card: 0 1px 2px rgba(37, 43, 35, 0.04), 0 6px 16px rgba(37, 43, 35, 0.05);
+  --shadow-lift: 0 4px 10px rgba(37, 43, 35, 0.07), 0 14px 30px rgba(37, 43, 35, 0.12);
 
   --animate-breathe: breathe 4s ease-in-out infinite;
   --animate-rise: rise 0.45s ease-out both;
   --animate-fade: fade 0.4s ease-out both;
-  --animate-sway: sway 7s ease-in-out infinite;
   --animate-flow: flow 1.8s ease-in-out infinite;
 
   @keyframes breathe {
@@ -40,10 +41,6 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
-  @keyframes sway {
-    0%, 100% { transform: rotate(-1deg); }
-    50% { transform: rotate(1deg); }
-  }
   @keyframes flow {
     0%, 100% { transform: scaleY(0.55); }
     50% { transform: scaleY(1); }
@@ -54,13 +51,14 @@ html { -webkit-tap-highlight-color: transparent; }
 
 body {
   @apply bg-cream text-ink font-sans antialiased;
+  font-feature-settings: "tnum";
 }
 
 /* sparse paper texture */
 .paper-texture {
   background-image:
-    radial-gradient(rgba(37, 51, 40, 0.02) 1px, transparent 1px),
-    radial-gradient(rgba(37, 51, 40, 0.014) 1px, transparent 1px);
+    radial-gradient(rgba(37, 43, 35, 0.02) 1px, transparent 1px),
+    radial-gradient(rgba(37, 43, 35, 0.014) 1px, transparent 1px);
   background-size: 24px 24px, 38px 38px;
   background-position: 0 0, 12px 18px;
 }
@@ -70,5 +68,27 @@ body {
   letter-spacing: 0.01em;
 }
 
+/* hero image edge blending into cream background */
+.hero-blend {
+  position: relative;
+}
+.hero-blend::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(247, 243, 234, 0.55) 0%, rgba(247, 243, 234, 0) 22%, rgba(247, 243, 234, 0) 68%, #F7F3EA 100%),
+    linear-gradient(to right, rgba(247, 243, 234, 0.6) 0%, rgba(247, 243, 234, 0) 18%, rgba(247, 243, 234, 0) 82%, rgba(247, 243, 234, 0.6) 100%);
+}
+
 .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
 .pt-safe { padding-top: env(safe-area-inset-top); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

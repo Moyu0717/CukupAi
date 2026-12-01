@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
-import { JournalGrowth, SproutLogo, LeafLine } from "@/components/illustrations";
+import { SproutLogo, LeafLine } from "@/components/illustrations";
 
 export default function Welcome() {
   const router = useRouter();
@@ -12,11 +12,16 @@ export default function Welcome() {
       <h1 className="font-journal mt-3 text-[34px] font-semibold tracking-wide text-ink">CukupAI</h1>
       <p className="mt-1.5 text-[13px] font-medium tracking-[0.22em] text-ink-soft">PLAN · SUSTAIN · GROW</p>
 
-      <div className="mt-10 w-full max-w-sm animate-rise">
-        <JournalGrowth className="w-full drop-shadow-sm" />
+      <div className="mt-6 w-full max-w-[430px] flex-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/cukup/onboarding-journal.webp"
+          alt="An open journal with a young plant growing from its pages"
+          className="hero-blend h-full max-h-[380px] w-full object-contain"
+        />
       </div>
 
-      <LeafLine className="mt-8 w-44 opacity-80" />
+      <LeafLine className="mt-4 w-44 opacity-80" />
 
       <p className="mt-4 max-w-[300px] text-center text-[13px] leading-relaxed text-ink-soft">
         Know how many days your money can last — and what happens before you spend it.
