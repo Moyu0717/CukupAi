@@ -71,10 +71,12 @@ body {
 /*
  * Immersive hero blending. The hero wrapper fades every edge of the image
  * into the page background so no rectangular boundary is visible:
- *  - top:      strong fade so the image emerges from the header area
- *  - bottom:   full fade into the page background (content can overlap)
+ *  - top:      wide fade so the image emerges from the header area
+ *  - bottom:   very wide fade — content cards sit on this zone
  *  - sides:    soft fade so full-bleed images never show hard edges
- * Tint is customisable per page to match each illustration's outer colour.
+ * --hero-tint is set per-asset to the illustration's own edge colour
+ * (not the page background) so the fade starts inside the image hue and
+ * lands on the page background, making the transition invisible.
  */
 .hero-immersive {
   position: relative;
@@ -86,8 +88,19 @@ body {
   inset: -2px;
   pointer-events: none;
   background:
-    linear-gradient(to bottom, var(--hero-tint, #F8F1E5) 0%, rgba(248, 241, 229, 0) 26%, rgba(248, 241, 229, 0) 58%, var(--hero-tint, #F8F1E5) 100%),
-    linear-gradient(to right, var(--hero-tint, #F8F1E5) 0%, rgba(248, 241, 229, 0) 16%, rgba(248, 241, 229, 0) 84%, var(--hero-tint, #F8F1E5) 100%);
+    linear-gradient(to bottom,
+      var(--hero-tint, #F8F1E5) 0%,
+      color-mix(in srgb, var(--hero-tint, #F8F1E5) 55%, transparent) 12%,
+      transparent 30%,
+      transparent 46%,
+      color-mix(in srgb, var(--hero-tint, #F8F1E5) 45%, transparent) 68%,
+      color-mix(in srgb, var(--hero-tint, #F8F1E5) 88%, transparent) 86%,
+      #F8F1E5 100%),
+    linear-gradient(to right,
+      color-mix(in srgb, var(--hero-tint, #F8F1E5) 85%, transparent) 0%,
+      transparent 14%,
+      transparent 86%,
+      color-mix(in srgb, var(--hero-tint, #F8F1E5) 85%, transparent) 100%);
 }
 
 /* reading scrim behind hero text (localised, not full-width) */

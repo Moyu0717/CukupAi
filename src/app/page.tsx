@@ -9,7 +9,7 @@ export default function RootEntry() {
 }
 
 function Gate() {
-  const { state, loading, needsOnboarding, previewMode } = useApp();
+  const { state, loading, needsOnboarding, previewMode, authFailed } = useApp();
   const router = useRouter();
 
   useEffect(() => {
@@ -17,10 +17,13 @@ function Gate() {
     if (previewMode || state) {
       if (needsOnboarding) router.replace("/onboarding");
       else router.replace("/home");
+    } else if (authFailed) {
+      // Supabase configured but no session (or expired) — go to sign-in flow
+      router.replace("/welcome");
     } else {
       router.replace("/welcome");
     }
-  }, [loading, needsOnboarding, previewMode, state, router]);
+  }, [loading, needsOnboarding, previewMode, state, authFailed, router]);
 
   return (
     <div className="paper-texture flex min-h-dvh items-center justify-center">

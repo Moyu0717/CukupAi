@@ -20,6 +20,7 @@ interface AppContextValue {
   error: string | null;
   needsOnboarding: boolean;
   previewMode: boolean;
+  authFailed: boolean;
   refresh: () => Promise<void>;
   setState: (s: StateResponse) => void;
   signOut: () => void;
@@ -33,6 +34,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [authFailed, setAuthFailed] = useState(false);
   const previewMode = !supabaseConfigured;
 
   const load = async () => {
@@ -58,6 +60,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNeedsOnboarding(true);
         setSignedIn(true);
       } else setError(e.message);
+      // remember the auth failure so the gate can send visitors to /welcome
+      setAuthFailed(e.status === 401);
     } finally {
       setLoading(false);
     }
@@ -82,7 +86,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ state, loading, error, needsOnboarding, previewMode, refresh: load, setState, signOut }}
+      value={{ state, loading, error, needsOnboarding, previewMode, authFailed, refresh: load, setState, signOut }}
     >
       {children}
     </Ctx.Provider>

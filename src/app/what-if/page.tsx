@@ -61,7 +61,7 @@ export default function WhatIfPage() {
           src="/assets/cukup/whatif-paths.webp"
           alt="Two branching paths with wooden signs: one smooth, one rocky"
           height={185}
-          tint="#F8F1E5"
+          tint="#F8ECDD"
           position="center 60%"
         />
         {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}

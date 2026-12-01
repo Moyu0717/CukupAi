@@ -288,7 +288,7 @@ export default function MiloPage() {
           src="/assets/cukup/milo-microphone.webp"
           alt="Premium desk microphone with plants and coins"
           height={165}
-          tint="#F8F1E5"
+          tint="#E2D0B7"
           position="center 55%"
         />
         {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
