@@ -6,10 +6,10 @@ import { check } from "./supabase";
 import { todayMY } from "./time";
 import { addDays } from "./dates";
 import {
-  birthdayEvents, buildHabits, makeDayTyper, priorsFrom, todayAllowance, weekendDays,
+  birthdayEvents, buildHabits, inferNextIncome, makeDayTyper, priorsFrom, ramadanRanges, todayAllowance, weekendDays,
   type CalendarPeriod, type DayType, type HabitModel, type HabitTx, type Person,
 } from "./habits";
-import { getHolidays, type Holiday } from "./holidays";
+import { getHolidays, ownHolidays, type Holiday } from "./holidays";
 
 export interface ProfileRow {
   user_id: string;
@@ -24,6 +24,7 @@ export interface ProfileRow {
   state_code?: string | null;
   break_daily_sen?: number | null;
   auto_record_notifications?: boolean;
+  income_cadence?: "monthly" | "semester" | "none" | null;
 }
 
 export interface CalendarRow extends CalendarPeriod { id: string; label: string | null }
@@ -95,15 +96,16 @@ export async function loadSnapshot(supabase: SupabaseClient): Promise<Snapshot> 
       .eq("type", "expense").is("event_id", null).gte("occurred_on", addDays(today, -60)).limit(5000),
     getHolidays(profile.country ?? "MY", profile.state_code),
   ]);
+  const cal = optional(calendar) as CalendarRow[];
   return {
     today,
     profile,
     events: check(events) as EventRow[],
     receivables: check(receivables) as ReceivableRow[],
-    calendar: optional(calendar) as CalendarRow[],
+    calendar: cal,
     people: optional(people) as PersonRow[],
     habitTxs: check(txs) as HabitTx[],
-    holidays: hol.holidays,
+    holidays: [...hol.holidays, ...ownHolidays(cal)].sort((x, y) => x.date.localeCompare(y.date)),
   };
 }
 
@@ -120,7 +122,8 @@ const contexts = new WeakMap<Snapshot, Context>();
 export function contextOf(s: Snapshot): Context {
   const hit = contexts.get(s);
   if (hit) return hit;
-  const typeOf = makeDayTyper(s.calendar ?? [], new Set((s.holidays ?? []).map((h) => h.date)), weekendDays(s.profile.state_code));
+  const hol = s.holidays ?? [];
+  const typeOf = makeDayTyper(s.calendar ?? [], new Set(hol.map((h) => h.date)), weekendDays(s.profile.state_code), ramadanRanges(hol));
   const habits = buildHabits({
     today: s.today,
     txs: s.habitTxs ?? [],
@@ -144,7 +147,7 @@ export function lifelineInput(s: Snapshot, scenario?: Scenario): LifelineInput {
     balance_sen: s.profile.balance_sen,
     daily_essential_sen: s.profile.daily_essential_sen,
     emergency_reserve_sen: s.profile.emergency_reserve_sen,
-    next_income_date: s.profile.next_income_date,
+    next_income_date: inferNextIncome(s.today, s.profile.next_income_date, s.profile.income_cadence, s.calendar ?? []),
     events: [...s.events, ...ctx.birthdays],
     receivables: s.receivables,
     scenario,
@@ -183,10 +186,12 @@ export const profileOut = (p: ProfileRow) => ({
   state_code: p.state_code ?? null,
   break_daily: p.break_daily_sen == null ? null : toRM(p.break_daily_sen),
   auto_record_notifications: p.auto_record_notifications ?? false,
+  income_cadence: p.income_cadence ?? null,
 });
 
 export const habitsOut = (h: HabitModel) => ({
   observed_days: h.observed_days,
+  one_offs: h.one_offs,
   by_type: Object.fromEntries(
     Object.entries(h.by_type).map(([k, v]) => [k, { daily: toRM(v.daily_sen), observed_days: v.observed_days, spent: toRM(v.spent_sen) }]),
   ),
@@ -207,7 +212,10 @@ export function buildToday(s: Snapshot, scenario?: Scenario) {
     spent_today_sen: spent,
   });
   const daysLeft = r.horizon_days;
-  const body = `Spent RM${toRM(spent).toFixed(2)} of RM${toRM(a.allowance_sen).toFixed(2)} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} to ${r.horizon_estimated ? "the end of this period" : "next income"}`;
+  const notification = todayText(s.profile.language, {
+    spent: toRM(spent), allowance: toRM(a.allowance_sen), left: toRM(a.left_sen), over: toRM(spent - a.allowance_sen),
+    days: daysLeft, estimated: r.horizon_estimated, status: a.status, shortfall: r.shortfall_date,
+  });
   return {
     date: s.today,
     day_type: ctx.typeOf(s.today),
@@ -221,10 +229,7 @@ export function buildToday(s: Snapshot, scenario?: Scenario) {
     safe_to_spend: toRM(r.safe_to_spend_sen),
     risk_date: r.risk_date,
     shortfall_date: r.shortfall_date,
-    notification: {
-      title: a.status === "over" ? `Over today's budget by RM${toRM(spent - a.allowance_sen).toFixed(2)}` : `RM${toRM(a.left_sen).toFixed(2)} left for today`,
-      body: r.shortfall_date ? `${body} · short from ${r.shortfall_date}` : body,
-    },
+    notification,
   };
 }
 
@@ -260,4 +265,30 @@ export async function buildState(supabase: SupabaseClient) {
     receivables: snap.receivables.map(receivableOut),
     transactions: tx.map(transactionOut),
   };
+}
+
+const f2 = (n: number) => n.toFixed(2);
+
+/** Ongoing-notification text in the user's language (ILMUcode review #12). */
+export function todayText(
+  language: string | null,
+  v: { spent: number; allowance: number; left: number; over: number; days: number; estimated: boolean; status: string; shortfall: string | null },
+) {
+  const lang = language === "ms" ? "ms" : language === "zh" ? "zh" : "en";
+  if (lang === "ms") {
+    const title = v.status === "over" ? `Melebihi bajet hari ini sebanyak RM${f2(v.over)}` : `RM${f2(v.left)} lagi untuk hari ini`;
+    let body = `Belanja RM${f2(v.spent)} daripada RM${f2(v.allowance)} · ${v.days} hari lagi sehingga ${v.estimated ? "akhir tempoh" : "pendapatan seterusnya"}`;
+    if (v.shortfall) body += ` · tak cukup duit mulai ${v.shortfall}`;
+    return { title, body };
+  }
+  if (lang === "zh") {
+    const title = v.status === "over" ? `今天超支 RM${f2(v.over)}` : `今天还能花 RM${f2(v.left)}`;
+    let body = `已花 RM${f2(v.spent)} / RM${f2(v.allowance)} · 距离${v.estimated ? "本期结束" : "下次收入"}还有 ${v.days} 天`;
+    if (v.shortfall) body += ` · ${v.shortfall} 起会缺钱`;
+    return { title, body };
+  }
+  const title = v.status === "over" ? `Over today's budget by RM${f2(v.over)}` : `RM${f2(v.left)} left for today`;
+  let body = `Spent RM${f2(v.spent)} of RM${f2(v.allowance)} · ${v.days} day${v.days === 1 ? "" : "s"} to ${v.estimated ? "the end of this period" : "next income"}`;
+  if (v.shortfall) body += ` · short from ${v.shortfall}`;
+  return { title, body };
 }

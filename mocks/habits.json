@@ -1,5 +1,6 @@
 {
   "observed_days": 14,
+  "one_offs": 0,
   "by_type": {
     "class_weekday": {
       "daily": 22.47,
@@ -17,6 +18,11 @@
       "spent": 0
     },
     "holiday": {
+      "daily": 25,
+      "observed_days": 0,
+      "spent": 0
+    },
+    "ramadan": {
       "daily": 25,
       "observed_days": 0,
       "spent": 0

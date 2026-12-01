@@ -62,3 +62,29 @@ describe("today allowance", () => {
     expect(short).toMatchObject({ allowance_sen: 1273, status: "tight" });
   });
 });
+
+import { inferNextIncome, ramadanRanges } from "./habits";
+describe("ILMUcode review: Ramadan, one-offs, manual holidays, PTPTN", () => {
+  it("Ramadan from Hari Raya and the day-type order", () => {
+    const r = ramadanRanges([{ date: "2027-03-10", name: "Hari Raya Aidilfitri" }, { date: "2027-03-11", name: "Hari Raya Aidilfitri (Day 2)" }]);
+    expect(r).toEqual([{ start: "2027-02-08", end: "2027-03-09" }]);
+    const t = makeDayTyper([{ kind: "holiday", start_date: "2027-02-20", end_date: "2027-02-20" }], new Set(), [0, 6], r);
+    expect([t("2027-02-15"), t("2027-02-20"), t("2027-03-15")]).toEqual(["ramadan", "holiday", "class_weekday"]);
+  });
+  it("leaves big one-off purchases out of the habit", () => {
+    const h = buildHabits({
+      today: "2026-12-10",
+      txs: [{ occurred_on: "2026-12-03", amount_sen: 15000, category: "transport" }, { occurred_on: "2026-12-03", amount_sen: 2000, category: "food" }],
+      typeOf: typer,
+      prior: priorsFrom(2500, null),
+    });
+    expect(h.one_offs).toBe(1);
+    expect(h.by_category).toEqual([{ category: "food", daily_sen: Math.round(2000 / 7) }]);
+  });
+  it("semester income starts with the next term", () => {
+    const periods = [{ kind: "term" as const, start_date: "2027-03-01", end_date: "2027-07-01" }];
+    expect(inferNextIncome("2026-12-10", null, "semester", periods)).toBe("2027-03-01");
+    expect(inferNextIncome("2026-12-10", "2026-12-20", "semester", periods)).toBe("2026-12-20");
+    expect(inferNextIncome("2026-12-10", null, "monthly", periods)).toBeNull();
+  });
+});

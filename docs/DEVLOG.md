@@ -29,3 +29,11 @@
 - 待办：语音、widget、真实读通知、后台刷新（需要在 celine 电脑上编译测试）。
 - 00:35 web 的 tsconfig 排除 mobile/，加 .vercelignore，避免 Vercel 编译网页时去检查手机代码（上一个 commit 的 Vercel 部署可能失败，旧版本不受影响）。next build 通过。
 - 02:00 celine 跑了 migration 002。在她电脑上 git pull 到 d975261（本地 package-lock 的改动先 stash 了），用线上环境跑 smoke：26/26 全部通过（含 12 项 v2：州、生日预留、日历、今日额度、时间倒流、通知解析和确认、OTP 忽略、假期 feed、删除数据）。m4a 语音还没测（没有 m4a 文件）。
+- 02:20 ILMUcode 桌面版（Plan 模式、glm-5.3）审查 cukup-ai，只读，代码没被改动；先打了 tag backup-before-ilmu-review 和备份文件夹。15 条建议整理在 project files 的 ilmu-review-2026-12-02.md，等 celine 挑选。
+- 02:30 celine：15 条全部修。
+- 02:45 [ILMUcode #1-8, #13] 重写 `src/lib/notify.ts`：银行 SMS 的 DR/CR、DuitNow / QR、余额不当金额（取第一个非 "balance/baki" 的 RM）、钱包充值忽略、approved/berjaya/diluluskan/sent to/transaksi/pindahan dana、"Pindahan … dari …" = 收入、标题里的商家、分类关键词加 \b（不再把 business 当 bus、yesterday 当 yes）、校园商家（KK Mart、kantin、bazar、yuran、各大学）。新增 7 组测试，全部用 ILMUcode 给的真实例句。
+- 02:50 [#14] 新增 `src/lib/lang.ts`：按用户消息判断中文/马来文/英文，Milo 的追问和备用回答跟着用户语言。
+- 03:00 [#12] 常驻通知文字支持马来文/中文（profile.language = ms / zh）；mobile 加 `src/lib/i18n.ts`（英文/马来文），首页、分页、设置已接上，设置里加「Bahasa Melayu」开关。
+- 03:05 [#9] 学术日历加 kind=holiday，用户可自己加州政府临时宣布的假期，算作公共假期。[#15] parseIcs 上限改 31 天并在异常时警告，去掉多余的 next.revalidate。
+- 03:10 [#10] profile 加 income_cadence（monthly / semester）；semester 且没填下次收入时，用下个学期开学日当下次收入（PTPTN）。mobile onboarding 加选择。[#11] 新增 ramadan 日子类型（从假期 feed 的 Hari Raya 往前推 30 天，或用 Awal Ramadan）；单笔大于 max(RM50, 3×日均估计) 的开销不算进习惯（例如回乡车票）。
+- 03:15 新增 `supabase/migrations/003_review_fixes.sql`（本地 Postgres 跑两次通过）。tsc（web + mobile）、41 个测试、next build 全部通过。需要 celine 在 Supabase 跑 003。

@@ -11,7 +11,8 @@
     "country": "MY",
     "state_code": "MLK",
     "break_daily": 15,
-    "auto_record_notifications": false
+    "auto_record_notifications": false,
+    "income_cadence": "monthly"
   },
   "lifeline": {
     "safe_to_spend": 7.63,
@@ -110,6 +111,7 @@
   },
   "habits": {
     "observed_days": 14,
+    "one_offs": 0,
     "by_type": {
       "class_weekday": {
         "daily": 22.47,
@@ -127,6 +129,11 @@
         "spent": 0
       },
       "holiday": {
+        "daily": 25,
+        "observed_days": 0,
+        "spent": 0
+      },
+      "ramadan": {
         "daily": 25,
         "observed_days": 0,
         "spent": 0

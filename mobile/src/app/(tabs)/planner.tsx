@@ -16,6 +16,7 @@ export default function Planner() {
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [bday, setBday] = useState({ name: "", date: "", budget: "" });
   const [calText, setCalText] = useState("");
+  const [hol, setHol] = useState({ name: "", date: "" });
   const [parsed, setParsed] = useState<CalendarPeriod[] | null>(null);
 
   const load = useCallback(() => {
@@ -68,7 +69,7 @@ export default function Planner() {
 
       <Card>
         <Label>Academic calendar</Label>
-        {periods.map((p) => <Body key={p.id}>{p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : "📚"} {p.label ?? p.kind}: {fmtDay(p.start_date)} – {fmtDay(p.end_date)}</Body>)}
+        {periods.map((p) => <Body key={p.id}>{p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label ?? p.kind}: {fmtDay(p.start_date)} – {fmtDay(p.end_date)}</Body>)}
         <TextInput style={[s.input, { minHeight: 80 }]} multiline placeholder="Paste your university's academic calendar here" value={calText} onChangeText={setCalText} />
         <Button title="Read it for me" variant="ghost" onPress={() => api.parseCalendar({ text: calText }).then((x) => setParsed(x.periods))} disabled={calText.length < 20} />
         {parsed && (
@@ -83,6 +84,21 @@ export default function Planner() {
       <Card>
         <Label>Public holidays (your state)</Label>
         {holidays.slice(0, 8).map((h) => <Body key={h.date + h.name}>{fmtDay(h.date)}  {h.name}</Body>)}
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <TextInput style={[s.input, { flex: 1 }]} placeholder="YYYY-MM-DD" value={hol.date} onChangeText={(v) => setHol({ ...hol, date: v })} />
+          <TextInput style={[s.input, { flex: 1 }]} placeholder="Name" value={hol.name} onChangeText={(v) => setHol({ ...hol, name: v })} />
+        </View>
+        <Button
+          title="Add a holiday (e.g. announced by the state)"
+          variant="ghost"
+          disabled={!/^\d{4}-\d{2}-\d{2}$/.test(hol.date)}
+          onPress={async () => {
+            await api.addCalendar([{ kind: "holiday", label: hol.name || "Holiday", start_date: hol.date, end_date: hol.date }]);
+            setHol({ name: "", date: "" });
+            load();
+            void refresh();
+          }}
+        />
       </Card>
     </Screen>
   );

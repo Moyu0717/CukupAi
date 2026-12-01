@@ -32,6 +32,7 @@ export interface Profile {
   state_code: string | null;       // JHR KDH KTN KUL LBN MLK NSN PHG PNG PRK PLS PJY SBH SWK SGR TRG
   break_daily: number | null;      // usual daily spend during sem break (estimate)
   auto_record_notifications: boolean;
+  income_cadence: "monthly" | "semester" | "none" | null; // semester = PTPTN-style: next income = next term start
 }
 export type EventStatus = "planned" | "cancelled" | "completed";
 export interface LifeEvent { id: string; name: string; date: string; budget: number; paid: number; status: EventStatus }
@@ -52,7 +53,7 @@ export interface AppState {
   birthdays: (LifeEvent & { kind: "birthday" })[]; // next 14 days
   holidays: Holiday[];                              // next 14 days
 }
-export type DayType = "class_weekday" | "class_weekend" | "break" | "holiday";
+export type DayType = "class_weekday" | "class_weekend" | "break" | "holiday" | "ramadan";
 /** For the home screen, widget, ongoing notification and lock screen. */
 export interface TodayBudget {
   date: string;
@@ -71,11 +72,12 @@ export interface TodayBudget {
 }
 export interface Habits {
   observed_days: number;
+  one_offs: number; // big single purchases left out of "usual" spending
   by_type: Record<DayType, { daily: number; observed_days: number; spent: number }>;
   by_category: { category: string; daily: number }[];
 }
 export interface Holiday { date: string; name: string }
-export interface CalendarPeriod { id?: string; kind: "term" | "break" | "exam"; label: string | null; start_date: string; end_date: string }
+export interface CalendarPeriod { id?: string; kind: "term" | "break" | "exam" | "holiday"; label: string | null; start_date: string; end_date: string }
 export interface Person { id: string; name: string; relation: string | null; birth_month: number; birth_day: number; budget: number; next: string }
 export interface RewindSide { safe_to_spend: number; end_balance: number; risk_date: string | null; shortfall_date: string | null; allowance_today: number }
 export interface Rewind {
@@ -186,7 +188,7 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
     // v2: lifeline extras
     today: () => req<TodayBudget>("GET", "/api/today"),
     habits: () => req<Habits>("GET", "/api/habits"),
-    updateProfile: (p: Partial<{ display_name: string; language: string; country: string; state_code: string | null; daily_essential: number; break_daily: number | null; emergency_reserve: number; next_income_date: string | null; next_income: number | null; auto_record_notifications: boolean }>) =>
+    updateProfile: (p: Partial<{ display_name: string; language: string; country: string; state_code: string | null; daily_essential: number; break_daily: number | null; emergency_reserve: number; next_income_date: string | null; next_income: number | null; auto_record_notifications: boolean; income_cadence: "monthly" | "semester" | "none" | null }>) =>
       req<AppState>("PATCH", "/api/profile", p),
     holidays: (from?: string, to?: string) => req<{ country: string; state_code: string | null; holidays: Holiday[]; source: string | null }>("GET", `/api/holidays?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`),
     calendar: () => req<{ periods: CalendarPeriod[] }>("GET", "/api/calendar"),

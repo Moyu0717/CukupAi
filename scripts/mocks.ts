@@ -20,7 +20,7 @@ const snap: Snapshot = {
   today,
   profile: {
     user_id: "demo", display_name: "Ali", language: "mixed", balance_sen: 45000, daily_essential_sen: 2500, emergency_reserve_sen: 0,
-    next_income_date: d(10), next_income_sen: 50000, country: "MY", state_code: "MLK", break_daily_sen: 1500, auto_record_notifications: false,
+    next_income_date: d(10), next_income_sen: 50000, country: "MY", state_code: "MLK", break_daily_sen: 1500, auto_record_notifications: false, income_cadence: "monthly",
   },
   events: [{ id: "ev-kl", name: "KL hackathon trip", date: d(5), budget_sen: 15000, paid_sen: 0, status: "planned" }],
   receivables: [{ id: "rc-ali", who: "Ali", amount_sen: 8000, received_sen: 0, expected_date: d(4), status: "pending" }],

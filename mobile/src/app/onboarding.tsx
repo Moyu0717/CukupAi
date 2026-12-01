@@ -14,7 +14,7 @@ const STATES: [string, string][] = [
 
 export default function Onboarding() {
   const { setState } = useSession();
-  const [f, setF] = useState({ name: "", balance: "", daily: "", income: "", incomeDate: "", state: "MLK" });
+  const [f, setF] = useState({ name: "", balance: "", daily: "", income: "", incomeDate: "", state: "MLK", cadence: "monthly" as "monthly" | "semester" });
   const [err, setErr] = useState<string | null>(null);
   const field = (key: keyof typeof f, label: string, placeholder: string, numeric = true) => (
     <View style={{ gap: 4 }}>
@@ -33,7 +33,7 @@ export default function Onboarding() {
         next_income_date: f.incomeDate,
         next_income: f.income ? Number(f.income) : undefined,
       });
-      setState(await api.updateProfile({ state_code: f.state }));
+      setState(await api.updateProfile({ state_code: f.state, income_cadence: f.cadence }));
       router.replace("/");
     } catch (e) {
       setErr((e as Error).message);
@@ -50,6 +50,14 @@ export default function Onboarding() {
         {field("daily", "Usual spending per day (RM)", "25")}
         {field("incomeDate", "Next allowance / PTPTN date", "YYYY-MM-DD", false)}
         {field("income", "How much (RM, optional)", "500")}
+        <Label>How does your money come?</Label>
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {([["monthly", "Monthly (parents / JPA)"], ["semester", "Per semester (PTPTN)"]] as const).map(([k, name]) => (
+            <Pressable key={k} onPress={() => setF({ ...f, cadence: k })} style={{ flex: 1, padding: 8, borderRadius: 12, alignItems: "center", backgroundColor: f.cadence === k ? C.forest : C.sand }}>
+              <Text style={{ color: f.cadence === k ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Label>State (for public holidays)</Label>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {STATES.map(([code, name]) => (

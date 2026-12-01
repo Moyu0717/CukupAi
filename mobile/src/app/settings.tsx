@@ -6,6 +6,7 @@ import { Body, Button, Card, Label, Screen } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { getSetting, setSetting } from "@/lib/settings";
 import { api, supabase } from "@/lib/supabase";
+import { useT } from "@/lib/i18n";
 import { C } from "@/lib/theme";
 import { clearTodayNotification, updateTodayNotification } from "@/lib/today-notification";
 
@@ -23,6 +24,7 @@ function Row({ label, hint, value, onChange }: { label: string; hint: string; va
 
 export default function Settings() {
   const { state, setState } = useSession();
+  const tr = useT();
   const [ongoing, setOngoing] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
@@ -46,8 +48,14 @@ export default function Settings() {
   return (
     <Screen>
       <Card>
-        <Label>Today's budget</Label>
-        <Row label="Show on lock screen & notification bar" hint="An ongoing notification with what's left for today" value={ongoing} onChange={toggleOngoing} />
+        <Label>{tr.todaysBudget}</Label>
+        <Row label={tr.showOnLock} hint={tr.showOnLockHint} value={ongoing} onChange={toggleOngoing} />
+        <Row
+          label={tr.language}
+          hint={tr.languageHint}
+          value={state?.profile.language === "ms"}
+          onChange={async (v) => setState(await api.updateProfile({ language: v ? "ms" : "mixed" }))}
+        />
       </Card>
       <Card>
         <Label>Bank & e-wallet notifications (Android)</Label>

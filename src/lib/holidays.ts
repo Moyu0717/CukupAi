@@ -1,4 +1,4 @@
-import { addDays } from "./dates";
+import { addDays, daysBetween } from "./dates";
 
 // Public holidays by country / Malaysian state, from officeholidays.com iCal feeds
 // (one feed per state, so state-only holidays are already filtered). Cached for a day.
@@ -40,7 +40,9 @@ export function parseIcs(ics: string): Holiday[] {
       if (ev.start) {
         const start = toIso(ev.start);
         const end = ev.end ? toIso(ev.end) : addDays(start, 1);
-        for (let d = start, i = 0; d < end && i < 14; d = addDays(d, 1), i++) {
+        // cap only guards against a broken feed; real holidays are 1-3 days (ILMUcode review #15)
+        if (daysBetween(start, end) > 31) console.warn("[holidays] unusually long event:", ev.name, start, end);
+        for (let d = start, i = 0; d < end && i < 31; d = addDays(d, 1), i++) {
           out.push({ date: d, name: (ev.name ?? "Holiday").replace(/\\,/g, ",").replace(/\\n/g, " ").trim() });
         }
       }
@@ -66,7 +68,7 @@ export async function getHolidays(country: string, stateCode?: string | null): P
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < DAY_MS) return { holidays: hit.data, source: url };
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000), next: { revalidate: 86400 } } as RequestInit);
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000), cache: "no-store" }); // cached by the Map above
     if (!res.ok) throw new Error(`status ${res.status}`);
     const data = parseIcs(await res.text());
     cache.set(url, { at: Date.now(), data });
@@ -75,4 +77,14 @@ export async function getHolidays(country: string, stateCode?: string | null): P
     console.warn("[holidays] feed failed:", url, err);
     return { holidays: hit?.data ?? [], source: hit ? url : null };
   }
+}
+
+/** Holidays the user added (state-declared at short notice, campus days off): ILMUcode review #9. */
+export function ownHolidays(periods: { kind: string; label: string | null; start_date: string; end_date: string }[]): Holiday[] {
+  const out: Holiday[] = [];
+  for (const p of periods) {
+    if (p.kind !== "holiday") continue;
+    for (let d = p.start_date, i = 0; d <= p.end_date && i < 31; d = addDays(d, 1), i++) out.push({ date: d, name: p.label ?? "Holiday" });
+  }
+  return out;
 }

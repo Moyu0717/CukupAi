@@ -8,10 +8,10 @@ import { getSetting } from "./settings";
 const ID = "cukup-today";
 const CHANNEL = "today";
 
-export async function setupNotifications() {
+export async function setupNotifications(malay = false) {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(CHANNEL, {
-    name: "Today's budget",
+    name: malay ? "Bajet hari ini" : "Today's budget",
     importance: Notifications.AndroidImportance.LOW, // no sound, no pop-up
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     showBadge: false,

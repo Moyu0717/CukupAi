@@ -81,11 +81,11 @@ export function eventPatch(b: Record<string, unknown>) {
 
 // ---- v2: calendar, birthdays, settings ----
 
-export interface CalendarArgs { kind: "term" | "break" | "exam"; label: string | null; start_date: string; end_date: string }
+export interface CalendarArgs { kind: "term" | "break" | "exam" | "holiday"; label: string | null; start_date: string; end_date: string }
 export interface PersonArgs { name: string; relation: string | null; birth_month: number; birth_day: number; budget_sen: number }
 
 export function calendarArgs(b: Record<string, unknown>): CalendarArgs {
-  if (!["term", "break", "exam"].includes(b.kind as string)) throw new ApiError(400, "kind must be term, break or exam");
+  if (!["term", "break", "exam", "holiday"].includes(b.kind as string)) throw new ApiError(400, "kind must be term, break, exam or holiday");
   const start_date = date(b.start_date, "start_date", true)!;
   const end_date = date(b.end_date, "end_date", true)!;
   if (end_date < start_date) throw new ApiError(400, "end_date is before start_date");
@@ -137,6 +137,10 @@ export function profilePatch(b: Record<string, unknown>) {
   if (b.next_income_date !== undefined) p.next_income_date = date(b.next_income_date, "next_income_date");
   if (b.next_income !== undefined) p.next_income_sen = b.next_income == null ? null : toSen(b.next_income, "next_income", { allowZero: true });
   if (b.auto_record_notifications !== undefined) p.auto_record_notifications = b.auto_record_notifications === true;
+  if (b.income_cadence !== undefined) {
+    if (b.income_cadence !== null && !["monthly", "semester", "none"].includes(b.income_cadence as string)) throw new ApiError(400, "income_cadence must be monthly, semester or none");
+    p.income_cadence = b.income_cadence;
+  }
   if (Object.keys(p).length === 0) throw new ApiError(400, "Nothing to update");
   p.updated_at = new Date().toISOString();
   return p;
