@@ -5,6 +5,11 @@ import { toRM } from "./money";
 import { check } from "./supabase";
 import { todayMY } from "./time";
 import { addDays } from "./dates";
+import {
+  birthdayEvents, buildHabits, makeDayTyper, priorsFrom, todayAllowance, weekendDays,
+  type CalendarPeriod, type DayType, type HabitModel, type HabitTx, type Person,
+} from "./habits";
+import { getHolidays, type Holiday } from "./holidays";
 
 export interface ProfileRow {
   user_id: string;
@@ -15,7 +20,14 @@ export interface ProfileRow {
   emergency_reserve_sen: number;
   next_income_date: string | null;
   next_income_sen: number | null;
+  country?: string;
+  state_code?: string | null;
+  break_daily_sen?: number | null;
+  auto_record_notifications?: boolean;
 }
+
+export interface CalendarRow extends CalendarPeriod { id: string; label: string | null }
+export interface PersonRow extends Person { relation: string | null }
 
 export interface EventRow {
   id: string;
@@ -52,6 +64,11 @@ export interface Snapshot {
   profile: ProfileRow;
   events: EventRow[];
   receivables: ReceivableRow[];
+  calendar?: CalendarRow[];
+  people?: PersonRow[];
+  holidays?: Holiday[];
+  /** Past 60 days of expenses not tied to an event, plus today's. */
+  habitTxs?: HabitTx[];
 }
 
 export async function loadProfile(supabase: SupabaseClient): Promise<ProfileRow> {
@@ -62,29 +79,70 @@ export async function loadProfile(supabase: SupabaseClient): Promise<ProfileRow>
 
 export async function loadSnapshot(supabase: SupabaseClient): Promise<Snapshot> {
   const today = todayMY();
-  const [profile, events, receivables] = await Promise.all([
-    loadProfile(supabase),
+  const profile = await loadProfile(supabase);
+  const [events, receivables, calendar, people, txs, hol] = await Promise.all([
     supabase.from("events").select("id,name,date,budget_sen,paid_sen,status").eq("status", "planned").order("date"),
     supabase.from("receivables").select("id,who,amount_sen,received_sen,expected_date,status").eq("status", "pending").order("expected_date"),
+    supabase.from("calendar_periods").select("id,kind,label,start_date,end_date").order("start_date"),
+    supabase.from("people").select("id,name,relation,birth_month,birth_day,budget_sen").order("birth_month"),
+    supabase.from("transactions").select("amount_sen,category,occurred_on")
+      .eq("type", "expense").is("event_id", null).gte("occurred_on", addDays(today, -60)).limit(5000),
+    getHolidays(profile.country ?? "MY", profile.state_code),
   ]);
   return {
     today,
     profile,
     events: check(events) as EventRow[],
     receivables: check(receivables) as ReceivableRow[],
+    calendar: check(calendar) as CalendarRow[],
+    people: check(people) as PersonRow[],
+    habitTxs: check(txs) as HabitTx[],
+    holidays: hol.holidays,
   };
 }
 
+export interface Context {
+  typeOf: (date: string) => DayType;
+  habits: HabitModel;
+  dailyFor: (date: string) => number;
+  birthdays: ReturnType<typeof birthdayEvents>;
+}
+
+const contexts = new WeakMap<Snapshot, Context>();
+
+/** Day types, habit model and birthday events for a snapshot (computed once per snapshot). */
+export function contextOf(s: Snapshot): Context {
+  const hit = contexts.get(s);
+  if (hit) return hit;
+  const typeOf = makeDayTyper(s.calendar ?? [], new Set((s.holidays ?? []).map((h) => h.date)), weekendDays(s.profile.state_code));
+  const habits = buildHabits({
+    today: s.today,
+    txs: s.habitTxs ?? [],
+    typeOf,
+    prior: priorsFrom(s.profile.daily_essential_sen, s.profile.break_daily_sen ?? null),
+  });
+  const ctx: Context = {
+    typeOf,
+    habits,
+    dailyFor: (d) => habits.by_type[typeOf(d)].daily_sen,
+    birthdays: birthdayEvents(s.people ?? [], s.today),
+  };
+  contexts.set(s, ctx);
+  return ctx;
+}
+
 export function lifelineInput(s: Snapshot, scenario?: Scenario): LifelineInput {
+  const ctx = contextOf(s);
   return {
     today: s.today,
     balance_sen: s.profile.balance_sen,
     daily_essential_sen: s.profile.daily_essential_sen,
     emergency_reserve_sen: s.profile.emergency_reserve_sen,
     next_income_date: s.profile.next_income_date,
-    events: s.events,
+    events: [...s.events, ...ctx.birthdays],
     receivables: s.receivables,
     scenario,
+    daily_sen_for: ctx.dailyFor,
   };
 }
 
@@ -103,7 +161,7 @@ export function lifelineOut(r: LifelineResult) {
     shortfall_date: r.shortfall_date,
     horizon_days: r.horizon_days,
     horizon_estimated: r.horizon_estimated,
-    days: r.days.map((d) => ({ day: d.day, date: d.date, balance: toRM(d.balance_sen) })),
+    days: r.days.map((d) => ({ day: d.day, date: d.date, balance: toRM(d.balance_sen), spend: toRM(d.spend_sen) })),
   };
 }
 
@@ -115,7 +173,54 @@ export const profileOut = (p: ProfileRow) => ({
   emergency_reserve: toRM(p.emergency_reserve_sen),
   next_income_date: p.next_income_date,
   next_income: p.next_income_sen == null ? null : toRM(p.next_income_sen),
+  country: p.country ?? "MY",
+  state_code: p.state_code ?? null,
+  break_daily: p.break_daily_sen == null ? null : toRM(p.break_daily_sen),
+  auto_record_notifications: p.auto_record_notifications ?? false,
 });
+
+export const habitsOut = (h: HabitModel) => ({
+  observed_days: h.observed_days,
+  by_type: Object.fromEntries(
+    Object.entries(h.by_type).map(([k, v]) => [k, { daily: toRM(v.daily_sen), observed_days: v.observed_days, spent: toRM(v.spent_sen) }]),
+  ),
+  by_category: h.by_category.map((c) => ({ category: c.category, daily: toRM(c.daily_sen) })),
+});
+
+/** Today's allowance: what the widget, the ongoing notification and the lock screen show. */
+export function buildToday(s: Snapshot, scenario?: Scenario) {
+  const ctx = contextOf(s);
+  const r = runLifeline(s, scenario);
+  const spent = (s.habitTxs ?? []).filter((t) => t.occurred_on === s.today).reduce((a, t) => a + t.amount_sen, 0);
+  const predicted = ctx.dailyFor(s.today);
+  const a = todayAllowance({
+    min_balance_sen: r.min_balance_sen,
+    horizon_days: r.horizon_days,
+    emergency_reserve_sen: s.profile.emergency_reserve_sen,
+    predicted_today_sen: predicted,
+    spent_today_sen: spent,
+  });
+  const daysLeft = r.horizon_days;
+  const body = `Spent RM${toRM(spent).toFixed(2)} of RM${toRM(a.allowance_sen).toFixed(2)} · ${daysLeft} day${daysLeft === 1 ? "" : "s"} to ${r.horizon_estimated ? "the end of this period" : "next income"}`;
+  return {
+    date: s.today,
+    day_type: ctx.typeOf(s.today),
+    allowance: toRM(a.allowance_sen),
+    spent: toRM(spent),
+    left: toRM(a.left_sen),
+    usual_spend: toRM(predicted),
+    status: a.status,
+    days_to_income: daysLeft,
+    horizon_estimated: r.horizon_estimated,
+    safe_to_spend: toRM(r.safe_to_spend_sen),
+    risk_date: r.risk_date,
+    shortfall_date: r.shortfall_date,
+    notification: {
+      title: a.status === "over" ? `Over today's budget by RM${toRM(spent - a.allowance_sen).toFixed(2)}` : `RM${toRM(a.left_sen).toFixed(2)} left for today`,
+      body: r.shortfall_date ? `${body} · short from ${r.shortfall_date}` : body,
+    },
+  };
+}
 
 export const eventOut = (e: EventRow) => ({
   id: e.id, name: e.name, date: e.date, budget: toRM(e.budget_sen), paid: toRM(e.paid_sen), status: e.status,
@@ -141,7 +246,11 @@ export async function buildState(supabase: SupabaseClient) {
     today: snap.today,
     profile: profileOut(snap.profile),
     lifeline: lifelineOut(runLifeline(snap)),
+    today_budget: buildToday(snap),
+    habits: habitsOut(contextOf(snap).habits),
     events: snap.events.filter((e) => e.date <= until).map(eventOut),
+    birthdays: contextOf(snap).birthdays.filter((e) => e.date <= until).map((e) => ({ ...eventOut(e), kind: "birthday" })),
+    holidays: (snap.holidays ?? []).filter((h) => h.date >= snap.today && h.date <= until),
     receivables: snap.receivables.map(receivableOut),
     transactions: tx.map(transactionOut),
   };

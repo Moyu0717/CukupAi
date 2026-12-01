@@ -78,3 +78,66 @@ export function eventPatch(b: Record<string, unknown>) {
   if (Object.keys(patch).length === 0) throw new ApiError(400, "Nothing to update");
   return patch;
 }
+
+// ---- v2: calendar, birthdays, settings ----
+
+export interface CalendarArgs { kind: "term" | "break" | "exam"; label: string | null; start_date: string; end_date: string }
+export interface PersonArgs { name: string; relation: string | null; birth_month: number; birth_day: number; budget_sen: number }
+
+export function calendarArgs(b: Record<string, unknown>): CalendarArgs {
+  if (!["term", "break", "exam"].includes(b.kind as string)) throw new ApiError(400, "kind must be term, break or exam");
+  const start_date = date(b.start_date, "start_date", true)!;
+  const end_date = date(b.end_date, "end_date", true)!;
+  if (end_date < start_date) throw new ApiError(400, "end_date is before start_date");
+  return { kind: b.kind as CalendarArgs["kind"], label: text(b.label, "label", 80), start_date, end_date };
+}
+
+export function personArgs(b: Record<string, unknown>): PersonArgs {
+  // Accept birthday "MM-DD" or "YYYY-MM-DD", or birth_month + birth_day
+  let month = Number(b.birth_month);
+  let day = Number(b.birth_day);
+  if (typeof b.birthday === "string") {
+    const m = /^(?:\d{4}-)?(\d{1,2})-(\d{1,2})$/.exec(b.birthday.trim());
+    if (!m) throw new ApiError(400, "birthday must be MM-DD");
+    month = Number(m[1]);
+    day = Number(m[2]);
+  }
+  if (!Number.isInteger(month) || month < 1 || month > 12) throw new ApiError(400, "birth month must be 1-12");
+  const maxDay = new Date(Date.UTC(2024, month, 0)).getUTCDate(); // leap year, so 29 Feb is allowed
+  if (!Number.isInteger(day) || day < 1 || day > maxDay) throw new ApiError(400, "birth day is not valid for that month");
+  return {
+    name: text(b.name, "name", 60, true)!,
+    relation: text(b.relation, "relation", 30),
+    birth_month: month,
+    birth_day: day,
+    budget_sen: b.budget == null ? 0 : toSen(b.budget, "budget", { allowZero: true }),
+  };
+}
+
+const STATE_CODES = ["JHR", "KDH", "KTN", "KUL", "LBN", "MLK", "NSN", "PHG", "PNG", "PRK", "PLS", "PJY", "SBH", "SWK", "SGR", "TRG"];
+
+/** PATCH /api/profile: settings and the onboarding numbers, any subset. */
+export function profilePatch(b: Record<string, unknown>) {
+  const p: Record<string, unknown> = {};
+  if (b.display_name !== undefined) p.display_name = text(b.display_name, "display_name", 60);
+  if (b.language !== undefined) p.language = text(b.language, "language", 20) ?? "mixed";
+  if (b.country !== undefined) {
+    const c = String(b.country ?? "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(c)) throw new ApiError(400, "country must be a 2-letter code like MY");
+    p.country = c;
+  }
+  if (b.state_code !== undefined) {
+    const s = b.state_code == null || b.state_code === "" ? null : String(b.state_code).toUpperCase();
+    if (s !== null && !STATE_CODES.includes(s)) throw new ApiError(400, `state_code must be one of ${STATE_CODES.join(", ")}`);
+    p.state_code = s;
+  }
+  if (b.daily_essential !== undefined) p.daily_essential_sen = toSen(b.daily_essential, "daily_essential", { allowZero: true });
+  if (b.break_daily !== undefined) p.break_daily_sen = b.break_daily == null ? null : toSen(b.break_daily, "break_daily", { allowZero: true });
+  if (b.emergency_reserve !== undefined) p.emergency_reserve_sen = toSen(b.emergency_reserve, "emergency_reserve", { allowZero: true });
+  if (b.next_income_date !== undefined) p.next_income_date = date(b.next_income_date, "next_income_date");
+  if (b.next_income !== undefined) p.next_income_sen = b.next_income == null ? null : toSen(b.next_income, "next_income", { allowZero: true });
+  if (b.auto_record_notifications !== undefined) p.auto_record_notifications = b.auto_record_notifications === true;
+  if (Object.keys(p).length === 0) throw new ApiError(400, "Nothing to update");
+  p.updated_at = new Date().toISOString();
+  return p;
+}

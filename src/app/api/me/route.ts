@@ -6,7 +6,7 @@ import { check, requireUser } from "@/lib/supabase";
 // The login itself stays; deleting the account is done in Supabase Auth.
 export const DELETE = handle(async (req: Request) => {
   const { supabase, userId } = await requireUser(req);
-  for (const table of ["pending_actions", "transactions", "events", "receivables", "profiles"]) {
+  for (const table of ["pending_actions", "notification_events", "transactions", "events", "receivables", "calendar_periods", "people", "profiles"]) {
     check(await supabase.from(table).delete().eq("user_id", userId));
   }
   return json({ ok: true });

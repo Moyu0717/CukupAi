@@ -35,12 +35,15 @@ export interface LifelineInput {
   events: LifelineEvent[];
   receivables: LifelineReceivable[];
   scenario?: Scenario;
+  /** Predicted spending for a given date (habit model). Falls back to daily_essential_sen. */
+  daily_sen_for?: (date: string) => number;
 }
 
 export interface LifelineDay {
   day: number;
   date: string;
   balance_sen: number;
+  spend_sen: number;
 }
 
 export interface LifelineResult {
@@ -95,15 +98,16 @@ export function project(input: LifelineInput): LifelineResult {
   }
 
   let balance = input.balance_sen - (scenario.extra_spend_sen ?? 0);
-  const days: LifelineDay[] = [{ day: 0, date: input.today, balance_sen: balance }];
+  const days: LifelineDay[] = [{ day: 0, date: input.today, balance_sen: balance, spend_sen: 0 }];
   let min = balance;
   let riskDate: string | null = balance < input.emergency_reserve_sen ? input.today : null;
   let shortfallDate: string | null = balance < 0 ? input.today : null;
 
   for (let d = 1; d <= horizon; d++) {
-    balance += (flows.get(d) ?? 0) - input.daily_essential_sen;
     const date = addDays(input.today, d);
-    days.push({ day: d, date, balance_sen: balance });
+    const spend = input.daily_sen_for ? input.daily_sen_for(date) : input.daily_essential_sen;
+    balance += (flows.get(d) ?? 0) - spend;
+    days.push({ day: d, date, balance_sen: balance, spend_sen: spend });
     if (balance < min) min = balance;
     if (riskDate === null && balance < input.emergency_reserve_sen) riskDate = date;
     if (shortfallDate === null && balance < 0) shortfallDate = date;
