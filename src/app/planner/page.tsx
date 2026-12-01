@@ -1,17 +1,16 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BottomNav, Card, Pill, PreviewBanner, PageTitle, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { PlusIcon, AlertIcon } from "@/components/icons";
+import { PlannerScene } from "@/components/scenes";
+import { PlusIcon, AlertIcon, EditIcon, CalendarIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   fetchEvents,
   createEvent,
   patchEvent,
-  supabaseConfigured,
   type EventItem,
-  type StateResponse,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
 
@@ -21,12 +20,13 @@ const fmtDay = (d: string) =>
 export default function PlannerPage() {
   const { previewMode, refresh } = useApp();
   const [events, setEvents] = useState<EventItem[] | null>(null);
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
+  const [rescheduling, setRescheduling] = useState<EventItem | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // form state
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [budget, setBudget] = useState("");
@@ -47,7 +47,21 @@ export default function PlannerPage() {
   };
 
   if (events === null && !error) void load();
-  if (events === null) return error ? <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void load()} /></div> : <Loading />;
+  if (events === null)
+    return error ? (
+      <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void load()} /></div>
+    ) : (
+      <Loading />
+    );
+
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = events
+    .filter((e) => e.status === "planned" && e.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const past = events
+    .filter((e) => e.status !== "planned" || e.date < today)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const unpaidReserved = upcoming.reduce((s, e) => s + Math.max(e.budget - e.paid, 0), 0);
 
   const openAdd = () => {
     setName(""); setDate(""); setBudget(""); setPaid("0");
@@ -55,33 +69,30 @@ export default function PlannerPage() {
   };
 
   const openEdit = (e: EventItem) => {
-    setEditing(e);
+    setEditing(e); setRescheduling(null);
     setName(e.name); setDate(e.date); setBudget(String(e.budget)); setPaid(String(e.paid));
   };
 
-  const closeForm = () => { setAdding(false); setEditing(null); };
+  const openReschedule = (e: EventItem) => {
+    setRescheduling(e); setEditing(null);
+    setDate(e.date);
+  };
+
+  const closeForm = () => { setAdding(false); setEditing(null); setRescheduling(null); setError(""); };
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     const n = Number(budget);
-    if (!name.trim()) return setError("Please give the event a name.");
+    if ((adding || editing) && !name.trim()) return setError("Please give the event a name.");
     if (!date) return setError("Please pick a date.");
-    if (isNaN(n) || n < 0) return setError("Please enter a valid budget.");
+    if ((adding || editing) && (isNaN(n) || n < 0)) return setError("Please enter a valid budget.");
     setBusy(true);
     setError("");
     try {
-      if (editing) {
-        const paidNum = Number(paid) || 0;
-        await patchEvent(editing.id, {
-          name: name.trim(),
-          date,
-          budget: n,
-          ...(paidNum !== editing.paid ? { } : {}),
-        });
-        // paid changes go through transactions in the backend; here we only allow budget/date/name edits
-        if (paidNum !== editing.paid) {
-          setError("Paid amounts are recorded as transactions — use Records to log the payment.");
-        }
+      if (rescheduling) {
+        await patchEvent(rescheduling.id, { date });
+      } else if (editing) {
+        await patchEvent(editing.id, { name: name.trim(), date, budget: n });
       } else {
         await createEvent({ name: name.trim(), date, budget: n, paid: Number(paid) || 0 });
       }
@@ -108,84 +119,105 @@ export default function PlannerPage() {
     }
   };
 
-  const planned = events.filter((e) => e.status === "planned");
-  const past = events.filter((e) => e.status !== "planned");
-  const unpaidReserved = planned.reduce((s, e) => s + Math.max(e.budget - e.paid, 0), 0);
-
   return (
     <div className="paper-texture min-h-dvh pb-28">
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
-        <PageTitle title="Planner" />
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-[26px] font-semibold text-ink">Planner</h1>
+            <p className="mt-0.5 text-[13px] text-ink-soft">Plan your upcoming expenses.</p>
+          </div>
+        </div>
+
+        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
+          <PlannerScene className="h-32 w-full" />
+        </div>
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
-        <Card className="mt-4 flex items-center justify-between px-4 py-3">
-          <div>
-            <p className="text-[13px] font-semibold text-ink">Reserved for upcoming events</p>
-            <p className="text-[11.5px] text-ink-soft">Only the unpaid part is held back from safe-to-spend</p>
-          </div>
-          <span className="text-[16px] font-semibold text-forest">{rm(unpaidReserved)}</span>
-        </Card>
+        {/* Upcoming / Past toggle */}
+        <div className="mt-4 flex rounded-full bg-card p-1 shadow-card">
+          {(["upcoming", "past"] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={`flex-1 rounded-full py-2.5 text-[13.5px] font-semibold capitalize transition-all duration-200 ${
+                tab === t ? "bg-forest text-cream" : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
 
-        {error && !adding && !editing && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
+        {error && !adding && !editing && !rescheduling && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
 
-        <div className="mt-4 space-y-2.5">
-          {planned.length === 0 && (
+        <div className="mt-4 space-y-3">
+          {tab === "upcoming" && upcoming.length === 0 && (
             <Card className="px-4 py-8 text-center">
               <EmptyLeaves className="mx-auto w-36" />
-              <p className="mt-1 text-[13px] text-ink-soft">No planned events yet. Add one with the + button.</p>
+              <p className="mt-1 text-[13px] text-ink-soft">Nothing planned yet. Add one with the + button.</p>
             </Card>
           )}
-          {planned.map((e, i) => {
+          {tab === "upcoming" && upcoming.map((e, i) => {
             const unpaid = Math.max(e.budget - e.paid, 0);
+            const d = new Date(`${e.date}T00:00:00`);
             return (
               <Card key={e.id} className="p-4" delay={i * 40}>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[14.5px] font-semibold text-ink">{e.name}</p>
-                    <p className="mt-0.5 text-[12px] text-ink-soft">{fmtDay(e.date)}</p>
+                <div className="flex items-center gap-3.5">
+                  <div className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-sand/70 py-2">
+                    <span className="text-[10.5px] font-semibold uppercase text-ink-soft">
+                      {d.toLocaleDateString("en-MY", { month: "short" })}
+                    </span>
+                    <span className="text-[19px] font-semibold leading-tight text-ink">{d.getDate()}</span>
+                    <span className="text-[10.5px] text-ink-soft">{d.toLocaleDateString("en-MY", { weekday: "short" })}</span>
                   </div>
-                  {unpaid > 0 ? (
-                    <Pill tone="sand">{rm(unpaid)} unpaid</Pill>
-                  ) : (
-                    <Pill tone="sage">Paid</Pill>
-                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-ink">{e.name}</p>
+                    <p className="mt-0.5 text-[12.5px] text-ink-soft">Budget: <span className="font-medium text-ink">{rm(e.budget)}</span></p>
+                    <p className="text-[12.5px] text-ink-soft">Paid: <span className="font-medium text-ink">{rm(e.paid)}</span></p>
+                    {unpaid > 0 && <Pill tone="sand" className="mt-1.5">Unpaid</Pill>}
+                  </div>
                 </div>
-                <div className="mt-2.5 flex items-center justify-between border-t border-line/70 pt-2.5">
-                  <p className="text-[13.5px] text-ink">
-                    Budget <span className="font-semibold">{rm(e.budget)}</span>
-                    <span className="text-[12px] text-ink-soft"> · paid {rm(e.paid)}</span>
-                  </p>
-                  <div className="flex gap-1.5">
-                    <button onClick={() => openEdit(e)} className="rounded-full bg-sage-soft px-3.5 py-1.5 text-[12px] font-semibold text-forest transition-transform active:scale-95">
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => void cancelEvent(e)}
-                      disabled={busy}
-                      className="rounded-full border border-line px-3.5 py-1.5 text-[12px] font-semibold text-ink-soft transition-colors hover:text-risk disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                {/* action rows */}
+                <div className="mt-3 divide-y divide-line/70 border-t border-line/70">
+                  <button onClick={() => openEdit(e)} className="flex w-full items-center gap-3 py-2.5 text-left transition-opacity hover:opacity-75">
+                    <EditIcon size={16} className="text-forest" />
+                    <span className="flex-1 text-[13.5px] font-medium text-ink">Edit Budget</span>
+                    <span className="text-ink-soft">›</span>
+                  </button>
+                  <button onClick={() => openReschedule(e)} className="flex w-full items-center gap-3 py-2.5 text-left transition-opacity hover:opacity-75">
+                    <CalendarIcon size={16} className="text-forest" />
+                    <span className="flex-1 text-[13.5px] font-medium text-ink">Reschedule</span>
+                    <span className="text-ink-soft">›</span>
+                  </button>
+                  <button
+                    onClick={() => void cancelEvent(e)}
+                    disabled={busy}
+                    className="flex w-full items-center gap-3 py-2.5 text-left transition-opacity hover:opacity-75 disabled:opacity-50"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-risk">
+                      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" />
+                    </svg>
+                    <span className="flex-1 text-[13.5px] font-medium text-ink">Cancel Event</span>
+                    <span className="text-ink-soft">›</span>
+                  </button>
                 </div>
               </Card>
             );
           })}
 
-          {past.length > 0 && (
-            <>
-              <p className="px-1 pt-2 text-[11.5px] font-semibold uppercase tracking-wide text-ink-soft">Completed or cancelled</p>
-              {past.map((e) => (
-                <Card key={e.id} className="flex items-center justify-between px-4 py-3 opacity-70">
-                  <div>
-                    <p className="text-[13.5px] text-ink-soft">{e.name}</p>
-                    <p className="text-[11.5px] text-ink-soft/80">{fmtDay(e.date)}</p>
-                  </div>
-                  <Pill tone="muted">{e.status}</Pill>
-                </Card>
-              ))}
-            </>
+          {tab === "past" && past.length === 0 && (
+            <Card className="px-4 py-8 text-center text-[13px] text-ink-soft">No past events.</Card>
           )}
+          {tab === "past" && past.map((e, i) => (
+            <Card key={e.id} className="flex items-center justify-between px-4 py-3.5 opacity-75" delay={i * 40}>
+              <div>
+                <p className="text-[14px] font-medium text-ink-soft">{e.name}</p>
+                <p className="text-[11.5px] text-ink-soft/80">{fmtDay(e.date)} · {rm(e.budget)}</p>
+              </div>
+              <Pill tone="muted">{e.status}</Pill>
+            </Card>
+          ))}
         </div>
       </div>
 
@@ -199,60 +231,66 @@ export default function PlannerPage() {
         <PlusIcon size={22} />
       </button>
 
-      {/* add / edit sheet */}
-      {(adding || editing) && (
+      {/* sheets */}
+      {(adding || editing || rescheduling) && (
         <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={closeForm}>
           <div
             className="mx-auto w-full max-w-md rounded-t-3xl bg-card p-5 pb-28 animate-rise"
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-            <h2 className="font-journal text-[18px] font-semibold text-ink">{editing ? "Edit event" : "New event"}</h2>
+            <h2 className="font-journal text-[18px] font-semibold text-ink">
+              {adding ? "New Event" : rescheduling ? "Reschedule" : "Edit Budget"}
+            </h2>
             {editing && (
               <p className="mt-1 flex items-center gap-1 text-[11.5px] text-warn">
                 <AlertIcon size={12} /> Cancelling releases only the unpaid part of the budget.
               </p>
             )}
             <form onSubmit={submit} className="mt-4 space-y-3.5">
-              <input
-                autoFocus
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Event name, e.g. KL competition"
-                className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-              />
+              {(adding || editing) && (
+                <>
+                  <input
+                    autoFocus
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Event name, e.g. KL Competition"
+                    className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                  />
+                  <div className="flex gap-3">
+                    <div className="flex-1">
+                      <label className="mb-1 block text-[12px] text-ink-soft">Budget (RM)</label>
+                      <input
+                        inputMode="decimal"
+                        value={budget}
+                        onChange={(e) => setBudget(e.target.value)}
+                        placeholder="150"
+                        className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                      />
+                    </div>
+                    {adding && (
+                      <div className="flex-1">
+                        <label className="mb-1 block text-[12px] text-ink-soft">Already paid (RM)</label>
+                        <input
+                          inputMode="decimal"
+                          value={paid}
+                          onChange={(e) => setPaid(e.target.value)}
+                          className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
               />
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <label className="mb-1 block text-[12px] text-ink-soft">Budget (RM)</label>
-                  <input
-                    inputMode="decimal"
-                    value={budget}
-                    onChange={(e) => setBudget(e.target.value)}
-                    placeholder="150"
-                    className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-                  />
-                </div>
-                {!editing && (
-                  <div className="flex-1">
-                    <label className="mb-1 block text-[12px] text-ink-soft">Already paid (RM)</label>
-                    <input
-                      inputMode="decimal"
-                      value={paid}
-                      onChange={(e) => setPaid(e.target.value)}
-                      className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-                    />
-                  </div>
-                )}
-              </div>
               {error && <p className="text-[12.5px] text-risk">{error}</p>}
               <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Saving…" : editing ? "Save changes" : "Add event"}
+                {busy ? "Saving…" : adding ? "Add Event" : rescheduling ? "Save new date" : "Save changes"}
               </Button>
             </form>
           </div>

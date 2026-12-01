@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
 import { BalanceAreaChart, EmptyLeaves } from "@/components/illustrations";
-import { AlertIcon, ClockIcon } from "@/components/icons";
+import { WhatIfScene } from "@/components/scenes";
+import { AlertIcon, CheckIcon, CloseIcon, EditIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
-import { fetchWhatIf, supabaseConfigured, type WhatIfResponse } from "@/lib/client";
+import { fetchWhatIf, type WhatIfResponse } from "@/lib/client";
 import { previewWhatIf } from "@/lib/preview";
 
 const fmtDay = (d: string | null) =>
@@ -15,12 +16,10 @@ const QUICK = [50, 100, 150, 200];
 
 export default function WhatIfPage() {
   const { state, previewMode, refresh } = useApp();
-  const [amount, setAmount] = useState("100");
-  const [onTime, setOnTime] = useState(false);
-  const [result, setResult] = useState<WhatIfResponse | null>(null);
+  const [amount, setAmount] = useState("100.00");
+  const [result, setResult] = useState<{ onTime: WhatIfResponse; delayed: WhatIfResponse } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [touched, setTouched] = useState(false);
 
   const run = useCallback(async () => {
     const n = Number(amount);
@@ -28,61 +27,67 @@ export default function WhatIfPage() {
     setBusy(true);
     setError("");
     try {
-      const r = previewMode ? previewWhatIf(n, onTime) : await fetchWhatIf(n, onTime);
-      setResult(r);
-      setTouched(true);
+      const onTime = previewMode ? previewWhatIf(n, true) : await fetchWhatIf(n, true);
+      const delayed = previewMode ? previewWhatIf(n, false) : await fetchWhatIf(n, false);
+      setResult({ onTime, delayed });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Simulation failed.");
     } finally {
       setBusy(false);
     }
-  }, [amount, onTime, previewMode]);
+  }, [amount, previewMode]);
 
   useEffect(() => {
-    // run one simulation on first load so the page is never empty
     void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // re-run when the toggle changes after first touch
-  useEffect(() => {
-    if (touched) void run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onTime]);
-
   if (!state) return <Loading label="Preparing scenarios…" />;
+  if (error && !result)
+    return <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void run()} /></div>;
 
-  const baseline = result?.baseline ?? state.lifeline;
-  const sim = result?.simulated;
-  const drop = sim ? baseline.safe_to_spend - sim.safe_to_spend : 0;
+  const baseline = result?.onTime.baseline ?? state.lifeline;
 
   return (
     <div className="paper-texture min-h-dvh pb-28">
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
-        <div className="mt-2 text-center">
-          <h1 className="font-journal text-[22px] font-semibold text-ink">What-if</h1>
-          <p className="mt-0.5 text-[12.5px] text-ink-soft">Explore before you spend — nothing here changes your records.</p>
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-[26px] font-semibold text-ink">What-if</h1>
+            <p className="mt-0.5 text-[13px] text-ink-soft">Explore before you spend.</p>
+          </div>
+        </div>
+
+        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
+          <WhatIfScene className="h-32 w-full" />
         </div>
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
-        {/* input */}
-        <Card className="mt-4 p-4">
-          <p className="text-[13px] font-medium text-ink">What if I spend</p>
-          <div className="mt-2 flex items-center gap-2">
-            <span className="text-[18px] font-semibold text-ink-soft">RM</span>
-            <input
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-28 rounded-xl border border-line bg-cream/60 px-3 py-2.5 text-[18px] font-semibold text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-            />
+        {/* big input card */}
+        <Card className="mt-4 flex items-center gap-3.5 p-4">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sand/70 text-[20px]" aria-hidden>
+            🛍️
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-medium text-ink">What if I buy this?</p>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-[15px] font-semibold text-ink-soft">RM</span>
+              <input
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-32 border-b-2 border-line bg-transparent pb-0.5 text-[26px] font-semibold text-ink focus:border-forest focus:outline-none"
+              />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
             <div className="flex gap-1.5">
               {QUICK.map((q) => (
                 <button
                   key={q}
-                  onClick={() => setAmount(String(q))}
-                  className={`rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all ${
-                    amount === String(q) ? "bg-forest text-cream" : "bg-sand/70 text-ink-soft hover:text-ink"
+                  onClick={() => setAmount(`${q}.00`)}
+                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition-all ${
+                    Number(amount) === q ? "bg-forest text-cream" : "bg-sand/70 text-ink-soft hover:text-ink"
                   }`}
                 >
                   {q}
@@ -90,88 +95,97 @@ export default function WhatIfPage() {
               ))}
             </div>
           </div>
-          <label className="mt-3 flex items-center gap-2.5">
-            <input
-              type="checkbox"
-              checked={onTime}
-              onChange={(e) => setOnTime(e.target.checked)}
-              className="h-4 w-4 accent-[#5B7A5B]"
-            />
-            <span className="text-[13px] text-ink-soft">Assume people pay me back on time</span>
-          </label>
-          {error && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
-          <Button className="mt-3 w-full" onClick={() => void run()} disabled={busy}>
-            {busy ? "Simulating…" : "Run simulation"}
-          </Button>
         </Card>
 
-        {/* comparison */}
-        {sim && (
+        {/* scenario toggle — display only; both scenarios are simulated */}
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <span className="flex items-center justify-center gap-2 rounded-full bg-forest py-2.5 text-[13px] font-semibold text-cream shadow-card">
+            <CheckIcon size={15} /> Repayment on time
+          </span>
+          <span className="flex items-center justify-center gap-2 rounded-full bg-[#d9a099] py-2.5 text-[13px] font-semibold text-[#7c3a33] shadow-card">
+            <CloseIcon size={15} /> Repayment delayed
+          </span>
+        </div>
+
+        <Button className="mt-3 w-full" onClick={() => void run()} disabled={busy}>
+          {busy ? "Simulating…" : "Run simulation"}
+        </Button>
+        {error && <p className="mt-2 text-center text-[12.5px] text-risk">{error}</p>}
+
+        {/* scenario comparison */}
+        {result && (
           <div className="mt-4 space-y-3 animate-fade">
             <div className="grid grid-cols-2 gap-3">
-              <Card className="p-4">
-                <p className="text-[11.5px] text-ink-soft">Your position now</p>
-                <p className="mt-1 text-[20px] font-semibold text-ink">{rm(baseline.safe_to_spend)}</p>
-                <p className="mt-0.5 text-[11.5px] text-ink-soft">safe to spend</p>
-                <div className="mt-2.5 border-t border-line/70 pt-2.5">
-                  <p className="text-[11.5px] text-ink-soft">End balance</p>
-                  <p className="text-[14px] font-semibold text-ink">{rm(baseline.end_balance)}</p>
-                  {baseline.shortfall_date ? (
-                    <Pill tone="risk" className="mt-1.5"><AlertIcon size={11} /> {fmtDay(baseline.shortfall_date)}</Pill>
-                  ) : (
-                    <Pill tone="sage" className="mt-1.5">No shortfall</Pill>
-                  )}
-                </div>
-              </Card>
-              <Card className="p-4" delay={60}>
-                <p className="text-[11.5px] text-ink-soft">After the purchase</p>
-                <p className={`mt-1 text-[20px] font-semibold ${drop > 0 ? "text-risk" : "text-forest"}`}>{rm(sim.safe_to_spend)}</p>
-                <p className="mt-0.5 text-[11.5px] text-ink-soft">
-                  {drop > 0 ? `− ${rm(drop)} vs now` : "no change"}
+              <Card className="bg-[#eef3e8] p-4">
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold text-forest">
+                  <CheckIcon size={14} /> Repayment on time
                 </p>
-                <div className="mt-2.5 border-t border-line/70 pt-2.5">
-                  <p className="text-[11.5px] text-ink-soft">End balance</p>
-                  <p className="text-[14px] font-semibold text-ink">{rm(sim.end_balance)}</p>
-                  {sim.shortfall_date ? (
-                    <Pill tone="risk" className="mt-1.5"><AlertIcon size={11} /> {fmtDay(sim.shortfall_date)}</Pill>
-                  ) : (
-                    <Pill tone="sage" className="mt-1.5">No shortfall</Pill>
-                  )}
-                </div>
+                <p className="mt-2 text-[11px] text-ink-soft">Projected end balance</p>
+                <p className="text-[22px] font-semibold text-ink">{rm(result.onTime.simulated.end_balance)}</p>
+                {result.onTime.simulated.shortfall_date ? (
+                  <Pill tone="risk" className="mt-2"><AlertIcon size={11} /> Shortfall {fmtDay(result.onTime.simulated.shortfall_date)}</Pill>
+                ) : (
+                  <Pill tone="sage" className="mt-2">No shortfall</Pill>
+                )}
+              </Card>
+              <Card className="bg-[#f7e8e5] p-4" delay={60}>
+                <p className="flex items-center gap-1.5 text-[12px] font-semibold text-risk">
+                  <CloseIcon size={14} /> Repayment delayed
+                </p>
+                <p className="mt-2 text-[11px] text-ink-soft">Projected end balance</p>
+                <p className={`text-[22px] font-semibold ${result.delayed.delta_end_balance < result.onTime.delta_end_balance ? "text-risk" : "text-ink"}`}>
+                  {rm(result.delayed.simulated.end_balance)}
+                </p>
+                {result.delayed.simulated.shortfall_date ? (
+                  <Pill tone="risk" className="mt-2"><AlertIcon size={11} /> Shortfall {fmtDay(result.delayed.simulated.shortfall_date)}</Pill>
+                ) : (
+                  <Pill tone="sage" className="mt-2">No shortfall</Pill>
+                )}
               </Card>
             </div>
 
-            {onTime && (
-              <Card className="flex items-center gap-2.5 px-4 py-3">
-                <ClockIcon size={16} className="shrink-0 text-forest" />
-                <p className="text-[12.5px] leading-relaxed text-ink-soft">
-                  This scenario counts expected repayments as if they arrive on schedule. They are still pending money — not cash yet.
+            {/* safe-to-spend comparison */}
+            <Card className="flex items-center justify-between px-4 py-3.5">
+              <div>
+                <p className="text-[12px] text-ink-soft">Safe to spend after purchase</p>
+                <p className="mt-0.5 text-[18px] font-semibold text-ink">
+                  {rm(baseline.safe_to_spend)} <span className="text-ink-soft">→</span> {rm(result.delayed.simulated.safe_to_spend)}
                 </p>
-              </Card>
-            )}
+              </div>
+              <span className="text-[11.5px] font-medium text-ink-soft">delayed scenario</span>
+            </Card>
 
-            {/* projected balance charts */}
+            {/* chart with legend */}
             <Card className="p-4">
-              <p className="text-[13px] font-semibold text-ink">Projected balance</p>
-              <p className="mt-0.5 text-[11.5px] text-ink-soft">Solid: with purchase · Faded: today&apos;s path</p>
+              <div className="flex items-start justify-between">
+                <p className="text-[13px] font-semibold text-ink">Projected balance</p>
+                <div className="space-y-1 text-right text-[10.5px] text-ink-soft">
+                  <p><span className="mr-1 inline-block h-0.5 w-4 rounded bg-ink-soft align-middle" aria-hidden /> Current plan</p>
+                  <p><span className="mr-1 inline-block h-0.5 w-4 rounded bg-forest align-middle" aria-hidden /> After purchase</p>
+                </div>
+              </div>
               <div className="relative mt-2">
                 <BalanceAreaChart days={baseline.days} riskDate={baseline.risk_date} shortfallDate={baseline.shortfall_date} className="h-24 w-full opacity-40" />
-                {sim && (
-                  <BalanceAreaChart days={sim.days} riskDate={sim.risk_date} shortfallDate={sim.shortfall_date} className="absolute inset-0 h-24 w-full" />
-                )}
+                <BalanceAreaChart days={result.delayed.simulated.days} riskDate={result.delayed.simulated.risk_date} shortfallDate={result.delayed.simulated.shortfall_date} className="absolute inset-0 h-24 w-full" />
               </div>
-              {sim?.shortfall_date && (
-                <Pill tone="risk" className="mt-2"><AlertIcon size={12} /> Money could run short from {fmtDay(sim.shortfall_date)}</Pill>
+              {result.delayed.simulated.shortfall_date && (
+                <Pill tone="risk" className="mt-2"><AlertIcon size={12} /> Money could run short from {fmtDay(result.delayed.simulated.shortfall_date)}</Pill>
               )}
+            </Card>
+
+            <Card className="flex items-start gap-2.5 px-4 py-3.5">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sand/70 text-[11px] font-bold text-warn" aria-hidden>
+                i
+              </span>
+              <p className="text-[12.5px] leading-relaxed text-ink-soft">
+                Simulation only. Your actual records will not be changed.
+              </p>
             </Card>
           </div>
         )}
 
         <div className="mt-4">
           <EmptyLeaves className="mx-auto w-36 opacity-80" />
-          <p className="mt-1 text-center text-[11.5px] text-ink-soft/80">
-            Simulations are read-only — your real balance is untouched.
-          </p>
         </div>
       </div>
       <BottomNav />

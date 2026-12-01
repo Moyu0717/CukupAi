@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { BottomNav, Card, Pill, PreviewBanner, PageTitle, rm, Loading, ErrorNote, Button } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { PlusIcon, ArrowDownIcon, ArrowUpIcon, AlertIcon } from "@/components/icons";
+import { RecordsScene } from "@/components/scenes";
+import { PlusIcon, ArrowDownIcon, ArrowUpIcon, AlertIcon, WalletIcon, ClockIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   fetchTransactions,
@@ -162,10 +163,33 @@ export default function RecordsPage() {
   const pendingRecv = (recvs ?? []).filter((r) => r.status === "pending");
   const pendingTotal = pendingRecv.reduce((s, r) => s + (r.amount - r.received), 0);
 
+  // this-month summary from transactions
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const monthTx = (tx ?? []).filter((t) => t.occurred_on.startsWith(monthKey));
+  const monthSpent = monthTx.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+  const monthEarned = monthTx.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
+
+  const catIcon = (c: string) => {
+    const map: Record<string, string> = {
+      food: "🍜", groceries: "🛒", transport: "🚌", study: "📚",
+      bills: "🧾", fun: "🎬", allowance: "🏦", salary: "💼", other: "📌",
+    };
+    return map[c] ?? "📌";
+  };
+
   return (
     <div className="paper-texture min-h-dvh pb-28">
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
-        <PageTitle title="Records" />
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-[26px] font-semibold text-ink">Records</h1>
+            <p className="mt-0.5 text-[13px] text-ink-soft">Your financial journal.</p>
+          </div>
+        </div>
+
+        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
+          <RecordsScene className="h-28 w-full" />
+        </div>
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
         <div className="mt-4 flex rounded-xl bg-sand/70 p-1">
@@ -184,6 +208,17 @@ export default function RecordsPage() {
 
         {error && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
 
+        {/* This Month summary */}
+        <Card className="mt-4 px-4 py-3.5">
+          <div className="flex items-baseline justify-between">
+            <p className="text-[14px] font-semibold text-ink">This Month</p>
+            <p className="text-[15px] font-semibold text-ink">{rm(monthSpent)}</p>
+          </div>
+          <p className="mt-0.5 text-[11.5px] text-ink-soft">
+            {rm(monthEarned)} income · net <span className={monthEarned - monthSpent >= 0 ? "font-medium text-forest" : "font-medium text-risk"}>{rm(monthEarned - monthSpent)}</span>
+          </p>
+        </Card>
+
         {/* ── Transactions ── */}
         {tab === "Transactions" && (
           <div className="mt-4 space-y-2 animate-fade">
@@ -196,21 +231,19 @@ export default function RecordsPage() {
             {tx.map((t, i) => (
               <Card key={t.id} className="flex items-center gap-3 px-4 py-3" delay={Math.min(i * 30, 200)}>
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                    t.type === "income" ? "bg-sage-soft text-forest" : "bg-[#f2ecdd] text-warn"
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[13px] ${
+                    t.type === "income" ? "bg-sage-soft text-forest" : "bg-sand/70 text-warn"
                   }`}
+                  aria-hidden
                 >
-                  {t.type === "income" ? <ArrowUpIcon size={15} /> : <ArrowDownIcon size={15} />}
+                  {catIcon(t.category)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-medium text-ink">{t.note || t.category}</p>
-                  <p className="text-[11.5px] text-ink-soft">
-                    {fmtDay(t.occurred_on)} · {t.category} · {t.source}
-                  </p>
+                  <p className="text-[11.5px] text-ink-soft">{fmtDay(t.occurred_on)}</p>
                 </div>
-                <span className={`shrink-0 text-[14px] font-semibold ${t.type === "income" ? "text-forest" : "text-ink"}`}>
-                  {t.type === "income" ? "+" : "−"}
-                  {rm(t.amount)}
+                <span className={`shrink-0 text-[14px] font-semibold ${t.type === "income" ? "text-forest" : "text-risk"}`}>
+                  {t.type === "income" ? "+" : "−"} {rm(t.amount)}
                 </span>
                 <button
                   onClick={() => void removeTx(t)}

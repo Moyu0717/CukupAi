@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AppHeader, BottomNav, Card, Pill, PreviewBanner, rm, Loading } from "@/components/ui";
-import { MiloMark, EmptyLeaves } from "@/components/illustrations";
-import { MicIcon, SendIcon, CheckIcon, CloseIcon, AlertIcon } from "@/components/icons";
+import { EmptyLeaves } from "@/components/illustrations";
+import { MiloScene } from "@/components/scenes";
+import { MicIcon, SendIcon, CheckIcon, CloseIcon, AlertIcon, CalendarIcon, WalletIcon, ArrowDownIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   sendChat,
@@ -19,17 +20,13 @@ type Turn =
   | { role: "user"; content: string }
   | { role: "assistant"; content: string; data?: ChatResponse };
 
-const TOOL_LABEL: Record<string, string> = {
-  record_transaction: "Record transaction",
-  create_event: "Plan an event",
-  create_receivable: "Money owed to you",
-  settle_receivable: "Money received",
-};
-
 const ARG_LABEL: Record<string, string> = {
   type: "Type", amount: "Amount", category: "Category", note: "Note", date: "Date",
-  name: "Name", budget: "Budget", paid: "Paid", who: "From", expected_date: "Expected",
+  name: "Event", budget: "Budget", paid: "Payment", who: "From", expected_date: "Expected",
 };
+
+const nowTime = () =>
+  new Date().toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit" });
 
 function ActionCard({
   action,
@@ -43,6 +40,8 @@ function ActionCard({
   const [status, setStatus] = useState<"pending" | "confirmed" | "rejected">("pending");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const isEvent = action.tool_name === "create_event";
 
   const act = async (kind: "confirm" | "reject") => {
     setBusy(true);
@@ -66,15 +65,24 @@ function ActionCard({
 
   return (
     <Card className="mt-2.5 overflow-hidden" delay={60}>
-      <div className="border-b border-line/70 bg-sage-soft/40 px-4 py-2.5">
-        <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-forest">
-          <CheckIcon size={14} /> {TOOL_LABEL[action.tool_name] ?? action.tool_name}
-          {action.possible_duplicate && (
-            <Pill tone="warn" className="ml-1">
-              <AlertIcon size={11} /> Possible duplicate
-            </Pill>
-          )}
+      <div className="flex items-center gap-2.5 border-b border-line/70 bg-sage-soft/40 px-4 py-2.5">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-card text-forest shadow-card">
+          {isEvent ? <CalendarIcon size={15} /> : action.tool_name === "settle_receivable" ? <ArrowDownIcon size={15} /> : <WalletIcon size={15} />}
+        </span>
+        <p className="flex-1 text-[13px] font-semibold text-ink">
+          {action.tool_name === "create_event"
+            ? "New Event"
+            : action.tool_name === "record_transaction"
+              ? "New Transaction"
+              : action.tool_name === "create_receivable"
+                ? "Money Owed to You"
+                : "Repayment Received"}
         </p>
+        {action.possible_duplicate && (
+          <Pill tone="warn">
+            <AlertIcon size={11} /> Possible duplicate
+          </Pill>
+        )}
       </div>
       <div className="space-y-1.5 px-4 py-3">
         {Object.entries(action.args)
@@ -82,15 +90,18 @@ function ActionCard({
           .map(([k, v]) => (
             <div key={k} className="flex justify-between text-[13.5px]">
               <span className="text-ink-soft">{ARG_LABEL[k] ?? k}</span>
-              <span className="font-medium text-ink">{String(v)}</span>
+              <span className="font-medium text-ink">
+                {k === "paid" && String(v) === "0" ? <Pill tone="sand">Unpaid</Pill> : String(v)}
+              </span>
             </div>
           ))}
         {preview && (
-          <div className="mt-2.5 rounded-xl bg-cream px-3.5 py-2.5">
-            <p className="text-[12px] text-ink-soft">Effect on safe-to-spend</p>
-            <p className="mt-0.5 text-[15px] font-semibold text-ink">
-              {rm(preview.safe_to_spend_before)} <span className="text-ink-soft">→</span>{" "}
-              <span className={preview.safe_to_spend_after < preview.safe_to_spend_before ? "text-risk" : "text-forest"}>
+          <div className="mt-2.5 rounded-xl bg-sand/60 px-3.5 py-2.5">
+            <p className="text-[12px] font-semibold text-ink">Safe-to-spend preview</p>
+            <p className="mt-0.5 text-[16px] font-semibold">
+              <span className="text-ink">{rm(preview.safe_to_spend_before)}</span>
+              <span className="mx-2 text-ink-soft">→</span>
+              <span className={preview.safe_to_spend_after < preview.safe_to_spend_before ? "text-warn" : "text-forest"}>
                 {rm(preview.safe_to_spend_after)}
               </span>
             </p>
@@ -100,18 +111,18 @@ function ActionCard({
         {status === "pending" ? (
           <div className="mt-3 flex gap-2">
             <button
+              onClick={() => void act("reject")}
+              disabled={busy}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-forest/40 py-2.5 text-[13.5px] font-semibold text-forest transition-all active:scale-[0.98] disabled:opacity-50"
+            >
+              <CloseIcon size={15} /> Reject
+            </button>
+            <button
               onClick={() => void act("confirm")}
               disabled={busy}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-forest py-2.5 text-[13.5px] font-semibold text-cream transition-all active:scale-[0.98] disabled:opacity-50"
             >
               <CheckIcon size={15} /> Confirm
-            </button>
-            <button
-              onClick={() => void act("reject")}
-              disabled={busy}
-              className="flex items-center justify-center gap-1.5 rounded-full border border-line px-5 py-2.5 text-[13.5px] font-semibold text-ink-soft transition-all active:scale-[0.98] hover:text-risk"
-            >
-              <CloseIcon size={15} /> Reject
             </button>
           </div>
         ) : (
@@ -244,12 +255,19 @@ export default function MiloPage() {
     <div className="paper-texture min-h-dvh pb-28">
       <AppHeader />
       <div className="mx-auto max-w-md px-5">
-        <div className="mt-3 flex items-center gap-3">
-          <MiloMark className="h-11 w-11" />
+        <div className="mt-2 flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sage-soft text-forest">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+              <path d="M12 20v-7M12 13c-1-4-4-6-8-6 1 4 4 6 8 6ZM12 13c1-4 4-6 8-6-1 4-4 6-8 6Z" />
+            </svg>
+          </span>
           <div>
             <h1 className="font-journal text-[22px] font-semibold text-ink">Milo</h1>
-            <p className="text-[12px] text-ink-soft">Say it in English, Chinese, Malay — or a mix</p>
+            <p className="text-[12px] text-ink-soft">Your financial assistant</p>
           </div>
+        </div>
+        <div className="mt-3 overflow-hidden rounded-2xl shadow-card">
+          <MiloScene className="h-28 w-full" />
         </div>
         {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
@@ -267,10 +285,13 @@ export default function MiloPage() {
           )}
           {turns.map((t, i) =>
             t.role === "user" ? (
-              <div key={i} className="flex justify-end">
-                <div className="max-w-[85%] animate-rise rounded-2xl rounded-br-md bg-forest px-4 py-2.5 text-[14px] leading-relaxed text-cream shadow-card">
-                  {t.content}
+              <div key={i} className="animate-rise">
+                <div className="flex justify-end">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-forest px-4 py-2.5 text-[14px] leading-relaxed text-cream shadow-card">
+                    {t.content}
+                  </div>
                 </div>
+                <p className="mt-1 pr-1 text-right text-[10.5px] text-ink-soft/70">{nowTime()}</p>
               </div>
             ) : (
               <div key={i} className="animate-rise">
