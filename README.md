@@ -24,7 +24,7 @@ CukupAI helps university students in Malaysia see how many days their money will
 | Use | Model | Fallback |
 | --- | --- | --- |
 | Understanding and tool calling | ILMU `ilmu-glm-5.3-flash` | Gemini (Google AI Studio) |
-| Explaining simulations | ILMU `ilmu-glm-5.3` | Gemini |
+| Explaining simulations | ILMU `ilmu-glm-5.3-flash` | Gemini |
 | Speech to text | ILMU `ilmu-asr-v4.2` | Groq Whisper, then browser Web Speech |
 
 ## Tech stack

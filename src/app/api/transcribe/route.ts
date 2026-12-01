@@ -3,7 +3,7 @@ import { ApiError, handle, json } from "@/lib/http";
 import { requireUser } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const MAX_BYTES = 5 * 1024 * 1024;
 

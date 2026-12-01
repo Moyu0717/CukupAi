@@ -35,13 +35,14 @@ interface ProviderConfig {
 
 function config(p: Provider): ProviderConfig | null {
   if (p === "ilmu") {
-    const baseUrl = process.env.ILMU_BASE_URL, apiKey = process.env.ILMU_API_KEY;
-    if (!baseUrl || !apiKey) return null;
+    const baseUrl = process.env.ILMU_BASE_URL || "https://api.ilmu.ai/v1";
+    const apiKey = process.env.ILMU_API_KEY;
+    if (!apiKey) return null;
     return {
       baseUrl,
       apiKey,
       chatModel: process.env.ILMU_CHAT_MODEL || "ilmu-glm-5.3-flash",
-      explainModel: process.env.ILMU_EXPLAIN_MODEL || "ilmu-glm-5.3",
+      explainModel: process.env.ILMU_EXPLAIN_MODEL || "ilmu-glm-5.3-flash",
     };
   }
   const apiKey = process.env.GEMINI_API_KEY;
@@ -84,6 +85,8 @@ async function callOnce(
       messages: body.messages,
       ...(body.tools?.length ? { tools: body.tools, tool_choice: "auto" } : {}),
       temperature: body.temperature ?? 0.2,
+      // Milo replies are 1-2 sentences; cap output to keep pay-as-you-go cost low
+      max_tokens: body.purpose === "explain" ? 200 : 400,
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
