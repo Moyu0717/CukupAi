@@ -18,3 +18,6 @@
 - 23:55 新增 POST /api/calendar/parse：贴上学术日历文字或图片（ilmu-vision），AI 抽出日期段让用户确认，不直接保存。图片模型未实测。
 - 00:00 更新 client/cukup-api.ts（所有新 API 和类型）、mocks（state/today/habits/rewind/ingest/people/calendar，由 `scripts/mocks.ts` 用真引擎生成）、smoke 加 12 项 v2 检查（不调用 AI）、README。
 - 00:05 验证：tsc 通过、30 个单元测试通过、next build 通过、migration 在本地 Postgres 跑两次都成功（reset_demo、notification 来源）。
+- 00:10 发现队友 Chong Kai Li 已经在仓库里用 Next.js 做好网页版前端（PR #1-#3：首页、Milo、What-if、Planner、Records、Onboarding、设置）。把 v2 的两个 commit rebase 到最新 main 上，tsc、测试、next build 都通过，已推上 GitHub（41f177f、bda8e58）。仓库地址改为 Moyu0717/CukupAi。
+- 00:12 加保护：数据库还没跑 migration 时，新表当空表处理，API 不会 500（dfc7b0e）。
+- 待办：celine 在 Supabase SQL Editor 跑 `supabase/migrations/002_lifeline_v2.sql`，再在电脑上 git pull 后跑 `BASE_URL=https://cukup-ai.vercel.app npm run smoke`。
