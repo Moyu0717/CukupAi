@@ -23,13 +23,16 @@ function check(label: string, ok: boolean, detail?: unknown) {
 }
 
 async function main() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, ""), anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) throw new Error("Fill NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local");
   const supabase = createClient(url, anon, { auth: { persistSession: false } });
 
   let { data, error } = await supabase.auth.signUp({ email, password });
+  if (!data.session && data.user) {
+    throw new Error(`Sign-up worked but returned no session: turn OFF "Confirm email" in Supabase (Authentication > Sign In / Providers > Email), then delete unconfirmed user ${email}.`);
+  }
   if (!data.session) ({ data, error } = await supabase.auth.signInWithPassword({ email, password }));
-  if (!data.session) throw new Error(`Could not get a session (is "Confirm email" off?): ${error?.message}`);
+  if (!data.session) throw new Error(`Could not get a session: ${error?.message}`);
   console.log(`Signed in as test user ${email}`);
   const token = data.session.access_token;
 

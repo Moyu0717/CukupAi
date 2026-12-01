@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { ApiError, handle, json } from "@/lib/http";
+import { supabaseUrl } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const GET = handle(async (req: Request) => {
   const secret = process.env.CRON_SECRET;
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) throw new ApiError(401, "Unauthorized");
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const url = supabaseUrl(), anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) throw new ApiError(500, "Supabase is not configured");
   const supabase = createClient(url, anon, { auth: { persistSession: false } });
   const { error } = await supabase.rpc("ping");
