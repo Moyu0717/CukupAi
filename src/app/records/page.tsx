@@ -187,10 +187,16 @@ export default function RecordsPage() {
           </div>
         </div>
 
-        <Hero src="/assets/cukup/records-wallet.webp" alt="Open journal with sage wallet, coins and receipts" height={175} className="mt-2" />
-        {previewMode && <div className="mt-3"><PreviewBanner /></div>}
+        <Hero
+          src="/assets/cukup/records-wallet.webp"
+          alt="Open journal with sage wallet, coins and receipts"
+          height={180}
+          tint="#F8F1E5"
+          position="center 60%"
+        />
+        {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
 
-        <div className="mt-4 flex rounded-xl bg-sand/70 p-1">
+        <div className="relative z-10 -mt-4 flex rounded-xl bg-card p-1 shadow-lift">
           {(["Transactions", "Events", "Pending"] as Tab[]).map((t) => (
             <button
               key={t}

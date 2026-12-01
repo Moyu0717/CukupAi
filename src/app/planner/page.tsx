@@ -128,11 +128,18 @@ export default function PlannerPage() {
           </div>
         </div>
 
-        <Hero src="/assets/cukup/planner-calendar.webp" alt="Miniature calendar, sage backpack and desk plants" height={190} className="mt-2" />
-        {previewMode && <div className="mt-3"><PreviewBanner /></div>}
+        <Hero
+          src="/assets/cukup/planner-calendar.webp"
+          alt="Miniature calendar, sage backpack and desk plants"
+          height={195}
+          tint="#F8F1E5"
+          position="center 62%"
+          priority
+        />
+        {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
 
         {/* Upcoming / Past toggle */}
-        <div className="mt-4 flex rounded-full bg-card p-1 shadow-card">
+        <div className="relative z-10 -mt-5 flex rounded-full bg-card p-1 shadow-lift">
           {(["upcoming", "past"] as const).map((t) => (
             <button
               key={t}

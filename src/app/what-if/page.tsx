@@ -57,8 +57,14 @@ export default function WhatIfPage() {
           </div>
         </div>
 
-        <Hero src="/assets/cukup/whatif-paths.webp" alt="Two branching paths with wooden signs: one smooth, one rocky" height={180} className="mt-2" />
-        {previewMode && <div className="mt-3"><PreviewBanner /></div>}
+        <Hero
+          src="/assets/cukup/whatif-paths.webp"
+          alt="Two branching paths with wooden signs: one smooth, one rocky"
+          height={185}
+          tint="#F8F1E5"
+          position="center 60%"
+        />
+        {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
 
         {/* big input card */}
         <Card className="mt-4 p-4">

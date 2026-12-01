@@ -284,8 +284,14 @@ export default function MiloPage() {
             <p className="text-[12px] text-ink-soft">Your financial assistant</p>
           </div>
         </div>
-        <Hero src="/assets/cukup/milo-microphone.webp" alt="Premium desk microphone with plants and coins" height={150} className="mt-2" />
-        {previewMode && <div className="mt-3"><PreviewBanner /></div>}
+        <Hero
+          src="/assets/cukup/milo-microphone.webp"
+          alt="Premium desk microphone with plants and coins"
+          height={165}
+          tint="#F8F1E5"
+          position="center 55%"
+        />
+        {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
 
         {/* conversation */}
         <div className="mt-5 space-y-3">

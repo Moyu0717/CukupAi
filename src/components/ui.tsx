@@ -141,37 +141,69 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 export function PreviewBanner() {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="rounded-xl bg-warn-bg px-3.5 py-2 text-center text-[11.5px] leading-snug text-warn">
-      Preview mode — sample data. Set <code className="font-mono">NEXT_PUBLIC_SUPABASE_*</code> and sign in to use the real backend.
+    <div className="rounded-full bg-warn-bg px-3.5 py-1.5 text-center text-[11.5px] font-medium text-warn">
+      <button onClick={() => setOpen(!open)} className="inline-flex items-center gap-1.5">
+        Preview mode · Sample data
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          {open ? <path d="m6 15 6-6 6 6" /> : <path d="m6 9 6 6 6-6" />}
+        </svg>
+      </button>
+      {open && (
+        <p className="mt-1.5 text-left text-[11px] leading-relaxed">
+          This deployment has no Supabase keys, so the UI shows sample data.
+          Set <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+          <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, then{" "}
+          <a href="/signin" className="underline">sign in</a> to use the real backend.
+        </p>
+      )}
     </div>
   );
 }
 
-/** Blended hero image using the real 3D WebP assets (never SVG replacements). */
+/**
+ * Immersive full-bleed hero using the real 3D WebP assets.
+ * No wrapper frame, no border, no rounded image card: the image spans the
+ * full content width and every edge is faded into the page background via
+ * the .hero-immersive mask. `tint` matches each illustration's outer colour
+ * so transitions are seamless. Overlaid children (headings) and the negative
+ * margin on the following card create the floating-card composition.
+ */
 export function Hero({
   src,
   alt,
-  height = 180,
+  height = 190,
+  tint = "#F8F1E5",
+  position = "center bottom",
   className = "",
   priority = false,
+  children,
 }: {
   src: string;
   alt: string;
   height?: number;
+  tint?: string;
+  position?: string;
   className?: string;
   priority?: boolean;
+  children?: ReactNode;
 }) {
   return (
-    <div className={`hero-blend overflow-hidden ${className}`} style={{ height }}>
+    <div
+      className={`hero-immersive ${className}`}
+      style={{ height, ["--hero-tint" as string]: tint }}
+    >
       <Image
         src={src}
         alt={alt}
         fill
         priority={priority}
         sizes="(max-width: 768px) 100vw, 430px"
-        className="object-contain object-bottom"
+        className="object-cover"
+        style={{ objectPosition: position }}
       />
+      {children && <div className="absolute inset-0">{children}</div>}
     </div>
   );
 }
@@ -190,21 +222,21 @@ export function BottomNav() {
   const pathname = usePathname();
   return (
     <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40">
-      <nav className="pointer-events-auto mx-auto mb-2 max-w-[430px] px-3">
-        <div className="relative grid grid-cols-5 items-end rounded-[24px] bg-card/95 px-2 pb-2 pt-2 shadow-lift backdrop-blur-sm">
+      <nav className="pointer-events-auto mx-auto mb-1.5 max-w-[430px] px-3">
+        <div className="relative grid h-[64px] grid-cols-5 items-end rounded-[22px] bg-card/95 px-1.5 pb-1.5 shadow-lift backdrop-blur-sm">
           {NAV.map(({ href, label, Icon, center }) => {
             if (center) {
               const active = pathname === href;
               return (
-                <Link key={href} href={href} aria-label={label} className="relative -mt-7 flex flex-col items-center justify-self-center">
+                <Link key={href} href={href} aria-label={label} className="relative -mt-6 flex flex-col items-center justify-self-center">
                   <span
-                    className={`flex h-[52px] w-[52px] items-center justify-center rounded-full shadow-lift ring-4 ring-card transition-all duration-300 ${
+                    className={`flex h-[50px] w-[50px] items-center justify-center rounded-full shadow-lift ring-4 ring-card transition-all duration-300 ${
                       active ? "bg-charcoal scale-105" : "bg-charcoal"
                     }`}
                   >
-                    <MicIcon size={24} className="text-white" />
+                    <MicIcon size={22} className="text-white" />
                   </span>
-                  <span className={`mt-0.5 text-[11px] font-medium ${active ? "text-forest" : "text-ink-soft"}`}>{label}</span>
+                  <span className={`text-[10.5px] leading-tight ${active ? "font-semibold text-forest" : "font-medium text-ink-soft"}`}>{label}</span>
                 </Link>
               );
             }
@@ -212,12 +244,13 @@ export function BottomNav() {
               <Link
                 key={href}
                 href={href}
-                className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors ${
+                className={`flex flex-col items-center gap-0 pt-2.5 pb-1 transition-colors ${
                   pathname === href ? "text-forest" : "text-ink-soft hover:text-ink"
                 }`}
               >
-                <Icon size={21} />
-                <span className={`text-[11px] ${pathname === href ? "font-semibold" : "font-medium"}`}>{label}</span>
+                <Icon size={20} />
+                <span className={`text-[10.5px] leading-tight ${pathname === href ? "font-semibold" : "font-medium"}`}>{label}</span>
+                <span className={`mt-0.5 h-0.5 w-4 rounded-full ${pathname === href ? "bg-forest" : "bg-transparent"}`} />
               </Link>
             );
           })}
