@@ -191,7 +191,7 @@ export default function RecordsPage() {
           src="/assets/cukup/records-wallet.webp"
           alt="Open journal with sage wallet, coins and receipts"
           height={180}
-          tint="#F8F1E5"
+          tint="#ECDDC7"
           position="center 60%"
         />
         {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}

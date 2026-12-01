@@ -64,7 +64,7 @@ export default function HomePage() {
           src="/assets/cukup/home-balcony.webp"
           alt="Student reading on a cozy balcony with plants"
           height={282}
-          tint="#F8F1E5"
+          tint="#FAF2E7"
           position="72% 78%"
           priority
         >

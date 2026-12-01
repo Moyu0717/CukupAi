@@ -164,11 +164,16 @@ export function PreviewBanner() {
 
 /**
  * Immersive full-bleed hero using the real 3D WebP assets.
- * No wrapper frame, no border, no rounded image card: the image spans the
- * full content width and every edge is faded into the page background via
- * the .hero-immersive mask. `tint` matches each illustration's outer colour
- * so transitions are seamless. Overlaid children (headings) and the negative
- * margin on the following card create the floating-card composition.
+ * The image is fused into the page background with a three-layer mask:
+ *   1. vertical fade — top and bottom dissolve into the tint colour
+ *   2. horizontal fade — left/right edges soften into the page
+ *   3. tint wash — a very light uniform wash in the image's own edge
+ *      colour so the transition zone carries the same hue as the image
+ * `tint` should be the average edge colour of the illustration (sampled
+ * per asset), NOT the page background, so the fade starts inside the
+ * image and lands exactly on the page background.
+ * Overlaid children (headings) and the negative margin on the following
+ * card create the floating-card composition.
  */
 export function Hero({
   src,
@@ -176,6 +181,7 @@ export function Hero({
   height = 190,
   tint = "#F8F1E5",
   position = "center bottom",
+  wash = 0.18,
   className = "",
   priority = false,
   children,
@@ -185,10 +191,13 @@ export function Hero({
   height?: number;
   tint?: string;
   position?: string;
+  /** strength of the uniform tint wash over the image (0–0.4) */
+  wash?: number;
   className?: string;
   priority?: boolean;
   children?: ReactNode;
 }) {
+  const rgb = hexToRgb(tint);
   return (
     <div
       className={`hero-immersive ${className}`}
@@ -203,9 +212,20 @@ export function Hero({
         className="object-cover"
         style={{ objectPosition: position }}
       />
+      {/* uniform tint wash in the image's edge hue — merges palette, not opacity loss */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: `rgba(${rgb}, ${wash})` }}
+      />
       {children && <div className="absolute inset-0">{children}</div>}
     </div>
   );
+}
+
+function hexToRgb(hex: string): string {
+  const m = hex.replace("#", "");
+  const v = parseInt(m.length === 3 ? m.split("").map((c) => c + c).join("") : m, 16);
+  return `${(v >> 16) & 255}, ${(v >> 8) & 255}, ${v & 255}`;
 }
 
 // ── Bottom navigation: floating ivory bar, dark central mic ─────

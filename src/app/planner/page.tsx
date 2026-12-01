@@ -132,7 +132,7 @@ export default function PlannerPage() {
           src="/assets/cukup/planner-calendar.webp"
           alt="Miniature calendar, sage backpack and desk plants"
           height={195}
-          tint="#F8F1E5"
+          tint="#E4D0B0"
           position="center 62%"
           priority
         />
