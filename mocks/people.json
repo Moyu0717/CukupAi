@@ -1,0 +1,13 @@
+{
+  "people": [
+    {
+      "id": "p-mum",
+      "name": "Mum",
+      "relation": "parent",
+      "birth_month": 12,
+      "birth_day": 9,
+      "budget": 50,
+      "next": "2026-12-09"
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import { chat, type ChatMessage } from "./llm";
 import type { Scenario } from "./lifeline";
 import { toRM, toSen } from "./money";
 import { createEvent, createReceivable, findDuplicate, recordTransaction, settleReceivable } from "./ops";
+import { findRewindTransactions, rewind } from "./rewind";
 import { check } from "./supabase";
 import { TOOLS, WRITE_TOOLS, type WriteTool } from "./tools";
 import { eventArgs, receivableArgs, transactionArgs, type EventArgs, type ReceivableArgs, type TransactionArgs } from "./validate";
@@ -41,6 +42,7 @@ Rules:
 - Use tools for anything that records data or needs numbers. Never calculate balances yourself.
 - If a date, amount or whether it is already paid is missing, ask a short question instead of guessing.
 - Plans for the future are events, not transactions. "What if" questions use simulate and change nothing.
+- Questions about the past like "what if I hadn't bought bubble tea last week" use rewind and change nothing.
 - The user will confirm every change on screen, so do not say it is saved.
 
 User profile: balance RM${toRM(p.balance_sen)}, daily essentials RM${toRM(p.daily_essential_sen)}, next income ${p.next_income_date ?? "unknown"}.
@@ -180,6 +182,25 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
     };
   }
 
+  // rewind: same engine, money from past purchases added back
+  const rw = result.tool_calls.find((c) => c.name === "rewind");
+  if (rw) {
+    const keyword = typeof rw.args.keyword === "string" ? rw.args.keyword : undefined;
+    const category = typeof rw.args.category === "string" ? rw.args.category : undefined;
+    if (!keyword && !category) return { reply: "你想倒流哪一笔开销呢？例如「上周的奶茶」。", actions: [], simulation: null };
+    const txs = await findRewindTransactions(supabase, snap.today, { keyword, category, days: Number(rw.args.days) || 30 });
+    if (txs.length === 0) return { reply: `我在记录里找不到「${keyword ?? category}」的开销。`, actions: [], simulation: null };
+    const r = rewind(snap, txs);
+    const facts = {
+      kind: "rewind: what would be different if the user had NOT made these past purchases",
+      purchases: { count: r.count, total: r.amount },
+      actual: r.actual,
+      simulated: r.rewound,
+      extra_days_covered: r.extra_days_covered,
+    };
+    return { reply: await explainSimulation(message, facts), actions: [], simulation: null, rewind: r };
+  }
+
   // write tools: validate, store as proposed, preview the effect
   const proposals: ProposedArgs[] = [];
   const questions: string[] = [];
@@ -233,7 +254,12 @@ export async function confirmAction(supabase: SupabaseClient, id: string) {
     switch (row.tool_name) {
       case "record_transaction":
         // the user already saw any duplicate warning on the card
-        result = await recordTransaction(supabase, row.args as TransactionArgs, "chat", true);
+        result = await recordTransaction(
+          supabase,
+          row.args as TransactionArgs,
+          (row.args as { _source?: string })._source === "notification" ? "notification" : "chat",
+          true,
+        );
         break;
       case "create_event":
         result = await createEvent(supabase, row.args as EventArgs);

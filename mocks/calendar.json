@@ -1,0 +1,18 @@
+{
+  "periods": [
+    {
+      "id": "cal1",
+      "kind": "term",
+      "label": "Semester 1",
+      "start_date": "2026-10-03",
+      "end_date": "2026-12-15"
+    },
+    {
+      "id": "cal2",
+      "kind": "break",
+      "label": "Semester break",
+      "start_date": "2026-12-30",
+      "end_date": "2027-02-10"
+    }
+  ]
+}

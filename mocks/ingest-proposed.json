@@ -1,0 +1,16 @@
+{
+  "status": "proposed",
+  "via": "rules",
+  "action": {
+    "id": "act-1",
+    "tool_name": "record_transaction",
+    "args": {
+      "type": "expense",
+      "amount": 8.5,
+      "category": "food",
+      "note": "ZUS COFFEE UTEM",
+      "date": "2026-12-02"
+    },
+    "possible_duplicate": false
+  }
+}

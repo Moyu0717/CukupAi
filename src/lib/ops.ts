@@ -33,7 +33,7 @@ export async function findDuplicate(supabase: SupabaseClient, a: TransactionArgs
 export async function recordTransaction(
   supabase: SupabaseClient,
   a: TransactionArgs,
-  source: "voice" | "chat" | "manual",
+  source: "voice" | "chat" | "manual" | "notification",
   force = false,
 ): Promise<TransactionRow> {
   if (!force) {

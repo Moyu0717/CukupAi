@@ -1,0 +1,31 @@
+{
+  "observed_days": 14,
+  "by_type": {
+    "class_weekday": {
+      "daily": 22.47,
+      "observed_days": 10,
+      "spent": 207
+    },
+    "class_weekend": {
+      "daily": 28.36,
+      "observed_days": 4,
+      "spent": 137
+    },
+    "break": {
+      "daily": 15,
+      "observed_days": 0,
+      "spent": 0
+    },
+    "holiday": {
+      "daily": 25,
+      "observed_days": 0,
+      "spent": 0
+    }
+  },
+  "by_category": [
+    {
+      "category": "food",
+      "daily": 24.57
+    }
+  ]
+}

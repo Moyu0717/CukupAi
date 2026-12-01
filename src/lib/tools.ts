@@ -1,7 +1,7 @@
 import type { ToolDef } from "./llm";
 import { CATEGORIES } from "./validate";
 
-// The 5 tools Milo can call. Amounts are in RM; the backend converts and checks everything.
+// The tools Milo can call. Amounts are in RM; the backend converts and checks everything.
 
 export const WRITE_TOOLS = ["record_transaction", "create_event", "create_receivable", "settle_receivable"] as const;
 export type WriteTool = (typeof WRITE_TOOLS)[number];
@@ -88,6 +88,21 @@ export const TOOLS: ToolDef[] = [
             description: "Map of event id to a new budget in RM",
             additionalProperties: { type: "number" },
           },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "rewind",
+      description: "Time rewind: 'what if I had NOT bought X' about PAST spending. Changes nothing. Use keyword for a specific item (e.g. 'bubble tea'), category for a whole kind of spending.",
+      parameters: {
+        type: "object",
+        properties: {
+          keyword: { type: "string", description: "Word to find in past transaction notes, e.g. 'bubble tea'" },
+          category: { type: "string", enum: [...CATEGORIES] },
+          days: { type: "number", description: "How many days back to look, default 30" },
         },
       },
     },

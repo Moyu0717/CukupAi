@@ -41,7 +41,7 @@ npm run spike                # check the LLM picks the right tools
 npm run dev
 ```
 
-Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql` (and `supabase/demo.sql` for the demo reset).
+Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`, `supabase/demo.sql`, then `supabase/migrations/002_lifeline_v2.sql` (safe to run twice).
 
 On Windows, if `npm run build` fails with `EXDEV` on a Next.js telemetry file, run `$env:NEXT_TELEMETRY_DISABLED=1; npm run build` in PowerShell.
 
@@ -65,22 +65,34 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | POST | `/api/actions/:id/confirm` · `/reject` | Confirm or reject Milo's proposal |
 | POST | `/api/transcribe` | Audio (`audio` form field) → text |
 | GET | `/api/cron/keepalive` | Daily Vercel Cron ping so the free Supabase project is never paused |
+| GET | `/api/today` | Today's allowance, spent, left, status + ready-made notification text (widget / ongoing notification / lock screen) |
+| GET | `/api/habits` | Usual daily spend by type of day (class weekday / weekend / sem break / public holiday) and by category |
+| PATCH | `/api/profile` | Settings: `state_code`, `country`, `break_daily`, `auto_record_notifications`, onboarding numbers |
+| GET | `/api/holidays?from=&to=` | Public holidays for the user's country / Malaysian state |
+| GET/POST | `/api/calendar` · DELETE `/api/calendar/:id` | Academic calendar (term / break / exam) |
+| POST | `/api/calendar/parse` | Pasted calendar text or an image → periods to confirm (saves nothing) |
+| GET/POST | `/api/people` · DELETE `/api/people/:id` | Birthdays that cost money, reserved in the Lifeline |
+| GET | `/api/rewind?transaction_id=` · `?keyword=&days=` · `?category=&days=` | Time rewind: what if I had not bought it (read only) |
+| POST | `/api/ingest/notification` | Android bank / e-wallet notification → proposed transaction (`{sample: 0-4}` for the demo) |
+| GET | `/api/actions` | Proposed actions waiting for confirmation |
 | DELETE | `/api/me` | Delete all of my financial data |
 | POST | `/api/demo/reset` | Reload demo numbers (only when `ALLOW_DEMO_RESET=1`) |
 
 ## Frontend integration
 
 - `client/cukup-api.ts`: a typed, framework-free client for every endpoint. Copy it into the frontend.
-- `mocks/*.json`: sample responses (state, what-if, chat) generated from the real engine, so the UI can be built before signing in.
+- `mocks/*.json`: sample responses generated from the real engine (`npx tsx scripts/mocks.ts`), so the UI can be built before signing in.
 - CORS: `localhost:3000` and `localhost:5173` are allowed; add other frontend origins in `ALLOWED_ORIGINS`.
 
 ## Known limitations
 
 - Single currency (RM), single cash balance. No bank integration: transactions are entered by voice, chat or by hand.
 - The planning window ends at the next income date. If none is set, a 14-day estimate is used and labelled.
-- Daily essentials are one average number per day.
+- The habit model is plain statistics over the last 60 days (no AI), blended with the user's own estimate until there is a week of data.
+- Reading notifications only works on Android. iOS does not allow it.
+- Holidays come from officeholidays.com iCal feeds (cached for a day). If the feed is down, those days count as normal days.
 - Edits and cancellations are done on the Records and Planner pages, not by voice yet.
 
 ## Roadmap
 
-Receipt scanning, payment-notification capture (Android), lifestyle learning from history, root-cause analysis of shortfalls, proactive reminders.
+Receipt scanning, root-cause analysis of shortfalls, proactive reminders, more countries' school calendars.

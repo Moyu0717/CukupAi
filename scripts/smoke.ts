@@ -87,6 +87,43 @@ async function main() {
   r = await call("GET", "/api/state");
   check("balance after repayment = 530", r.body?.profile?.balance === 530, r.body?.profile);
 
+  // ---- v2: settings, calendar, birthdays, today, rewind, notifications, holidays (no AI calls) ----
+  r = await call("PATCH", "/api/profile", { state_code: "MLK", break_daily: 15 });
+  check("v2 profile: state MLK", r.status === 200 && r.body?.profile?.state_code === "MLK", r.body);
+  const safeBefore = r.body?.lifeline?.safe_to_spend;
+
+  r = await call("POST", "/api/people", { name: "Mum", relation: "parent", birthday: plus(3).slice(5), budget: 50 });
+  check("v2 birthday saved", r.status === 201 && r.body?.person?.next === plus(3), r.body);
+  r = await call("GET", "/api/state");
+  check("v2 birthday reserved (-50)", r.body?.lifeline?.safe_to_spend === Math.max(0, safeBefore - 50) && r.body?.birthdays?.length === 1, r.body?.lifeline);
+
+  r = await call("POST", "/api/calendar", { kind: "break", label: "Sem break", start_date: plus(30), end_date: plus(60) });
+  check("v2 calendar period", r.status === 201 && r.body?.periods?.length === 1, r.body);
+
+  r = await call("GET", "/api/today");
+  check("v2 today", r.status === 200 && typeof r.body?.allowance === "number" && r.body.left <= r.body.allowance && !!r.body?.notification?.title, r.body);
+
+  r = await call("POST", "/api/transactions", { type: "expense", amount: 12, category: "food", note: "bubble tea" });
+  check("v2 record bubble tea", r.status === 201, r.body);
+  r = await call("GET", "/api/rewind?keyword=bubble&days=7");
+  check("v2 rewind adds RM12 back", r.status === 200 && r.body?.amount === 12 && r.body?.rewound?.end_balance === Math.round((r.body?.actual?.end_balance + 12) * 100) / 100, r.body);
+
+  r = await call("POST", "/api/ingest/notification", { sample: 0 });
+  check("v2 notification -> proposed", r.status === 200 && r.body?.status === "proposed" && r.body?.action?.args?.amount === 8.5, r.body);
+  if (r.body?.action?.id) {
+    const c = await call("POST", `/api/actions/${r.body.action.id}/confirm`);
+    const tx = (await call("GET", "/api/transactions?limit=1")).body?.transactions?.[0];
+    check("v2 confirm notification", c.status === 200 && tx?.source === "notification", tx);
+  }
+  r = await call("POST", "/api/ingest/notification", { sample: 4 });
+  check("v2 OTP ignored", r.body?.status === "ignored", r.body);
+
+  r = await call("GET", "/api/holidays");
+  check("v2 holidays feed", r.status === 200 && Array.isArray(r.body?.holidays) && r.body?.source === "officeholidays.com", { source: r.body?.source, n: r.body?.holidays?.length });
+
+  r = await call("DELETE", "/api/me");
+  check("delete my data", r.status === 200, r.body);
+
   console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
   console.log(`Test user ${email} can be deleted in Supabase → Authentication → Users.`);
   process.exit(failures ? 1 : 0);

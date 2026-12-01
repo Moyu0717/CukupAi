@@ -1,13 +1,16 @@
 // Minimal OpenAI-compatible chat client for ILMU and Gemini, with automatic fallback.
 
 export type Provider = "ilmu" | "gemini";
+export type Purpose = "chat" | "explain" | "vision";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
-  content: string | null;
+  content: string | null | ContentPart[];
   tool_calls?: ToolCall[];
   tool_call_id?: string;
 }
+
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 
 export interface ToolCall {
   id: string;
@@ -31,6 +34,7 @@ interface ProviderConfig {
   apiKey: string;
   chatModel: string;
   explainModel: string;
+  visionModel: string;
 }
 
 function config(p: Provider): ProviderConfig | null {
@@ -43,6 +47,7 @@ function config(p: Provider): ProviderConfig | null {
       apiKey,
       chatModel: process.env.ILMU_CHAT_MODEL || "ilmu-glm-5.3-flash",
       explainModel: process.env.ILMU_EXPLAIN_MODEL || "ilmu-glm-5.3-flash",
+      visionModel: process.env.ILMU_VISION_MODEL || "ilmu-vision-v1.3",
     };
   }
   const apiKey = process.env.GEMINI_API_KEY;
@@ -53,6 +58,7 @@ function config(p: Provider): ProviderConfig | null {
     apiKey,
     chatModel: model,
     explainModel: model,
+    visionModel: model,
   };
 }
 
@@ -73,7 +79,7 @@ function parseArgs(raw: string): Record<string, unknown> {
 
 async function callOnce(
   p: Provider,
-  body: { messages: ChatMessage[]; tools?: ToolDef[]; purpose: "chat" | "explain"; temperature?: number },
+  body: { messages: ChatMessage[]; tools?: ToolDef[]; purpose: Purpose; temperature?: number; maxTokens?: number },
   timeoutMs: number,
 ): Promise<ChatResult> {
   const c = config(p)!;
@@ -81,12 +87,12 @@ async function callOnce(
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.apiKey}` },
     body: JSON.stringify({
-      model: body.purpose === "explain" ? c.explainModel : c.chatModel,
+      model: body.purpose === "explain" ? c.explainModel : body.purpose === "vision" ? c.visionModel : c.chatModel,
       messages: body.messages,
       ...(body.tools?.length ? { tools: body.tools, tool_choice: "auto" } : {}),
       temperature: body.temperature ?? 0.2,
       // Milo replies are 1-2 sentences; cap output to keep pay-as-you-go cost low
-      max_tokens: body.purpose === "explain" ? 200 : 400,
+      max_tokens: body.maxTokens ?? (body.purpose === "explain" ? 200 : 400),
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
@@ -108,7 +114,8 @@ async function callOnce(
 export async function chat(opts: {
   messages: ChatMessage[];
   tools?: ToolDef[];
-  purpose?: "chat" | "explain";
+  purpose?: Purpose;
+  maxTokens?: number;
   provider?: Provider;
   timeoutMs?: number;
 }): Promise<ChatResult> {
@@ -117,7 +124,7 @@ export async function chat(opts: {
   let lastErr: unknown;
   for (const p of order) {
     try {
-      return await callOnce(p, { messages: opts.messages, tools: opts.tools, purpose: opts.purpose ?? "chat" }, opts.timeoutMs ?? 20_000);
+      return await callOnce(p, { messages: opts.messages, tools: opts.tools, purpose: opts.purpose ?? "chat", maxTokens: opts.maxTokens }, opts.timeoutMs ?? 20_000);
     } catch (err) {
       console.warn(`[llm] ${p} failed:`, err);
       lastErr = err;
