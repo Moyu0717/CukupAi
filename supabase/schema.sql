@@ -77,3 +77,9 @@ begin
     execute format('create policy own_rows on %I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
   end loop;
 end $$;
+
+-- Explicit grants, so the API works even when "Grant API access to new tables
+-- automatically" was left unticked when the project was created. RLS above still
+-- limits every signed-in user to their own rows; anon gets no table access.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on profiles, events, transactions, receivables, pending_actions to authenticated;

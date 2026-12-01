@@ -1,0 +1,205 @@
+{
+  "reply": "如果 Ali 准时还钱，你最后还剩 RM30；如果他迟还，你会在 12月11日开始缺钱，最后差 RM50。",
+  "actions": [],
+  "simulation": {
+    "baseline": {
+      "safe_to_spend": 50,
+      "end_balance": 50,
+      "min_balance": 50,
+      "risk_date": null,
+      "shortfall_date": null,
+      "horizon_days": 10,
+      "horizon_estimated": false,
+      "days": [
+        {
+          "day": 0,
+          "date": "2026-12-02",
+          "balance": 450
+        },
+        {
+          "day": 1,
+          "date": "2026-12-03",
+          "balance": 425
+        },
+        {
+          "day": 2,
+          "date": "2026-12-04",
+          "balance": 400
+        },
+        {
+          "day": 3,
+          "date": "2026-12-05",
+          "balance": 375
+        },
+        {
+          "day": 4,
+          "date": "2026-12-06",
+          "balance": 350
+        },
+        {
+          "day": 5,
+          "date": "2026-12-07",
+          "balance": 175
+        },
+        {
+          "day": 6,
+          "date": "2026-12-08",
+          "balance": 150
+        },
+        {
+          "day": 7,
+          "date": "2026-12-09",
+          "balance": 125
+        },
+        {
+          "day": 8,
+          "date": "2026-12-10",
+          "balance": 100
+        },
+        {
+          "day": 9,
+          "date": "2026-12-11",
+          "balance": 75
+        },
+        {
+          "day": 10,
+          "date": "2026-12-12",
+          "balance": 50
+        }
+      ]
+    },
+    "simulated": {
+      "safe_to_spend": 0,
+      "end_balance": -50,
+      "min_balance": -50,
+      "risk_date": "2026-12-11",
+      "shortfall_date": "2026-12-11",
+      "horizon_days": 10,
+      "horizon_estimated": false,
+      "days": [
+        {
+          "day": 0,
+          "date": "2026-12-02",
+          "balance": 350
+        },
+        {
+          "day": 1,
+          "date": "2026-12-03",
+          "balance": 325
+        },
+        {
+          "day": 2,
+          "date": "2026-12-04",
+          "balance": 300
+        },
+        {
+          "day": 3,
+          "date": "2026-12-05",
+          "balance": 275
+        },
+        {
+          "day": 4,
+          "date": "2026-12-06",
+          "balance": 250
+        },
+        {
+          "day": 5,
+          "date": "2026-12-07",
+          "balance": 75
+        },
+        {
+          "day": 6,
+          "date": "2026-12-08",
+          "balance": 50
+        },
+        {
+          "day": 7,
+          "date": "2026-12-09",
+          "balance": 25
+        },
+        {
+          "day": 8,
+          "date": "2026-12-10",
+          "balance": 0
+        },
+        {
+          "day": 9,
+          "date": "2026-12-11",
+          "balance": -25
+        },
+        {
+          "day": 10,
+          "date": "2026-12-12",
+          "balance": -50
+        }
+      ]
+    },
+    "delta_end_balance": -100,
+    "alternative": {
+      "safe_to_spend": 30,
+      "end_balance": 30,
+      "min_balance": 30,
+      "risk_date": null,
+      "shortfall_date": null,
+      "horizon_days": 10,
+      "horizon_estimated": false,
+      "days": [
+        {
+          "day": 0,
+          "date": "2026-12-02",
+          "balance": 350
+        },
+        {
+          "day": 1,
+          "date": "2026-12-03",
+          "balance": 325
+        },
+        {
+          "day": 2,
+          "date": "2026-12-04",
+          "balance": 300
+        },
+        {
+          "day": 3,
+          "date": "2026-12-05",
+          "balance": 275
+        },
+        {
+          "day": 4,
+          "date": "2026-12-06",
+          "balance": 330
+        },
+        {
+          "day": 5,
+          "date": "2026-12-07",
+          "balance": 155
+        },
+        {
+          "day": 6,
+          "date": "2026-12-08",
+          "balance": 130
+        },
+        {
+          "day": 7,
+          "date": "2026-12-09",
+          "balance": 105
+        },
+        {
+          "day": 8,
+          "date": "2026-12-10",
+          "balance": 80
+        },
+        {
+          "day": 9,
+          "date": "2026-12-11",
+          "balance": 55
+        },
+        {
+          "day": 10,
+          "date": "2026-12-12",
+          "balance": 30
+        }
+      ]
+    }
+  }
+}

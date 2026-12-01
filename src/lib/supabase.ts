@@ -1,6 +1,11 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "./http";
 
+/** Project URL without a trailing /rest/v1 or slash (a common copy-paste mistake). */
+export function supabaseUrl(): string | undefined {
+  return process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
+}
+
 export interface AuthedContext {
   supabase: SupabaseClient;
   userId: string;
@@ -11,7 +16,7 @@ export interface AuthedContext {
  * security applies to every query. Expects `Authorization: Bearer <access token>`.
  */
 export async function requireUser(req: Request): Promise<AuthedContext> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = supabaseUrl();
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) throw new ApiError(500, "Supabase is not configured");
 
