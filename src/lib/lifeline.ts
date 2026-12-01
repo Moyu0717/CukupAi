@@ -1,0 +1,122 @@
+import { addDays, daysBetween } from "./dates";
+
+// Pure cash-flow projection. No database, no AI. All money in sen.
+
+export type EventStatus = "planned" | "cancelled" | "completed";
+
+export interface LifelineEvent {
+  id: string;
+  date: string;
+  budget_sen: number;
+  paid_sen: number;
+  status: EventStatus;
+}
+
+export interface LifelineReceivable {
+  id: string;
+  expected_date: string | null;
+  amount_sen: number;
+  received_sen: number;
+  status: "pending" | "settled";
+}
+
+export interface Scenario {
+  extra_spend_sen?: number;
+  receivables_on_time?: boolean;
+  event_budget_overrides?: Record<string, number>;
+}
+
+export interface LifelineInput {
+  today: string;
+  balance_sen: number;
+  daily_essential_sen: number;
+  emergency_reserve_sen: number;
+  next_income_date: string | null;
+  events: LifelineEvent[];
+  receivables: LifelineReceivable[];
+  scenario?: Scenario;
+}
+
+export interface LifelineDay {
+  day: number;
+  date: string;
+  balance_sen: number;
+}
+
+export interface LifelineResult {
+  horizon_days: number;
+  horizon_estimated: boolean;
+  days: LifelineDay[];
+  end_balance_sen: number;
+  min_balance_sen: number;
+  safe_to_spend_sen: number;
+  risk_date: string | null;
+  shortfall_date: string | null;
+}
+
+export const DEFAULT_HORIZON_DAYS = 14;
+
+export function project(input: LifelineInput): LifelineResult {
+  const scenario = input.scenario ?? {};
+  const overrides = scenario.event_budget_overrides ?? {};
+
+  let horizon = DEFAULT_HORIZON_DAYS;
+  let estimated = true;
+  if (input.next_income_date) {
+    const h = daysBetween(input.today, input.next_income_date);
+    if (h >= 1) {
+      horizon = h;
+      estimated = false;
+    }
+  }
+
+  // Money leaving or arriving on each day offset (1..horizon).
+  const flows = new Map<number, number>();
+  const addFlow = (day: number, sen: number) => flows.set(day, (flows.get(day) ?? 0) + sen);
+
+  for (const ev of input.events) {
+    if (ev.status !== "planned") continue;
+    const budget = overrides[ev.id] ?? ev.budget_sen;
+    const unpaid = Math.max(0, budget - ev.paid_sen);
+    if (unpaid === 0) continue;
+    const offset = Math.max(1, daysBetween(input.today, ev.date)); // overdue events count as due tomorrow
+    if (offset > horizon) continue;
+    addFlow(offset, -unpaid);
+  }
+
+  if (scenario.receivables_on_time) {
+    for (const r of input.receivables) {
+      if (r.status !== "pending" || !r.expected_date) continue;
+      const outstanding = Math.max(0, r.amount_sen - r.received_sen);
+      const offset = Math.max(1, daysBetween(input.today, r.expected_date));
+      if (offset > horizon || outstanding === 0) continue;
+      addFlow(offset, outstanding);
+    }
+  }
+
+  let balance = input.balance_sen - (scenario.extra_spend_sen ?? 0);
+  const days: LifelineDay[] = [{ day: 0, date: input.today, balance_sen: balance }];
+  let min = balance;
+  let riskDate: string | null = balance < input.emergency_reserve_sen ? input.today : null;
+  let shortfallDate: string | null = balance < 0 ? input.today : null;
+
+  for (let d = 1; d <= horizon; d++) {
+    balance += (flows.get(d) ?? 0) - input.daily_essential_sen;
+    const date = addDays(input.today, d);
+    days.push({ day: d, date, balance_sen: balance });
+    if (balance < min) min = balance;
+    if (riskDate === null && balance < input.emergency_reserve_sen) riskDate = date;
+    if (shortfallDate === null && balance < 0) shortfallDate = date;
+  }
+
+  return {
+    horizon_days: horizon,
+    horizon_estimated: estimated,
+    days,
+    end_balance_sen: balance,
+    min_balance_sen: min,
+    safe_to_spend_sen: Math.max(0, min - input.emergency_reserve_sen),
+    risk_date: riskDate,
+    shortfall_date: shortfallDate,
+  };
+}
