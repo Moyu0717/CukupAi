@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
 import { PlusIcon, AlertIcon, EditIcon, CalendarIcon } from "@/components/icons";
@@ -18,6 +19,7 @@ const fmtDay = (d: string) =>
 
 export default function PlannerPage() {
   const { previewMode, refresh } = useApp();
+  const router = useRouter();
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
   const [error, setError] = useState("");
@@ -41,11 +43,22 @@ export default function PlannerPage() {
       const r = await fetchEvents();
       setEvents(r.events);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load events.");
+      const e = err as Error & { status?: number };
+      if (e.status === 401) {
+        // no session — send the visitor to the sign-in flow
+        router.replace("/welcome");
+        return;
+      }
+      setError(e.message || "Could not load events.");
     }
   };
 
-  if (events === null && !error) void load();
+  // load after mount — calling setState during render throws (React rules)
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (events === null)
     return error ? (
       <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void load()} /></div>
