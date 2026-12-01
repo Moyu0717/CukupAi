@@ -41,7 +41,13 @@ npm run spike                # check the LLM picks the right tools
 npm run dev
 ```
 
-Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`.
+Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql` (and `supabase/demo.sql` for the demo reset).
+
+On Windows, if `npm run build` fails with `EXDEV` on a Next.js telemetry file, run `$env:NEXT_TELEMETRY_DISABLED=1; npm run build` in PowerShell.
+
+### Frontend sign-in
+
+Use `@supabase/supabase-js` in the browser with the anon key: `supabase.auth.signInWithOtp({ email })` sends a magic link; then send `session.access_token` as `Authorization: Bearer <token>` on every API call.
 
 ## API
 
@@ -58,6 +64,7 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | POST | `/api/chat` | Talk to Milo → proposed actions or a simulation |
 | POST | `/api/actions/:id/confirm` · `/reject` | Confirm or reject Milo's proposal |
 | POST | `/api/transcribe` | Audio (`audio` form field) → text |
+| POST | `/api/demo/reset` | Reload demo numbers (only when `ALLOW_DEMO_RESET=1`) |
 
 ## Known limitations
 
