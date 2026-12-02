@@ -16,6 +16,7 @@ import {
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
 import { todayMY } from "@/lib/time";
+import SemesterCard from "@/components/SemesterCard";
 
 const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
@@ -183,6 +184,11 @@ export default function PlannerPage() {
               {t}
             </button>
           ))}
+        </div>
+
+        {/* Semester card */}
+        <div className="relative z-10 mt-4">
+          <SemesterCard previewMode={previewMode} today={today} />
         </div>
 
         {error && !adding && !editing && !rescheduling && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
