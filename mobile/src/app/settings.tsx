@@ -8,6 +8,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { api, supabase } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { C } from "@/lib/theme";
+import { listenerStatus, openListenerSettings } from "@/lib/notification-listener";
 import { clearTodayNotification, updateTodayNotification } from "@/lib/today-notification";
 
 function Row({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
@@ -27,8 +28,10 @@ export default function Settings() {
   const tr = useT();
   const [ongoing, setOngoing] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
+  const [access, setAccess] = useState<"unknown" | "authorized" | "denied">("unknown");
   useEffect(() => {
     getSetting("ongoingNotification").then(setOngoing);
+    void listenerStatus().then(setAccess);
   }, []);
 
   async function toggleOngoing(v: boolean) {
@@ -65,7 +68,12 @@ export default function Settings() {
           value={state?.profile.auto_record_notifications ?? false}
           onChange={async (v) => setState(await api.updateProfile({ auto_record_notifications: v }))}
         />
-        {/* TODO(native): notification listener module → api.ingestNotification({package,title,text,posted_at}) */}
+        <Body soft>
+          {access === "authorized"
+            ? "On: payments from your bank and e-wallet apps are read automatically. Other apps are ignored."
+            : "Let CukupAI read payment notifications from your bank and e-wallet apps (only those apps)."}
+        </Body>
+        {access !== "authorized" && <Button title="Allow notification access" onPress={openListenerSettings} />}
         <Button title="Simulate a bank notification (demo)" variant="ghost" onPress={simulate} />
         {msg && <Body soft>{msg}</Body>}
       </Card>
