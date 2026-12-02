@@ -82,17 +82,21 @@ export function project(input: LifelineInput): LifelineResult {
   let horizon = DEFAULT_HORIZON_DAYS;
   let estimated = true;
   let incomeOffset: number | null = null;
+  let hasFutureIncomeDate = false;
   if (input.next_income_date) {
     const h = daysBetween(input.today, input.next_income_date);
     if (h >= 1) {
       horizon = h;
       estimated = false;
       incomeOffset = h;
+      hasFutureIncomeDate = true;
     } else if (h === 0 && effectiveIncome(input) > 0) {
       // income lands today: it's cash now, not a future flow — add it to the
       // starting balance and keep the usual 14-day estimated horizon
       balance += effectiveIncome(input);
     }
+    // a past (stale) date is treated as "no date" below: the user never updated
+    // it after the money arrived, and inferNextIncome keeps returning it
   }
 
   // Money leaving or arriving on each day offset (1..horizon).
@@ -103,9 +107,9 @@ export function project(input: LifelineInput): LifelineResult {
   // that day, or safe-to-spend is understated by that day's spend.
   if (incomeOffset != null && effectiveIncome(input) > 0) {
     addFlow(incomeOffset, effectiveIncome(input));
-  } else if (incomeOffset == null && !input.next_income_date && (input.income_min_sen ?? 0) > 0) {
-    // No income date at all: assume the allowance arrives monthly on the 1st
-    // (conservative — always the low end of the range) inside the horizon.
+  } else if (!hasFutureIncomeDate && (input.income_min_sen ?? 0) > 0) {
+    // No future income date (never set, or stale): assume the allowance arrives
+    // monthly on the 1st (conservative — always the low end) inside the horizon.
     const monthly = input.income_min_sen!;
     for (let d = 1; d <= horizon; d++) {
       const date = addDays(input.today, d);

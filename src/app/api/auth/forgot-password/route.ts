@@ -17,9 +17,19 @@ export const POST = handle(async (req: Request) => {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) throw new ApiError(500, "Supabase is not configured");
 
-  const origin = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(req.url).origin;
+  // Don't trust the request Host in production: the recovery link carries the
+  // access token, so the redirect must be a known-good origin.
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : new URL(req.url).origin);
+
   const supabase = createClient(url, anonKey, { auth: { persistSession: false } });
-  await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/reset-password` });
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/reset-password` });
+  // log for ops, but the response stays { ok: true } — an error message would
+  // reveal whether the email is registered (or that it isn't)
+  if (error) console.error("resetPasswordForEmail failed:", error.message);
 
   return json({ ok: true });
 });
