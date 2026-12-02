@@ -1,8 +1,10 @@
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Switch, View } from "react-native";
+import { Switch, View, Pressable, Text } from "react-native";
 import { Body, Button, Card, Label, Screen } from "@/components/ui";
+import { BuddyAvatar } from "@/components/BuddyAvatar";
+import { useBuddy } from "@/lib/buddy";
 import { useSession } from "@/lib/session";
 import { getSetting, setSetting } from "@/lib/settings";
 import { api, supabase } from "@/lib/supabase";
@@ -27,6 +29,7 @@ function Row({ label, hint, value, onChange }: { label: string; hint: string; va
 
 export default function Settings() {
   const { session, state, setState } = useSession();
+  const { buddy } = useBuddy();
   const tr = useT();
   const [ongoing, setOngoing] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -80,6 +83,17 @@ export default function Settings() {
   return (
     <Screen>
       <Card>
+        <Pressable
+          onPress={() => router.push("/buddy")}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+        >
+          <BuddyAvatar look={buddy.look} size={40} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: C.ink }}>{tr.yourBuddy}</Text>
+            <Text style={{ fontSize: 13, color: C.inkSoft }}>{buddy.name}</Text>
+          </View>
+          <Text style={{ fontSize: 18, color: C.inkSoft }}>›</Text>
+        </Pressable>
         <Label>{tr.todaysBudget}</Label>
         <Row label={tr.showOnLock} hint={tr.showOnLockHint} value={ongoing} onChange={toggleOngoing} />
         <Row
