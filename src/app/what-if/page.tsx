@@ -7,6 +7,7 @@ import { AlertIcon, CheckIcon, CloseIcon, AlertIcon as AlertTri, CartIcon, EditI
 import { useApp } from "@/lib/app-shell";
 import { fetchWhatIf, type WhatIfResponse } from "@/lib/client";
 import { previewWhatIf } from "@/lib/preview";
+import RewindCard from "@/components/RewindCard";
 
 const fmtDay = (d: string | null) =>
   d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short" }) : null;
@@ -189,6 +190,8 @@ export default function WhatIfPage() {
             </Card>
           </div>
         )}
+
+        <RewindCard />
 
         <div className="mt-4">
           <EmptyLeaves className="mx-auto w-36 opacity-80" />
