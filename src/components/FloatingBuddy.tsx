@@ -9,7 +9,7 @@ const SIZE = 64;
 const MARGIN = 12;
 const POS_KEY = "cukup.buddy.pos";
 const HINT_KEY = "cukup.buddy.hintSeen";
-const HIDDEN_PATHS = ["/", "/welcome", "/signin", "/onboarding", "/milo", "/buddy"];
+const HIDDEN_PATHS = ["/", "/welcome", "/signin", "/reset-password", "/onboarding", "/milo", "/buddy"];
 
 type Side = "left" | "right";
 
