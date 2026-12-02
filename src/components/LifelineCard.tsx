@@ -114,12 +114,16 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
                 />
                 <text
                   x={Math.min(266, Math.max(60, x(bigEventIdx)))}
-                  y={y(days[bigEventIdx].balance) - 13}
+                  y={Math.max(11, y(days[bigEventIdx].balance) - 13)}
                   textAnchor="middle"
                   fontSize={10.5}
                   fontWeight={700}
                   fontFamily="Plus Jakarta Sans, sans-serif"
                   fill="#8F5A1E"
+                  stroke="#FFFBF5"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
                 >
                   {bigEvent.name} −RM{bigEvent.budget}
                 </text>
@@ -138,12 +142,16 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
                 />
                 <text
                   x={x(incomeIdx)}
-                  y={y(days[incomeIdx].balance) - 12}
+                  y={Math.max(11, y(days[incomeIdx].balance) - 12)}
                   textAnchor={x(incomeIdx) > 163 ? "end" : "start"}
                   fontSize={10.5}
                   fontWeight={700}
                   fontFamily="Plus Jakarta Sans, sans-serif"
                   fill="#3F5537"
+                  stroke="#FFFBF5"
+                  strokeWidth={3}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
                 >
                   +RM{incomeAmount} allowance
                 </text>
@@ -153,12 +161,16 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
             {incomeIdx < 0 && incomeDate && incomeDate > days[n - 1].date && incomeAmount != null && (
               <text
                 x={318}
-                y={10}
+                y={Math.max(11, 10)}
                 textAnchor="end"
                 fontSize={10.5}
                 fontWeight={700}
                 fontFamily="Plus Jakarta Sans, sans-serif"
                 fill="#3F5537"
+                stroke="#FFFBF5"
+                strokeWidth={3}
+                strokeLinejoin="round"
+                paintOrder="stroke"
               >
                 +RM{incomeAmount} allowance
               </text>
@@ -169,11 +181,15 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
 
             <text
               x={x(0) + 8}
-              y={y(balances[0]) - 10}
+              y={Math.max(11, y(balances[0]) - 10)}
               fontSize={10.5}
               fontWeight={700}
               fontFamily="Plus Jakarta Sans, sans-serif"
               fill="#22271F"
+              stroke="#FFFBF5"
+              strokeWidth={3}
+              strokeLinejoin="round"
+              paintOrder="stroke"
             >
               RM{balances[0].toFixed(0)} now
             </text>
