@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AppHeader, BottomNav, Card, Pill, PreviewBanner, rm, Loading, Hero } from "@/components/ui";
+import { Card, Pill, PreviewBanner, rm, Loading } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { MicIcon, SendIcon, CheckIcon, CloseIcon, AlertIcon, CalendarIcon, WalletIcon, ArrowDownIcon, SproutIcon } from "@/components/icons";
+import { MicIcon, SendIcon, CheckIcon, CloseIcon, AlertIcon, CalendarIcon, WalletIcon, ArrowDownIcon, ChevronLeft, EditIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
+import { useBuddy, PERSONAS, personaLine } from "@/lib/buddy";
+import { BuddyAvatar } from "@/components/BuddyAvatar";
+import Link from "next/link";
 import {
   sendChat,
   confirmAction,
@@ -156,6 +159,7 @@ function Waveform({ active }: { active: boolean }) {
 
 export default function MiloPage() {
   const { state, previewMode, setState, refresh } = useApp();
+  const [settings] = useBuddy();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -202,7 +206,7 @@ export default function MiloPage() {
         } else {
           setTurns((t) => [
             ...t,
-            { role: "assistant", content: e.message || "Milo is unavailable right now. Please use manual entry." },
+            { role: "assistant", content: e.message || `${settings.name} is unavailable right now. Please use manual entry.` },
           ]);
         }
       } finally {
@@ -261,7 +265,7 @@ export default function MiloPage() {
     setRecording(false);
   };
 
-  if (!state) return <Loading label="Waking Milo…" />;
+  if (!state) return <Loading label={`Waking ${settings.name}…`} />;
 
   const afterAction = async (msg: string) => {
     if (previewMode) return;
@@ -270,41 +274,49 @@ export default function MiloPage() {
     void msg;
   };
 
+  const budgetLeft = state.today_budget?.left ?? 0;
+
   return (
-    <div className="paper-texture min-h-dvh pb-28">
-      <AppHeader />
+    <div className="paper-texture min-h-dvh pb-32">
       <div className="mx-auto max-w-md px-5">
         <div className="mt-2 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sage-soft text-forest">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-              <path d="M12 20v-7M12 13c-1-4-4-6-8-6 1 4 4 6 8 6ZM12 13c1-4 4-6 8-6-1 4-4 6-8 6Z" />
-            </svg>
-          </span>
-          <div>
-            <h1 className="font-journal text-[22px] font-semibold text-ink">Milo</h1>
-            <p className="text-[12px] text-ink-soft">Your financial assistant</p>
+          <Link
+            href="/home"
+            aria-label="Back"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-forest shadow-card transition-all active:scale-95"
+          >
+            <ChevronLeft size={20} />
+          </Link>
+          <BuddyAvatar look={settings.look} size={46} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[16px] font-extrabold text-ink">{settings.name}</h1>
+            <p className="text-[11.5px] text-ink-soft">
+              {PERSONAS.find((p) => p.id === settings.persona)?.label} · EN / BM / 中文
+            </p>
           </div>
+          <Link
+            href="/buddy"
+            aria-label="Customise buddy"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card text-forest shadow-card transition-all active:scale-95"
+          >
+            <EditIcon size={18} />
+          </Link>
         </div>
-        <Hero
-          src="/assets/cukup/milo-microphone.webp"
-          alt="Premium desk microphone with plants and coins"
-          height={165}
-          tint="#E2D0B7"
-          position="center 55%"
-        />
-        {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
+        {previewMode && <div className="mt-3"><PreviewBanner /></div>}
 
         {/* conversation */}
-        <div className="mt-5 space-y-3">
+        <div className="mt-5 space-y-3 pb-4">
           {turns.length === 0 && !thinking && (
-            <Card className="px-4 py-8 text-center">
-              <EmptyLeaves className="mx-auto w-40" />
-              <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">
-                “我刚刚吃饭花了 RM8”<br />
-                “下星期去 KL 比赛，大概 RM150”<br />
-                “如果我现在买 RM100 的鞋呢？”
-              </p>
-            </Card>
+            <div className="animate-rise">
+              <div className="flex justify-start gap-2">
+                <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sage-soft text-forest" aria-hidden>
+                  <BuddyAvatar look={settings.look} size={28} />
+                </span>
+                <div className="max-w-[82%] rounded-2xl rounded-bl-md bg-card px-4 py-2.5 text-[14px] leading-relaxed text-ink shadow-card">
+                  {personaLine(settings.persona, budgetLeft)}
+                </div>
+              </div>
+            </div>
           )}
           {turns.map((t, i) =>
             t.role === "user" ? (
@@ -317,10 +329,10 @@ export default function MiloPage() {
                 <p className="mt-1 pr-1 text-right text-[10.5px] text-ink-soft/70">{nowTime()}</p>
               </div>
             ) : (
-              <div className="animate-rise">
+              <div key={i} className="animate-rise">
                 <div className="flex justify-start gap-2">
                   <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sage-soft text-forest" aria-hidden>
-                    <SproutIcon size={15} />
+                    <BuddyAvatar look={settings.look} size={28} />
                   </span>
                   <div className="max-w-[82%] rounded-2xl rounded-bl-md bg-card px-4 py-2.5 text-[14px] leading-relaxed text-ink shadow-card">
                     {t.content}
@@ -328,7 +340,7 @@ export default function MiloPage() {
                 </div>
                 {t.data?.preview && t.data.actions.length > 0 && (
                   <p className="mt-2 px-1 text-[11.5px] font-medium text-ink-soft">
-                    Confirm below — safe-to-spent preview is shown before anything is saved.
+                    Confirm below — safe-to-spend preview is shown before anything is saved.
                   </p>
                 )}
                 {t.data?.actions.map((a) => (
@@ -368,7 +380,7 @@ export default function MiloPage() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && say(input)}
-            placeholder={recording ? "Listening…" : "Type or speak to Milo"}
+            placeholder={recording ? "Listening…" : `Type or speak to ${settings.name}`}
             className="min-w-0 flex-1 rounded-full border border-line bg-cream/70 px-4 py-2.5 text-[14px] text-ink placeholder:text-ink-soft/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
           />
           <button
@@ -381,7 +393,6 @@ export default function MiloPage() {
           </button>
         </div>
       </div>
-      <BottomNav />
     </div>
   );
 }
