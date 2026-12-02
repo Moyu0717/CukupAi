@@ -72,7 +72,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 export const s = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 8, ...shadow },
   pill: { alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  btn: { borderRadius: 14, paddingVertical: 13, alignItems: "center" },
+  btn: { borderRadius: 14, paddingVertical: 13, paddingHorizontal: 18, minWidth: 52, alignItems: "center" },
   h1: { fontSize: 24, fontWeight: "700", color: C.ink },
   label: { fontSize: 12, color: C.inkSoft, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
   body: { fontSize: 15, color: C.ink, lineHeight: 21 },
