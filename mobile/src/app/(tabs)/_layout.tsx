@@ -30,7 +30,7 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="index" options={{ title: tr.home, tabBarIcon: icon("⌂") }} />
         <Tabs.Screen name="planner" options={{ title: tr.planner, tabBarIcon: icon("▦") }} />
-        <Tabs.Screen name="milo" options={{ href: null, title: tr.milo, tabBarIcon: icon("●") }} />
+        <Tabs.Screen name="milo" options={{ title: tr.milo, tabBarIcon: icon("●"), tabBarButton: () => null, tabBarItemStyle: { display: "none" } }} />
         <Tabs.Screen name="what-if" options={{ title: tr.whatIf, tabBarIcon: icon("⇄") }} />
         <Tabs.Screen name="records" options={{ title: tr.records, tabBarIcon: icon("≡") }} />
       </Tabs>

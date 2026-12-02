@@ -1,9 +1,13 @@
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
+import { useRouter } from "expo-router";
 import { useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BuddyAvatar } from "@/components/BuddyAvatar";
 import { Body, Button, Card, Pill, s } from "@/components/ui";
+import { useBuddy } from "@/lib/buddy";
 import type { ChatReply, ChatTurn, ProposedAction } from "@/lib/cukup-api";
+import { useT } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { api } from "@/lib/supabase";
 import { C, rm } from "@/lib/theme";
@@ -12,8 +16,11 @@ import { transcribeFile } from "@/lib/voice";
 interface Msg extends ChatTurn { reply?: ChatReply }
 
 export default function Milo() {
-  const { setState } = useSession();
-  const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", content: "Hi, I'm Milo. Tell me what you spent, plan a trip, or ask \"what if\"." }]);
+  const { setState, state } = useSession();
+  const { buddy } = useBuddy();
+  const tr = useT();
+  const router = useRouter();
+  const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", content: "" }]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Record<string, string>>({});
@@ -75,10 +82,13 @@ export default function Milo() {
     }
   }
 
-  const render = ({ item }: { item: Msg }) => (
+  const firstLine = tr.personaLine(buddy.persona, rm(state?.today_budget.left ?? 0));
+  const personaTitle = buddy.persona === "gentle" ? tr.personaGentle : buddy.persona === "coach" ? tr.personaCoach : tr.personaCheeky;
+
+  const render = ({ item, index }: { item: Msg; index: number }) => (
     <View style={{ alignItems: item.role === "user" ? "flex-end" : "flex-start", gap: 6 }}>
       <View style={{ maxWidth: "85%", padding: 12, borderRadius: 16, backgroundColor: item.role === "user" ? C.forest : C.card }}>
-        <Text style={{ color: item.role === "user" ? "#fff" : C.ink, fontSize: 15 }}>{item.content}</Text>
+        <Text style={{ color: item.role === "user" ? "#fff" : C.ink, fontSize: 15 }}>{index === 0 ? firstLine : item.content}</Text>
       </View>
       {item.reply?.actions.map((a) => (
         <Card key={a.id} style={{ width: "85%" }}>
@@ -100,9 +110,30 @@ export default function Milo() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.cream }} edges={["top"]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8 }}>
+          <Pressable
+            accessibilityLabel="Back"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
+          >
+            <Text style={{ fontSize: 24, color: C.ink }}>‹</Text>
+          </Pressable>
+          <BuddyAvatar look={buddy.look} size={46} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: C.ink }}>{buddy.name}</Text>
+            <Text style={{ fontSize: 11.5, color: C.inkSoft }}>{personaTitle} · EN / BM / 中文</Text>
+          </View>
+          <Pressable
+            accessibilityLabel="Customise buddy"
+            onPress={() => router.push("/buddy")}
+            style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
+          >
+            <Text style={{ fontSize: 20, color: C.ink }}>✎</Text>
+          </Pressable>
+        </View>
         <FlatList data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} />
         <View style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderColor: C.line }}>
-          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? "Milo is thinking…" : "Lunch RM8 at mamak"} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
+          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? `${buddy.name} is thinking…` : "Lunch RM8 at mamak"} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
           {text.trim() ? (
             <Button title="Send" onPress={() => send()} disabled={busy} />
           ) : (
