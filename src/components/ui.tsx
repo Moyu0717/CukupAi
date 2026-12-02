@@ -228,12 +228,11 @@ function hexToRgb(hex: string): string {
   return `${(v >> 16) & 255}, ${(v >> 8) & 255}, ${v & 255}`;
 }
 
-// ── Bottom navigation: floating ivory bar, dark central mic ─────
+// ── Bottom navigation: floating ivory bar ──────────────────────
 
 const NAV = [
-  { href: "/", label: "Home", Icon: HomeIcon },
+  { href: "/home", label: "Home", Icon: HomeIcon },
   { href: "/planner", label: "Planner", Icon: CalendarIcon },
-  { href: "/milo", label: "Milo", Icon: MicIcon, center: true },
   { href: "/what-if", label: "What-if", Icon: ScaleIcon },
   { href: "/records", label: "Records", Icon: LedgerIcon },
 ];
@@ -243,37 +242,20 @@ export function BottomNav() {
   return (
     <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40">
       <nav className="pointer-events-auto mx-auto mb-1.5 max-w-[430px] px-3">
-        <div className="relative grid h-[64px] grid-cols-5 items-end rounded-[22px] bg-card/95 px-1.5 pb-1.5 shadow-lift backdrop-blur-sm">
-          {NAV.map(({ href, label, Icon, center }) => {
-            if (center) {
-              const active = pathname === href;
-              return (
-                <Link key={href} href={href} aria-label={label} className="relative -mt-6 flex flex-col items-center justify-self-center">
-                  <span
-                    className={`flex h-[50px] w-[50px] items-center justify-center rounded-full shadow-lift ring-4 ring-card transition-all duration-300 ${
-                      active ? "bg-charcoal scale-105" : "bg-charcoal"
-                    }`}
-                  >
-                    <MicIcon size={22} className="text-white" />
-                  </span>
-                  <span className={`text-[10.5px] leading-tight ${active ? "font-semibold text-forest" : "font-medium text-ink-soft"}`}>{label}</span>
-                </Link>
-              );
-            }
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`flex flex-col items-center gap-0 pt-2.5 pb-1 transition-colors ${
-                  pathname === href ? "text-forest" : "text-ink-soft hover:text-ink"
-                }`}
-              >
-                <Icon size={20} />
-                <span className={`text-[10.5px] leading-tight ${pathname === href ? "font-semibold" : "font-medium"}`}>{label}</span>
-                <span className={`mt-0.5 h-0.5 w-4 rounded-full ${pathname === href ? "bg-forest" : "bg-transparent"}`} />
-              </Link>
-            );
-          })}
+        <div className="relative grid h-[64px] grid-cols-4 items-end rounded-[22px] bg-card/95 px-1.5 pb-1.5 shadow-lift backdrop-blur-sm">
+          {NAV.map(({ href, label, Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={`flex flex-col items-center gap-0 pt-2.5 pb-1 transition-colors ${
+                pathname === href ? "text-forest" : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              <Icon size={20} />
+              <span className={`text-[10.5px] leading-tight ${pathname === href ? "font-semibold" : "font-medium"}`}>{label}</span>
+              <span className={`mt-0.5 h-0.5 w-4 rounded-full ${pathname === href ? "bg-forest" : "bg-transparent"}`} />
+            </Link>
+          ))}
         </div>
       </nav>
     </div>
