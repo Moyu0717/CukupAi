@@ -21,6 +21,7 @@ interface AppContextValue {
   needsOnboarding: boolean;
   previewMode: boolean;
   authFailed: boolean;
+  malay: boolean;
   refresh: () => Promise<void>;
   setState: (s: StateResponse) => void;
   signOut: () => void;
@@ -36,6 +37,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState(false);
   const [authFailed, setAuthFailed] = useState(false);
   const previewMode = !supabaseConfigured;
+  // surfaces when the user picked Bahasa Melayu (set via the mobile app or PATCH /api/profile)
+  const malay = state?.profile.language === "ms";
 
   const load = async () => {
     setLoading(true);
@@ -87,7 +90,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ state, loading, error, needsOnboarding, previewMode, authFailed, refresh: load, setState, signOut }}
+      value={{ state, loading, error, needsOnboarding, previewMode, authFailed, malay, refresh: load, setState, signOut }}
     >
       {children}
     </Ctx.Provider>

@@ -19,7 +19,7 @@ const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
 
 export default function PlannerPage() {
-  const { state, previewMode, refresh, loading: appLoading } = useApp();
+  const { state, previewMode, refresh, loading: appLoading, malay } = useApp();
   const router = useRouter();
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
@@ -141,7 +141,7 @@ export default function PlannerPage() {
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-[26px] font-semibold text-ink">Planner</h1>
+            <h1 className="text-[26px] font-semibold text-ink">{malay ? "Perancang" : "Planner"}</h1>
             <p className="mt-0.5 text-[13px] text-ink-soft">Plan your upcoming expenses.</p>
           </div>
         </div>

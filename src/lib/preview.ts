@@ -23,7 +23,7 @@ export function previewState(): StateResponse {
     if (i === 6) bal += 500; // PTPTN
     if (i === 3) bal -= 150; // KL trip event reserve
     bal -= 25;
-    days.push({ day: new Date(`${plus(i)}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" }), date: plus(i), balance: Math.max(bal, 0) });
+    days.push({ day: i, date: plus(i), balance: Math.max(bal, 0), spend: 25 });
   }
   return {
     today: T,
@@ -46,10 +46,39 @@ export function previewState(): StateResponse {
       horizon_estimated: false,
       days,
     },
+    today_budget: {
+      date: T,
+      day_type: "class_weekday",
+      allowance: 25,
+      spent: 8,
+      left: 17,
+      usual_spend: 25,
+      status: "ok",
+      days_to_income: 6,
+      horizon_estimated: false,
+      safe_to_spend: 62.5,
+      risk_date: plus(12),
+      shortfall_date: null,
+      notification: { title: "RM17 left today", body: "Budget RM25, spent RM8. 6 days to your next money." },
+    },
+    habits: {
+      observed_days: 9,
+      one_offs: 1,
+      by_type: {
+        class_weekday: { daily: 25, observed_days: 6, spent: 150 },
+        class_weekend: { daily: 30, observed_days: 2, spent: 60 },
+        break: { daily: 20, observed_days: 0, spent: 0 },
+        holiday: { daily: 25, observed_days: 0, spent: 0 },
+        ramadan: { daily: 20, observed_days: 0, spent: 0 },
+      },
+      by_category: [{ category: "food", daily: 18 }, { category: "transport", daily: 7 }],
+    },
     events: [
       { id: "ev1", name: "KL competition trip", date: plus(3), budget: 150, paid: 0, status: "planned" },
       { id: "ev2", name: "Textbook — Statistics", date: plus(9), budget: 60, paid: 60, status: "planned" },
     ],
+    birthdays: [{ id: "bday1", kind: "birthday", name: "Mum", date: plus(8), budget: 50, paid: 0, status: "planned" }],
+    holidays: [{ date: plus(5), name: "Agong's Birthday" }],
     receivables: [{ id: "rc1", who: "Ali", amount: 80, received: 0, expected_date: plus(4), status: "pending" }],
     transactions: [
       { id: "tx1", type: "expense", amount: 8, category: "food", note: "Lunch at cafe", occurred_on: T, source: "manual", event_id: null, created_at: `${T}T09:12:00Z` },

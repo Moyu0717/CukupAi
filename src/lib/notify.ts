@@ -39,6 +39,8 @@ const EXPENSE = /\b(paid|pay(?:ment)?|spent|purchase|transferred|sent|menghantar
 const AMOUNT = /(?:RM|MYR)\s?([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/gi;
 // Amounts right after these words are the balance, not the transaction (review #3)
 const BALANCE_BEFORE = /(balance|baki|bal\.?|available|tersedia)\s*(?:is|ialah|:)?\s*$/i;
+// Amounts right before these words are also the balance ("RM500 available balance")
+const BALANCE_AFTER = /^\s*(?:available\s+)?(balance|baki|bal\.?|tersedia|left|remaining|baki semasa)\b/i;
 const MERCHANT = /\b(?:to|at|kepada|di|from|dari|daripada|merchant:?)\s+([A-Za-z0-9&'.\-@ ]{2,40}?)(?=\s+(?:on|pada|via|using|for|with|ref|at|berjaya|successful|successfully|is|was|has|telah|approved)\b|[.,;!(]|$)/i;
 const NOT_MERCHANT = /^(your|anda|akaun|account|acct|you)\b/i;
 
@@ -64,6 +66,8 @@ export function pickAmount(all: string): number | null {
   const found: number[] = [];
   for (const m of all.matchAll(AMOUNT)) {
     if (BALANCE_BEFORE.test(all.slice(Math.max(0, m.index! - 25), m.index))) continue;
+    // "RM500 available balance": the figure followed by a balance word is the balance too
+    if (BALANCE_AFTER.test(all.slice(m.index! + m[0].length, m.index! + m[0].length + 25))) continue;
     found.push(Number(m[1].replace(/,/g, "")));
   }
   return found.find((n) => n > 0) ?? null;

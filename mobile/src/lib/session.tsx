@@ -6,7 +6,7 @@ import { api, supabase } from "./supabase";
 import { refreshWidget } from "@/widget/handler";
 import { registerBackgroundRefresh } from "./background";
 import { updateTodayNotification } from "./today-notification";
-import { clearToday } from "./today-cache";
+import { clearToday, removeLegacyKey } from "./today-cache";
 
 interface Ctx {
   session: Session | null;
@@ -30,6 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const prevUserId = useRef<string | null>(null);
 
   useEffect(() => {
+    void removeLegacyKey();
     supabase.auth
       .getSession()
       .then(({ data }) => {

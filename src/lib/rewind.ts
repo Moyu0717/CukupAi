@@ -22,6 +22,7 @@ export async function findRewindTransactions(supabase: SupabaseClient, today: st
     return [row];
   }
   if (!t.category && !t.keyword) throw new ApiError(400, "Give transaction_id, category or keyword");
+  if (t.days != null && !Number.isFinite(t.days)) throw new ApiError(400, "days must be a number");
   const days = Math.min(Math.max(Math.round(t.days ?? 30), 1), 365);
   let q = supabase.from("transactions").select("*").eq("type", "expense").gte("occurred_on", addDays(today, -days)).order("occurred_on", { ascending: false }).limit(500);
   if (t.category) q = q.eq("category", t.category.toLowerCase());

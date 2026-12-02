@@ -57,3 +57,11 @@ describe("ILMUcode review cases", () => {
     expect(p("Paid at WARUNG KAK NAH", "You paid RM9.00")).toMatchObject({ ok: true, parsed: { merchant: "WARUNG KAK NAH", category: "food" } });
   });
 });
+
+describe("balance word after the amount (review batch 2)", () => {
+  const p = (title: string, text: string) => parseNotification(title, text);
+  it("skips amounts followed by a balance word", () => {
+    expect(p("CIMB", "You paid RM8.00. RM500 available balance")).toMatchObject({ ok: true, parsed: { type: "expense", amount: 8 } });
+    expect(p("CIMB", "RM1,200.00 baki semasa. You paid RM45.00 to TNB")).toMatchObject({ ok: true, parsed: { type: "expense", amount: 45 } });
+  });
+});

@@ -167,6 +167,10 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
   // simulate: run the engine, let the model explain the numbers
   const sim = result.tool_calls.find((c) => c.name === "simulate");
   if (sim) {
+    // write tool calls mixed with a simulation are not executed — say so
+    // instead of dropping them silently
+    const skippedWrites = result.tool_calls.filter((c) => (WRITE_TOOLS as readonly string[]).includes(c.name));
+    const note = skippedWrites.length > 0 ? ` ${T[lang].simulateOnly}` : "";
     const scenario: Scenario = {
       extra_spend_sen: sim.args.extra_spend == null ? 0 : toSen(sim.args.extra_spend, "extra_spend", { allowZero: true }),
       receivables_on_time: sim.args.assume_receivables_on_time === true,
@@ -187,7 +191,7 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
       ...(alt ? { if_receivables_on_time_flipped: { end_balance: alt.end_balance, shortfall_date: alt.shortfall_date } } : {}),
     };
     return {
-      reply: await explainSimulation(message, facts),
+      reply: (await explainSimulation(message, facts)) + note,
       actions: [],
       simulation: { baseline, simulated, alternative: alt, delta_end_balance: Math.round((simulated.end_balance - baseline.end_balance) * 100) / 100 },
     };

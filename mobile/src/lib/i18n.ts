@@ -11,6 +11,9 @@ const en = {
   comingUp: "Coming up", owedToYou: "Owed to you", todaysBudget: "Today's budget",
   showOnLock: "Show on lock screen & notification bar", showOnLockHint: "An ongoing notification with what's left for today",
   language: "Bahasa Melayu", languageHint: "Use Malay in the app and notifications",
+  plansTitle: "Plans", bdaysTitle: "Birthdays", calTitle: "Academic calendar", holidaysTitle: "Public holidays (your state)",
+  addBday: "Add birthday", readForMe: "Read it for me", readPhoto: "Read a photo or screenshot", addHoliday: "Add a holiday (e.g. announced by the state)",
+  addExpense: "Add expense", addBtn: "Add", saveAnyway: "Save anyway", confirmBtn: "Confirm", ignoreBtn: "Ignore", history: "History",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -23,6 +26,9 @@ const ms: Strings = {
   comingUp: "Akan datang", owedToYou: "Hutang kepada anda", todaysBudget: "Bajet hari ini",
   showOnLock: "Papar di skrin kunci & bar pemberitahuan", showOnLockHint: "Pemberitahuan tetap dengan baki hari ini",
   language: "Bahasa Melayu", languageHint: "Guna Bahasa Melayu dalam app dan pemberitahuan",
+  plansTitle: "Rancangan", bdaysTitle: "Hari lahir", calTitle: "Kalendar akademik", holidaysTitle: "Cuti umum (negeri anda)",
+  addBday: "Tambah hari lahir", readForMe: "Baca untuk saya", readPhoto: "Baca gambar atau tangkapan skrin", addHoliday: "Tambah cuti (cth. umumkan oleh negeri)",
+  addExpense: "Tambah perbelanjaan", addBtn: "Tambah", saveAnyway: "Simpan juga", confirmBtn: "Sahkan", ignoreBtn: "Abaikan", history: "Sejarah",
 };
 
 export function useT(): Strings {

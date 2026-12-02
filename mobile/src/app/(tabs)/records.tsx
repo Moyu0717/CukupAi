@@ -4,11 +4,13 @@ import { useFocusEffect } from "expo-router";
 import { Body, Button, Card, H1, Label, Pill, Screen, s } from "@/components/ui";
 import { CATEGORIES, type PendingAction, type Transaction } from "@/lib/cukup-api";
 import { useSession } from "@/lib/session";
+import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
 import { C, fmtDay, rm } from "@/lib/theme";
 
 export default function Records() {
   const { setState } = useSession();
+  const tr = useT();
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [pending, setPending] = useState<PendingAction[]>([]);
   const [amount, setAmount] = useState("");
@@ -61,7 +63,7 @@ export default function Records() {
 
   return (
     <Screen>
-      <H1>Records</H1>
+      <H1>{tr.records}</H1>
       {pending.length > 0 && (
         <Card style={{ backgroundColor: C.warnBg }}>
           <Label>From your notifications — confirm?</Label>
@@ -69,15 +71,15 @@ export default function Records() {
             <View key={p.id} style={{ gap: 6 }}>
               <Body>{String(p.args.note ?? p.args.category)} · {rm(Number(p.args.amount))} ({String(p.args.type)})</Body>
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}><Button title="Confirm" onPress={() => decide(p.id, true)} /></View>
-                <View style={{ flex: 1 }}><Button title="Ignore" variant="ghost" onPress={() => decide(p.id, false)} /></View>
+                <View style={{ flex: 1 }}><Button title={tr.confirmBtn} onPress={() => decide(p.id, true)} /></View>
+                <View style={{ flex: 1 }}><Button title={tr.ignoreBtn} variant="ghost" onPress={() => decide(p.id, false)} /></View>
               </View>
             </View>
           ))}
         </Card>
       )}
       <Card>
-        <Label>Add expense</Label>
+        <Label>{tr.addExpense}</Label>
         <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
         <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={editNote} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -88,10 +90,10 @@ export default function Records() {
           ))}
         </View>
         {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title={forceNext ? "Save anyway" : "Add"} onPress={add} disabled={!(Number(amount) > 0)} />
+        <Button title={forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={!(Number(amount) > 0)} />
       </Card>
       <Card>
-        <Label>History</Label>
+        <Label>{tr.history}</Label>
         {txs.map((t) => (
           <View key={t.id} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 }}>
             <Body>{fmtDay(t.occurred_on)}  {t.note ?? t.category}</Body>

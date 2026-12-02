@@ -14,7 +14,7 @@ const fmtDay = (d: string | null) =>
 const QUICK = [50, 100, 150, 200];
 
 export default function WhatIfPage() {
-  const { state, previewMode, refresh, loading: appLoading } = useApp();
+  const { state, previewMode, refresh, loading: appLoading, malay } = useApp();
   const [amount, setAmount] = useState("100.00");
   const [result, setResult] = useState<{ onTime: WhatIfResponse; delayed: WhatIfResponse } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export default function WhatIfPage() {
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-[26px] font-semibold text-ink">What-if</h1>
+            <h1 className="text-[26px] font-semibold text-ink">{malay ? "Bagaimana jika" : "What-if"}</h1>
             <p className="mt-0.5 text-[13px] text-ink-soft">Explore before you spend.</p>
           </div>
         </div>

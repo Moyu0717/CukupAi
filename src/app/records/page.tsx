@@ -33,7 +33,7 @@ const fmtDay = (d: string) =>
 const CATEGORIES = ["food", "transport", "rent", "bills", "shopping", "entertainment", "education", "allowance", "salary", "other"] as const;
 
 export default function RecordsPage() {
-  const { state, previewMode, refresh, loading: appLoading } = useApp();
+  const { state, previewMode, refresh, loading: appLoading, malay } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Transactions");
   const [tx, setTx] = useState<Transaction[] | null>(null);
@@ -205,7 +205,7 @@ export default function RecordsPage() {
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-[26px] font-semibold text-ink">Records</h1>
+            <h1 className="text-[26px] font-semibold text-ink">{malay ? "Rekod" : "Records"}</h1>
             <p className="mt-0.5 text-[13px] text-ink-soft">Your financial journal.</p>
           </div>
         </div>

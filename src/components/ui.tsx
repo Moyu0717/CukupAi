@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { HomeIcon, CalendarIcon, MicIcon, ScaleIcon, LedgerIcon, SproutIcon, SettingsIcon } from "./icons";
+import { useApp } from "@/lib/app-shell";
 
 export const rm = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -231,20 +232,22 @@ function hexToRgb(hex: string): string {
 // ── Bottom navigation: floating ivory bar, dark central mic ─────
 
 const NAV = [
-  { href: "/", label: "Home", Icon: HomeIcon },
-  { href: "/planner", label: "Planner", Icon: CalendarIcon },
-  { href: "/milo", label: "Milo", Icon: MicIcon, center: true },
-  { href: "/what-if", label: "What-if", Icon: ScaleIcon },
-  { href: "/records", label: "Records", Icon: LedgerIcon },
+  { href: "/", en: "Home", ms: "Utama", Icon: HomeIcon },
+  { href: "/planner", en: "Planner", ms: "Perancang", Icon: CalendarIcon },
+  { href: "/milo", en: "Milo", ms: "Milo", Icon: MicIcon, center: true },
+  { href: "/what-if", en: "What-if", ms: "Bagaimana jika", Icon: ScaleIcon },
+  { href: "/records", en: "Records", ms: "Rekod", Icon: LedgerIcon },
 ];
 
 export function BottomNav() {
   const pathname = usePathname();
+  const { malay } = useApp();
   return (
     <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-0 z-40">
       <nav className="pointer-events-auto mx-auto mb-1.5 max-w-[430px] px-3">
         <div className="relative grid h-[64px] grid-cols-5 items-end rounded-[22px] bg-card/95 px-1.5 pb-1.5 shadow-lift backdrop-blur-sm">
-          {NAV.map(({ href, label, Icon, center }) => {
+          {NAV.map(({ href, en, ms, Icon, center }) => {
+            const label = malay ? ms : en;
             if (center) {
               const active = pathname === href;
               return (

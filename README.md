@@ -41,7 +41,7 @@ npm run spike                # check the LLM picks the right tools
 npm run dev
 ```
 
-Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`, `supabase/demo.sql`, then `supabase/migrations/002_lifeline_v2.sql` and `supabase/migrations/003_review_fixes.sql` (both safe to run twice).
+Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`, `supabase/demo.sql`, then `supabase/migrations/002_lifeline_v2.sql`, `003_review_fixes.sql` and `004_review_hardening.sql` (all safe to run twice).
 
 On Windows, if `npm run build` fails with `EXDEV` on a Next.js telemetry file, run `$env:NEXT_TELEMETRY_DISABLED=1; npm run build` in PowerShell.
 

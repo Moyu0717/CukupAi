@@ -16,6 +16,8 @@ export interface Profile {
   next_income: number | null;
 }
 
+export type DayType = "class_weekday" | "class_weekend" | "break" | "holiday" | "ramadan";
+
 export interface Lifeline {
   safe_to_spend: number;
   end_balance: number;
@@ -24,7 +26,35 @@ export interface Lifeline {
   shortfall_date: string | null;
   horizon_days: number;
   horizon_estimated: boolean;
-  days: { day: string; date: string; balance: number }[];
+  days: { day: number; date: string; balance: number; spend: number }[];
+}
+
+export interface TodayBudget {
+  date: string;
+  day_type: DayType;
+  allowance: number;     // today's budget
+  spent: number;         // spent today (not counting planned events)
+  left: number;          // allowance - spent, never below 0
+  usual_spend: number;   // habit model for this kind of day
+  status: "ok" | "tight" | "over";
+  days_to_income: number;
+  horizon_estimated: boolean;
+  safe_to_spend: number;
+  risk_date: string | null;
+  shortfall_date: string | null;
+  notification: { title: string; body: string };
+}
+
+export interface Habits {
+  observed_days: number;
+  one_offs: number; // big single purchases left out of "usual" spending
+  by_type: Record<DayType, { daily: number; observed_days: number; spent: number }>;
+  by_category: { category: string; daily: number }[];
+}
+
+export interface Holiday {
+  date: string;
+  name: string;
 }
 
 export interface EventItem {
@@ -57,11 +87,16 @@ export interface Transaction {
   created_at: string;
 }
 
+// Mirrors buildState() in src/lib/data.ts, including the v2 fields.
 export interface StateResponse {
   today: string;
   profile: Profile;
   lifeline: Lifeline;
+  today_budget: TodayBudget;
+  habits: Habits;
   events: EventItem[];
+  birthdays: (EventItem & { kind: "birthday" })[];
+  holidays: Holiday[];
   receivables: Receivable[];
   transactions: Transaction[];
 }

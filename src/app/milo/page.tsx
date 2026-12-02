@@ -158,7 +158,7 @@ function Waveform({ active }: { active: boolean }) {
 }
 
 export default function MiloPage() {
-  const { state, previewMode, setState, refresh } = useApp();
+  const { state, previewMode, setState, refresh, malay } = useApp();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -285,7 +285,7 @@ export default function MiloPage() {
           </span>
           <div>
             <h1 className="font-journal text-[22px] font-semibold text-ink">Milo</h1>
-            <p className="text-[12px] text-ink-soft">Your financial assistant</p>
+            <p className="text-[12px] text-ink-soft">{malay ? "Pembantu kewangan anda" : "Your financial assistant"}</p>
           </div>
         </div>
         <Hero

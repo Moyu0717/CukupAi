@@ -8,11 +8,11 @@ import { supabaseConfigured, post } from "@/lib/client";
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { state, previewMode, signOut } = useApp();
+  const { state, previewMode, signOut, malay } = useApp();
 
   return (
     <div className="paper-texture min-h-dvh px-5 pb-10">
-      <PageTitle title="Settings" />
+      <PageTitle title={malay ? "Tetapan" : "Settings"} />
       <div className="mx-auto mt-4 max-w-md space-y-5">
         <Card className="flex flex-col items-center p-5 text-center">
           <SproutLogo className="h-9 w-14" />
