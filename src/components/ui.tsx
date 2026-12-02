@@ -179,9 +179,9 @@ export function Hero({
   src,
   alt,
   height = 190,
-  tint = "#F8F1E5",
+  tint: _tint = "#F8F1E5",
   position = "center bottom",
-  wash = 0.18,
+  wash: _wash = 0.18,
   className = "",
   priority = false,
   children,
@@ -197,25 +197,22 @@ export function Hero({
   priority?: boolean;
   children?: ReactNode;
 }) {
-  const rgb = hexToRgb(tint);
+  const mask =
+    "radial-gradient(ellipse closest-side at 50% 50%, #000 52%, transparent 100%)";
   return (
-    <div
-      className={`hero-immersive ${className}`}
-      style={{ height, ["--hero-tint" as string]: tint }}
-    >
+    <div className={`relative ${className}`} style={{ height }}>
       <Image
         src={src}
         alt={alt}
         fill
         priority={priority}
         sizes="(max-width: 768px) 100vw, 430px"
-        className="object-cover"
-        style={{ objectPosition: position }}
-      />
-      {/* uniform tint wash in the image's edge hue — merges palette, not opacity loss */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ background: `rgba(${rgb}, ${wash})` }}
+        className="object-cover mix-blend-multiply"
+        style={{
+          objectPosition: position,
+          WebkitMaskImage: mask,
+          maskImage: mask,
+        }}
       />
       {children && <div className="absolute inset-0">{children}</div>}
     </div>
