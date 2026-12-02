@@ -1,3 +1,4 @@
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -6,20 +7,47 @@ import type { ChatReply, ChatTurn, ProposedAction } from "@/lib/cukup-api";
 import { useSession } from "@/lib/session";
 import { api } from "@/lib/supabase";
 import { C, rm } from "@/lib/theme";
+import { transcribeFile } from "@/lib/voice";
 
 interface Msg extends ChatTurn { reply?: ChatReply }
 
-// TODO(voice): record with expo-audio (useAudioRecorder + RecordingPresets.HIGH_QUALITY → m4a),
-// send to api.transcribe(file), then send the text here. Test m4a with ILMU ASR first.
 export default function Milo() {
   const { setState } = useSession();
   const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", content: "Hi, I'm Milo. Tell me what you spent, plan a trip, or ask \"what if\"." }]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Record<string, string>>({});
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [recording, setRecording] = useState(false);
 
-  async function send() {
-    const message = text.trim();
+  // Tap to talk, tap again to stop: m4a -> /api/transcribe (ILMU ASR) -> sent to Milo as text
+  async function toggleMic() {
+    try {
+      if (!recording) {
+        const p = await requestRecordingPermissionsAsync();
+        if (!p.granted) return setMsgs((m) => [...m, { role: "assistant", content: "Microphone permission is off. You can still type." }]);
+        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+        await recorder.prepareToRecordAsync();
+        recorder.record();
+        setRecording(true);
+        return;
+      }
+      setRecording(false);
+      await recorder.stop();
+      if (!recorder.uri) return;
+      setBusy(true);
+      const heard = await transcribeFile(recorder.uri);
+      setBusy(false);
+      if (heard) await send(heard);
+    } catch (e) {
+      setRecording(false);
+      setBusy(false);
+      setMsgs((m) => [...m, { role: "assistant", content: (e as Error).message }]);
+    }
+  }
+
+  async function send(spoken?: string) {
+    const message = (spoken ?? text).trim();
     if (!message) return;
     setText("");
     const history = msgs.slice(-10).map(({ role, content }) => ({ role, content }));
@@ -72,8 +100,12 @@ export default function Milo() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <FlatList data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} />
         <View style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderColor: C.line }}>
-          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? "Milo is thinking…" : "Lunch RM8 at mamak"} value={text} onChangeText={setText} onSubmitEditing={send} editable={!busy} />
-          <Button title="Send" onPress={send} disabled={busy || !text.trim()} />
+          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? "Milo is thinking…" : "Lunch RM8 at mamak"} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
+          {text.trim() ? (
+            <Button title="Send" onPress={() => send()} disabled={busy} />
+          ) : (
+            <Button title={recording ? "■ Stop" : "🎤"} variant={recording ? "danger" : "primary"} onPress={toggleMic} disabled={busy && !recording} />
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

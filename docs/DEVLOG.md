@@ -37,3 +37,8 @@
 - 03:05 [#9] 学术日历加 kind=holiday，用户可自己加州政府临时宣布的假期，算作公共假期。[#15] parseIcs 上限改 31 天并在异常时警告，去掉多余的 next.revalidate。
 - 03:10 [#10] profile 加 income_cadence（monthly / semester）；semester 且没填下次收入时，用下个学期开学日当下次收入（PTPTN）。mobile onboarding 加选择。[#11] 新增 ramadan 日子类型（从假期 feed 的 Hari Raya 往前推 30 天，或用 Awal Ramadan）；单笔大于 max(RM50, 3×日均估计) 的开销不算进习惯（例如回乡车票）。
 - 03:15 新增 `supabase/migrations/003_review_fixes.sql`（本地 Postgres 跑两次通过）。tsc（web + mobile）、41 个测试、next build 全部通过。需要 celine 在 Supabase 跑 003。
+
+## 2 Dec (afternoon)
+- Verified prod after migration 003: smoke 30/30 PASS on celine's PC (pulled to 676d41b; stashed local package-lock as "lock before pull 2 Dec").
+- PC Android check: SDK present at %LOCALAPPDATA%\Android\Sdk; ANDROID_HOME unset, adb not on PATH, no JDK. Needs JDK 17 + env vars before `npx expo run:android`.
+- Mobile: Milo voice input (expo-audio m4a → /api/transcribe), mobile/src/lib/voice.ts.
