@@ -1,19 +1,36 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, PageTitle, Button, Pill } from "@/components/ui";
 import { SproutLogo } from "@/components/illustrations";
+import { ChevronRight } from "@/components/icons";
+import { BuddyAvatar } from "@/components/BuddyAvatar";
 import { useApp } from "@/lib/app-shell";
+import { PERSONAS, useBuddy } from "@/lib/buddy";
 import { supabaseConfigured, post } from "@/lib/client";
 
 export default function SettingsPage() {
   const router = useRouter();
   const { state, previewMode, signOut } = useApp();
+  const [settings] = useBuddy();
 
   return (
     <div className="paper-texture min-h-dvh px-5 pb-10">
       <PageTitle title="Settings" />
       <div className="mx-auto mt-4 max-w-md space-y-5">
+        <Card className="px-4">
+          <Link href="/buddy" className="flex items-center gap-3 py-3.5">
+            <BuddyAvatar look={settings.look} size={40} />
+            <span className="flex-1">
+              <span className="block text-[13.5px] font-bold text-ink">Your buddy</span>
+              <span className="text-ink-soft block text-[12px]">
+                {settings.name} · {PERSONAS.find((p) => p.id === settings.persona)?.label}
+              </span>
+            </span>
+            <ChevronRight size={16} className="text-ink-soft" />
+          </Link>
+        </Card>
         <Card className="flex flex-col items-center p-5 text-center">
           <SproutLogo className="h-9 w-14" />
           <p className="font-journal mt-2 text-[18px] font-semibold text-ink">CukupAI</p>
