@@ -33,10 +33,12 @@ type Tab = "Transactions" | "Events" | "Pending";
 const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });
 
-const CATEGORIES = ["food", "transport", "study", "bills", "fun", "other", "allowance", "salary"];
+// Must match the backend's category set (src/lib/validate.ts); unknown
+// categories would be silently saved as "other".
+const CATEGORIES = ["food", "transport", "rent", "bills", "shopping", "entertainment", "education", "allowance", "salary", "other"] as const;
 
 export default function RecordsPage() {
-  const { state, previewMode, refresh } = useApp();
+  const { state, previewMode, refresh, loading: appLoading, malay } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Transactions");
   const [tx, setTx] = useState<Transaction[] | null>(null);
@@ -121,6 +123,7 @@ export default function RecordsPage() {
   const [note, setNote] = useState("");
   const [occurred, setOccurred] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmTx, setConfirmTx] = useState<Transaction | null>(null);
   const [dupPending, setDupPending] = useState(false);
 
   // receivable sheets
@@ -158,10 +161,12 @@ export default function RecordsPage() {
 
   // load after mount — calling setState during render throws (React rules)
   useEffect(() => {
-    void loadAll();
-    void loadPending();
+    if (previewMode || !appLoading) {
+      void loadAll();
+      void loadPending();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [appLoading, previewMode]);
 
   const loaded = tx !== null;
   if (!loaded) return error ? <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void loadAll()} /></div> : <Loading />;
@@ -204,6 +209,7 @@ export default function RecordsPage() {
     try {
       await deleteTransaction(t.id);
       await loadAll();
+      setConfirmTx(null);
       if (!previewMode) void refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete.");
@@ -262,8 +268,8 @@ export default function RecordsPage() {
 
   const catIcon = (c: string) => {
     const map: Record<string, (props: { size?: number; className?: string }) => React.ReactElement> = {
-      food: MealsIcon, groceries: CartIcon, transport: BusIcon, study: BookIcon,
-      bills: ReceiptIcon, fun: FilmIcon, allowance: BankIcon, salary: CaseIcon, other: PinIcon,
+      food: MealsIcon, groceries: CartIcon, shopping: CartIcon, transport: BusIcon, study: BookIcon, education: BookIcon,
+      bills: ReceiptIcon, rent: ReceiptIcon, fun: FilmIcon, entertainment: FilmIcon, allowance: BankIcon, salary: CaseIcon, other: PinIcon,
     };
     const Icon = map[c] ?? PinIcon;
     return <Icon size={16} />;
@@ -274,7 +280,7 @@ export default function RecordsPage() {
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-[26px] font-semibold text-ink">Records</h1>
+            <h1 className="text-[26px] font-semibold text-ink">{malay ? "Rekod" : "Records"}</h1>
             <p className="mt-0.5 text-[13px] text-ink-soft">Your financial journal.</p>
           </div>
         </div>
@@ -398,7 +404,7 @@ export default function RecordsPage() {
                   {t.type === "income" ? "+" : "−"} {rm(t.amount)}
                 </span>
                 <button
-                  onClick={() => void removeTx(t)}
+                  onClick={() => setConfirmTx(t)}
                   disabled={busy}
                   aria-label={`Delete ${t.note || t.category}`}
                   className="shrink-0 text-[12px] font-medium text-ink-soft/70 transition-colors hover:text-risk disabled:opacity-40"
@@ -609,6 +615,18 @@ export default function RecordsPage() {
               {busy ? "Saving…" : "Record repayment"}
             </Button>
           </form>
+        </Sheet>
+      )}
+      {/* delete-transaction confirm sheet */}
+      {confirmTx && (
+        <Sheet title="Delete this record?" onClose={() => setConfirmTx(null)}>
+          <p className="text-[13.5px] leading-relaxed text-ink-soft">
+            {confirmTx.note || confirmTx.category} · {confirmTx.type === "income" ? "+" : "−"} {rm(confirmTx.amount)} on{" "}
+            {fmtDay(confirmTx.occurred_on)}. This cannot be undone.
+          </p>
+          <Button className="mt-3 w-full" variant="danger" disabled={busy} onClick={() => void removeTx(confirmTx)}>
+            {busy ? "Deleting…" : "Delete"}
+          </Button>
         </Sheet>
       )}
       <BottomNav />

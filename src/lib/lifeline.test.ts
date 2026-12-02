@@ -101,4 +101,16 @@ describe("project", () => {
     expect(r.min_balance_sen).toBe(-2500);
     expect(r.shortfall_date).toBe("2026-12-10"); // first negative day: day 10 spends to -5000 before the income lands
   });
+
+  it("income date is today: the money is cash now, horizon stays estimated", () => {
+    const r = project({ ...base(), next_income_date: "2026-12-01", next_income_sen: 20000 });
+    expect(r.horizon_days).toBe(14);
+    expect(r.horizon_estimated).toBe(true);
+    expect(at(r, 0)).toBe(65000); // 45000 + RM200 income credited immediately
+    expect(at(r, 1)).toBe(62500); // minus day 1's RM25 spend, nothing reserved for a future income
+  });
+
+  it("income date today with zero amount changes nothing", () => {
+    expect(project({ ...base(), next_income_date: "2026-12-01", next_income_sen: 0 }).days[0].balance_sen).toBe(45000);
+  });
 });

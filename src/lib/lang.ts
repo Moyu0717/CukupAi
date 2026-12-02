@@ -20,6 +20,7 @@ type Strings = {
   rewindNotFound: (q: string) => string;
   sayAgain: string;
   confirmCards: string;
+  simulateOnly: string;
 };
 
 export const T: Record<Lang, Strings> = {
@@ -33,6 +34,7 @@ export const T: Record<Lang, Strings> = {
     rewindNotFound: (q) => `我在记录里找不到「${q}」的开销。`,
     sayAgain: "嗯？可以再说一次吗？",
     confirmCards: "帮你整理好了，确认一下？",
+    simulateOnly: "这只是模拟，还没有记账。要记录的话，请单独说一次。",
   },
   ms: {
     noReceivable: (w) => `Saya tak jumpa hutang daripada "${w}". Siapa yang bayar balik?`,
@@ -44,6 +46,7 @@ export const T: Record<Lang, Strings> = {
     rewindNotFound: (q) => `Saya tak jumpa perbelanjaan "${q}" dalam rekod.`,
     sayAgain: "Hmm? Boleh ulang sekali lagi?",
     confirmCards: "Dah siap, sila sahkan.",
+    simulateOnly: "Ini simulasi sahaja, tiada rekod disimpan. Untuk simpan, cakap sekali lagi.",
   },
   en: {
     noReceivable: (w) => `I can't find money owed by "${w}". Who paid you back?`,
@@ -55,5 +58,6 @@ export const T: Record<Lang, Strings> = {
     rewindNotFound: (q) => `I can't find any "${q}" spending in your records.`,
     sayAgain: "Sorry, could you say that again?",
     confirmCards: "Here you go, please confirm.",
+    simulateOnly: "That was just a simulation — nothing was saved. Tell me again to record it.",
   },
 };

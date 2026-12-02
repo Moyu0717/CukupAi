@@ -10,6 +10,8 @@ import { useT } from "@/lib/i18n";
 import { C } from "@/lib/theme";
 import { listenerStatus, openListenerSettings } from "@/lib/notification-listener";
 import { clearTodayNotification, updateTodayNotification } from "@/lib/today-notification";
+import { clearToday } from "@/lib/today-cache";
+import { refreshWidget } from "@/widget/handler";
 
 function Row({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -24,7 +26,7 @@ function Row({ label, hint, value, onChange }: { label: string; hint: string; va
 }
 
 export default function Settings() {
-  const { state, setState } = useSession();
+  const { session, state, setState } = useSession();
   const tr = useT();
   const [ongoing, setOngoing] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
@@ -42,7 +44,15 @@ export default function Settings() {
     setDeleting(true);
     try {
       await api.deleteMyData();
+      // the widget and lock-screen notification must not keep showing deleted data
+      await clearTodayNotification();
+      if (session?.user?.id) {
+        await clearToday(session.user.id);
+        await refreshWidget(undefined, null);
+      }
       router.replace("/onboarding");
+    } catch (e) {
+      setMsg((e as Error).message || "Could not delete your data. Try again.");
     } finally {
       setDeleting(false);
       setConfirmDelete(false);

@@ -16,8 +16,6 @@ function greeting(): string {
   return "Good Evening";
 }
 
-const greetingWord = greeting();
-
 const STATE_NAMES: Record<string, string> = {
   MLK: "Melaka",
   SGR: "Selangor",
@@ -60,6 +58,8 @@ export default function HomePage() {
   const router = useRouter();
   const { state, loading, error, previewMode, refresh, signOut } = useApp();
   const [pendingCount, setPendingCount] = useState(0);
+  const [greetingWord, setGreetingWord] = useState("");
+  useEffect(() => { setGreetingWord(greeting()); }, []);
 
   useEffect(() => {
     if (previewMode) {

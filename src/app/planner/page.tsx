@@ -27,7 +27,7 @@ type UpcomingRow =
   | { kind: "holiday"; id: string; name: string; date: string; event: Holiday };
 
 export default function PlannerPage() {
-  const { state, previewMode, refresh } = useApp();
+  const { state, previewMode, refresh, loading: appLoading, malay } = useApp();
   const router = useRouter();
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
@@ -36,6 +36,7 @@ export default function PlannerPage() {
   const [editing, setEditing] = useState<EventItem | null>(null);
   const [rescheduling, setRescheduling] = useState<EventItem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState<EventItem | null>(null);
 
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -64,9 +65,9 @@ export default function PlannerPage() {
 
   // load after mount — calling setState during render throws (React rules)
   useEffect(() => {
-    void load();
+    if (previewMode || !appLoading) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [appLoading, previewMode]);
 
   if (events === null)
     return error ? (
@@ -142,6 +143,7 @@ export default function PlannerPage() {
     try {
       await patchEvent(ev.id, { status: "cancelled" });
       await load();
+      setCancelling(null);
       closeForm();
       if (!previewMode) void refresh();
     } catch (err) {
@@ -156,7 +158,7 @@ export default function PlannerPage() {
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-[26px] font-semibold text-ink">Planner</h1>
+            <h1 className="text-[26px] font-semibold text-ink">{malay ? "Perancang" : "Planner"}</h1>
             <p className="mt-0.5 text-[13px] text-ink-soft">Plan your upcoming expenses.</p>
           </div>
         </div>
@@ -345,7 +347,7 @@ export default function PlannerPage() {
               {editing && (
                 <button
                   type="button"
-                  onClick={() => void cancelEvent(editing)}
+                  onClick={() => editing && setCancelling(editing)}
                   disabled={busy}
                   className="w-full rounded-xl py-2.5 text-[13.5px] font-medium text-risk transition-opacity hover:opacity-75 disabled:opacity-50"
                 >
@@ -353,6 +355,25 @@ export default function PlannerPage() {
                 </button>
               )}
             </form>
+          </div>
+        </div>
+      )}
+      {cancelling && (
+        <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={() => setCancelling(null)}>
+          <div
+            className="mx-auto w-full max-w-md rounded-t-3xl bg-card p-5 pb-10 animate-rise"
+            onClick={(ev) => ev.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+            <h2 className="font-journal text-[18px] font-semibold text-ink">Cancel this event?</h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+              {cancelling.name} on {fmtDay(cancelling.date)}. The unpaid part of the budget (
+              {rm(Math.max(cancelling.budget - cancelling.paid, 0))}) goes back into your safe-to-spend. Events cannot be
+              restored after cancelling.
+            </p>
+            <Button variant="danger" className="mt-4 w-full" disabled={busy} onClick={() => void cancelEvent(cancelling)}>
+              {busy ? "Cancelling…" : "Cancel Event"}
+            </Button>
           </div>
         </div>
       )}

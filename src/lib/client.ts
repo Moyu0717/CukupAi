@@ -19,6 +19,8 @@ export interface Profile {
   auto_record_notifications?: boolean;
 }
 
+export type DayType = "class_weekday" | "class_weekend" | "break" | "holiday" | "ramadan";
+
 export interface Lifeline {
   safe_to_spend: number;
   end_balance: number;
@@ -27,8 +29,38 @@ export interface Lifeline {
   shortfall_date: string | null;
   horizon_days: number;
   horizon_estimated: boolean;
-  days: { day: string; date: string; balance: number; spend?: number }[];
+  days: { day: number; date: string; balance: number; spend: number }[];
 }
+
+export interface TodayBudget {
+  date: string;
+  day_type: DayType;
+  allowance: number;     // today's budget
+  spent: number;         // spent today (not counting planned events)
+  left: number;          // allowance - spent, never below 0
+  usual_spend: number;   // habit model for this kind of day
+  status: "ok" | "tight" | "over";
+  days_to_income: number;
+  horizon_estimated: boolean;
+  safe_to_spend: number;
+  risk_date: string | null;
+  shortfall_date: string | null;
+  notification: { title: string; body: string };
+}
+
+export interface Habits {
+  observed_days: number;
+  one_offs: number; // big single purchases left out of "usual" spending
+  by_type: Record<DayType, { daily: number; observed_days: number; spent: number }>;
+  by_category: { category: string; daily: number }[];
+}
+
+export interface Holiday {
+  date: string;
+  name: string;
+}
+
+export type BirthdayItem = EventItem & { kind: "birthday" };
 
 export interface EventItem {
   id: string;
@@ -60,41 +92,18 @@ export interface Transaction {
   created_at: string;
 }
 
-export interface TodayBudget {
-  date: string;
-  day_type: "class_weekday" | "class_weekend" | "break" | "holiday" | "ramadan";
-  allowance: number;
-  spent: number;
-  left: number;
-  usual_spend: number;
-  status: "ok" | "tight" | "over";
-  days_to_income: number | null;
-  horizon_estimated: boolean;
-  safe_to_spend: number;
-  risk_date: string | null;
-  shortfall_date: string | null;
-  notification: { title: string; body: string };
-}
-export interface BirthdayItem extends EventItem { kind: "birthday" }
-export interface Holiday { date: string; name: string }
-export interface Habits {
-  observed_days: number;
-  one_offs: number;
-  by_type: Record<string, { daily: number; observed_days: number; spent: number }>;
-  by_category: { category: string; daily: number }[];
-}
-
+// Mirrors buildState() in src/lib/data.ts, including the v2 fields.
 export interface StateResponse {
   today: string;
   profile: Profile;
   lifeline: Lifeline;
+  today_budget: TodayBudget;
+  habits: Habits;
   events: EventItem[];
+  birthdays: (EventItem & { kind: "birthday" })[];
+  holidays: Holiday[];
   receivables: Receivable[];
   transactions: Transaction[];
-  today_budget?: TodayBudget;
-  birthdays?: BirthdayItem[];
-  holidays?: Holiday[];
-  habits?: Habits;
 }
 
 export interface ChatAction {
@@ -122,7 +131,7 @@ export interface WhatIfResponse {
   delta_end_balance: number;
 }
 
-// ── Auth (Supabase magic link) ──────────────────────────────────
+// ── Auth (Supabase: email + password; legacy magic links) ────────
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -133,6 +142,25 @@ type Session = { access_token: string; user: { email?: string } | null };
 
 let session: Session | null = null;
 const listeners = new Set<() => void>();
+// One shared Supabase client: each createClient() call would get its own
+// localStorage session, and only a shared instance can push token refreshes
+// to this module via onAuthStateChange.
+let sharedSb: Awaited<ReturnType<typeof import("@supabase/supabase-js").createClient>> | null = null;
+
+async function getSupabase() {
+  if (!sharedSb) {
+    const { createClient } = await import("@supabase/supabase-js");
+    sharedSb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    // keep the cached access token fresh: supabase-js refreshes it in the
+    // background, and without this listener every API call would keep using
+    // the token captured at page load until it expires (~1h).
+    sharedSb.auth.onAuthStateChange((_event, s) => {
+      session = s ? { access_token: s.access_token, user: { email: s.user?.email } } : session;
+      notify();
+    });
+  }
+  return sharedSb;
+}
 
 function notify() {
   listeners.forEach((l) => l());
@@ -149,40 +177,42 @@ export function getSession() {
 
 export async function sendMagicLink(email: string): Promise<void> {
   if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
-  const { createClient } = await import("@supabase/supabase-js");
-  const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+  const sb = await getSupabase();
   const { error } = await sb.auth.signInWithOtp({ email });
   if (error) throw new Error(error.message);
 }
 
+// Email + password, same as the mobile app. Email confirmation is off in our
+// Supabase, so a successful sign-up returns a session and signs straight in.
 export async function signInWithPassword(email: string, password: string): Promise<void> {
   if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
-  const { createClient } = await import("@supabase/supabase-js");
-  const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
-  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  const sb = await getSupabase();
+  const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
   if (error) throw new Error(error.message);
-  const s = data.session;
-  session = { access_token: s.access_token, user: { email: s.user.email } };
-  notify();
+  if (data.session) {
+    session = { access_token: data.session.access_token, user: { email: data.session.user.email } };
+    notify();
+  }
 }
 
 export async function signUpWithPassword(email: string, password: string): Promise<void> {
   if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
-  const { createClient } = await import("@supabase/supabase-js");
-  const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
-  const { data, error } = await sb.auth.signUp({ email, password });
+  const sb = await getSupabase();
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
   if (error) throw new Error(error.message);
-  const s = data.session;
-  if (!s) throw new Error("Account created — please sign in.");
-  session = { access_token: s.access_token, user: { email: s.user.email } };
-  notify();
+  if (data.session) {
+    session = { access_token: data.session.access_token, user: { email: data.session.user.email } };
+    notify();
+  } else {
+    // shouldn't happen with confirmation off, but don't fail silently
+    throw new Error("Account created. Please sign in.");
+  }
 }
 
 export async function tryRestoreSession(): Promise<void> {
   if (!supabaseConfigured || session) return;
   try {
-    const { createClient } = await import("@supabase/supabase-js");
-    const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    const sb = await getSupabase();
     const { data } = await sb.auth.getSession();
     const s = data.session;
     if (s) {
@@ -201,8 +231,7 @@ export async function tryCompleteMagicLink(): Promise<boolean> {
   const hasHash = window.location.hash.includes("access_token") || window.location.search.includes("code=");
   if (!hasHash) return false;
   try {
-    const { createClient } = await import("@supabase/supabase-js");
-    const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    const sb = await getSupabase();
     const { data } = await sb.auth.getSession();
     const s = data.session;
     if (s) {
@@ -222,8 +251,7 @@ export async function signOutLocal(): Promise<void> {
     if (supabaseConfigured) {
       // sign out through supabase-js so the persisted localStorage session is removed,
       // otherwise a page reload silently signs the user back in
-      const { createClient } = await import("@supabase/supabase-js");
-      const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+      const sb = await getSupabase();
       await sb.auth.signOut();
     }
   } catch {
@@ -305,7 +333,6 @@ export const createReceivable = (r: { who: string; amount: number; expected_date
   post<{ receivable: Receivable }>("/api/receivables", r);
 export const settleReceivable = (id: string, amount?: number) =>
   post<{ receivable: Receivable }>(`/api/receivables/${id}/settle`, amount == null ? {} : { amount });
-
 export interface PendingAction { id: string; tool_name: string; args: Record<string, unknown>; source: string; created_at: string }
 export const fetchPendingActions = () => get<{ actions: PendingAction[] }>("/api/actions");
 

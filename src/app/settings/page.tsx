@@ -12,12 +12,12 @@ import { supabaseConfigured, post } from "@/lib/client";
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { state, previewMode, signOut } = useApp();
+  const { state, previewMode, signOut, malay } = useApp();
   const [settings] = useBuddy();
 
   return (
     <div className="paper-texture min-h-dvh px-5 pb-10">
-      <PageTitle title="Settings" />
+      <PageTitle title={malay ? "Tetapan" : "Settings"} />
       <div className="mx-auto mt-4 max-w-md space-y-5">
         <Card className="px-4">
           <Link href="/buddy" className="flex items-center gap-3 py-3.5">

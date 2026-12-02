@@ -41,13 +41,13 @@ npm run spike                # check the LLM picks the right tools
 npm run dev
 ```
 
-Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`, `supabase/demo.sql`, then `supabase/migrations/002_lifeline_v2.sql` (safe to run twice).
+Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`, `supabase/demo.sql`, then `supabase/migrations/002_lifeline_v2.sql`, `003_review_fixes.sql` and `004_review_hardening.sql` (all safe to run twice).
 
 On Windows, if `npm run build` fails with `EXDEV` on a Next.js telemetry file, run `$env:NEXT_TELEMETRY_DISABLED=1; npm run build` in PowerShell.
 
 ### Frontend sign-in
 
-Use `@supabase/supabase-js` in the browser with the anon key: `supabase.auth.signInWithOtp({ email })` sends a magic link; then send `session.access_token` as `Authorization: Bearer <token>` on every API call.
+Use `@supabase/supabase-js` in the browser with the anon key: `supabase.auth.signInWithPassword({ email, password })` (or `signUp` — email confirmation is off, so sign-up signs in directly); then send `session.access_token` as `Authorization: Bearer <token>` on every API call.
 
 ## API
 

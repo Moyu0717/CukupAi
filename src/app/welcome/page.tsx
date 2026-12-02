@@ -1,11 +1,24 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui";
 import { SproutLogo, LeafLine } from "@/components/illustrations";
+import { getSession, onSessionChange, supabaseConfigured } from "@/lib/client";
 
 export default function Welcome() {
   const router = useRouter();
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const update = () => setSignedIn(Boolean(getSession()));
+    update();
+    const unsub = onSessionChange(update);
+    return () => {
+      unsub();
+    };
+  }, []);
+  // in live mode, new visitors need an account before onboarding can save anything
+  const start = () => router.push(!supabaseConfigured || signedIn ? "/onboarding" : "/signin");
   return (
     <div className="paper-texture flex min-h-dvh flex-col items-center px-6 pb-10 pt-16">
       <SproutLogo className="h-10 w-16" />
@@ -28,14 +41,14 @@ export default function Welcome() {
       </p>
 
       <div className="mt-auto w-full max-w-sm pt-8">
-        <Button onClick={() => router.push("/onboarding")} className="w-full py-3.5">
+        <Button onClick={start} className="w-full py-3.5">
           Get Started <span aria-hidden>→</span>
         </Button>
         <button
           onClick={() => router.push("/signin")}
           className="mt-4 w-full py-2 text-center text-[13.5px] font-medium text-ink-soft transition-colors hover:text-ink"
         >
-          Sign in
+          {supabaseConfigured ? "Sign in or create an account" : "Sign in"}
         </button>
       </div>
     </div>

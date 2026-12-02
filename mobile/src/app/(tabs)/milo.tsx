@@ -34,6 +34,8 @@ export default function Milo() {
       }
       setRecording(false);
       await recorder.stop();
+      // release the mic: leaving recording mode on mutes other audio on the device
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
       if (!recorder.uri) return;
       setBusy(true);
       const heard = await transcribeFile(recorder.uri);

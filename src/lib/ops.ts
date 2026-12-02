@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "./http";
-import type { EventRow, ReceivableRow, TransactionRow } from "./data";
+import type { EventRow, ProfileRow, ReceivableRow, TransactionRow } from "./data";
 import { check } from "./supabase";
+import { addDays } from "./dates";
+import { todayMY } from "./time";
 import type { EventArgs, ReceivableArgs, TransactionArgs } from "./validate";
 
 // The only places that change money. Used by the manual endpoints and by Milo's confirm step.
@@ -30,6 +32,30 @@ export async function findDuplicate(supabase: SupabaseClient, a: TransactionArgs
   return rows[0] ?? null;
 }
 
+/**
+ * When an income is recorded on/after next_income_date, the money has arrived:
+ * stop projecting it as a future flow, or it gets counted twice (balance + flow).
+ * Monthly cadence rolls the expectation forward a month instead of clearing it.
+ */
+async function clearArrivedIncome(supabase: SupabaseClient, a: TransactionArgs): Promise<void> {
+  if (a.type !== "income") return;
+  const p = check(await supabase.from("profiles").select("user_id,next_income_date,income_cadence").maybeSingle()) as
+    | Pick<ProfileRow, "user_id" | "next_income_date" | "income_cadence">
+    | null;
+  if (!p?.next_income_date) return;
+  const occurred = a.occurred_on ?? todayMY();
+  if (occurred < p.next_income_date) return;
+  const nextDate = p.income_cadence === "monthly" ? addDays(p.next_income_date, 30) : null;
+  // PostgREST rejects an UPDATE without a WHERE clause, and supabase-js reports
+  // failures as {error} instead of throwing — filter and check, but never fail
+  // the already-recorded transaction over this cleanup.
+  const { error } = await supabase
+    .from("profiles")
+    .update({ next_income_date: nextDate, next_income_sen: null, updated_at: new Date().toISOString() })
+    .eq("user_id", p.user_id);
+  if (error) console.error("clearArrivedIncome failed:", error.message);
+}
+
 export async function recordTransaction(
   supabase: SupabaseClient,
   a: TransactionArgs,
@@ -50,6 +76,7 @@ export async function recordTransaction(
     p_event_id: a.event_id,
   });
   if (error) rpcError(error.message);
+  await clearArrivedIncome(supabase, a);
   return data as TransactionRow;
 }
 

@@ -3,13 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Button, PageTitle } from "@/components/ui";
+import { useApp } from "@/lib/app-shell";
 import { signInWithPassword, signUpWithPassword, supabaseConfigured } from "@/lib/client";
 
+// Email + password, same as the mobile app. Old magic links still complete via
+// tryCompleteMagicLink in the app shell.
 export default function SignIn() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const { refresh } = useApp();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,14 +30,14 @@ export default function SignIn() {
     }
     setBusy(true);
     try {
-      if (mode === "signin") {
-        await signInWithPassword(email.trim(), password);
-      } else {
-        await signUpWithPassword(email.trim(), password);
-      }
+      // email confirmation is off in our Supabase, so sign-up signs in directly
+      if (mode === "signin") await signInWithPassword(email, password);
+      else await signUpWithPassword(email, password);
+      // let the root gate decide: returning users go to /home, new ones onboarding
+      await refresh();
       router.replace("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {
       setBusy(false);
     }
@@ -51,7 +55,7 @@ export default function SignIn() {
             <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
               Set <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
               <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to enable Supabase
-              email and password sign-in.
+              sign-in.
             </p>
             <Button variant="soft" className="mt-4" onClick={() => router.push("/onboarding")}>
               Continue in preview mode
@@ -67,10 +71,10 @@ export default function SignIn() {
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  autoComplete="email"
                   className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] text-ink placeholder:text-ink-soft/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                 />
               </div>
@@ -81,55 +85,27 @@ export default function SignIn() {
                 <input
                   id="password"
                   type="password"
+                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === "signin" ? "Your password" : "At least 6 characters"}
-                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                  minLength={6}
+                  placeholder={mode === "signin" ? "Your password" : "Choose a password (min 6)"}
                   className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] text-ink placeholder:text-ink-soft/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                 />
               </div>
               {error && <p className="text-[12.5px] text-risk">{error}</p>}
               <Button type="submit" className="w-full" disabled={busy}>
-                {busy
-                  ? mode === "signin"
-                    ? "Signing in…"
-                    : "Creating account…"
-                  : mode === "signin"
-                    ? "Sign in"
-                    : "Create account"}
+                {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
               </Button>
-              <p className="text-center text-[12.5px] text-ink-soft">
-                {mode === "signin" ? (
-                  <>
-                    New here?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode("signup");
-                        setError("");
-                      }}
-                      className="font-medium text-forest underline underline-offset-2"
-                    >
-                      Create account
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    Already have an account?{" "}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode("signin");
-                        setError("");
-                      }}
-                      className="font-medium text-forest underline underline-offset-2"
-                    >
-                      Sign in
-                    </button>
-                  </>
-                )}
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === "signin" ? "signup" : "signin");
+                  setError("");
+                }}
+                className="w-full py-1 text-center text-[12.5px] font-medium text-ink-soft transition-colors hover:text-ink"
+              >
+                {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
+              </button>
             </form>
           </Card>
         )}

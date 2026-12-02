@@ -65,6 +65,7 @@ function Future() {
 function Past() {
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [r, setR] = useState<Rewind | null>(null);
+  const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     api.transactions(30).then((x) => setTxs(x.transactions.filter((t) => t.type === "expense"))).catch(() => undefined);
   }, []);
@@ -82,9 +83,18 @@ function Past() {
       )}
       <Card>
         <Label>Tap a past purchase</Label>
+        {err && <Body soft>{err}</Body>}
         {txs.length === 0 && <Body soft>No expenses yet.</Body>}
         {txs.map((t) => (
-          <Pressable key={t.id} onPress={() => api.rewind({ transaction_id: t.id }).then(setR)}>
+          <Pressable
+            key={t.id}
+            onPress={() =>
+              api
+                .rewind({ transaction_id: t.id })
+                .then(setR)
+                .catch((e) => setErr((e as Error).message || "Could not rewind. Try again."))
+            }
+          >
             <Body>{fmtDay(t.occurred_on)}  {t.note ?? t.category} · {rm(t.amount)}</Body>
           </Pressable>
         ))}

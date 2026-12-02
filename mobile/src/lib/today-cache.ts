@@ -33,3 +33,11 @@ export async function loadToday(userId: string): Promise<TodayBudget | null> {
 export async function clearToday(userId: string) {
   await AsyncStorage.removeItem(userKey(userId)).catch(() => undefined);
 }
+
+// The cache was un-keyed before per-user keys existed; drop the old entry once.
+let legacyChecked = false;
+export async function removeLegacyKey() {
+  if (legacyChecked) return;
+  legacyChecked = true;
+  await AsyncStorage.removeItem(KEY).catch(() => undefined);
+}

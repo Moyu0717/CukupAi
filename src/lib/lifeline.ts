@@ -65,6 +65,8 @@ export function project(input: LifelineInput): LifelineResult {
   const scenario = input.scenario ?? {};
   const overrides = scenario.event_budget_overrides ?? {};
 
+  let balance = input.balance_sen - (scenario.extra_spend_sen ?? 0);
+
   let horizon = DEFAULT_HORIZON_DAYS;
   let estimated = true;
   let incomeOffset: number | null = null;
@@ -74,6 +76,10 @@ export function project(input: LifelineInput): LifelineResult {
       horizon = h;
       estimated = false;
       incomeOffset = h;
+    } else if (h === 0 && input.next_income_sen != null && input.next_income_sen > 0) {
+      // income lands today: it's cash now, not a future flow — add it to the
+      // starting balance and keep the usual 14-day estimated horizon
+      balance += input.next_income_sen;
     }
   }
 
@@ -107,7 +113,6 @@ export function project(input: LifelineInput): LifelineResult {
     }
   }
 
-  let balance = input.balance_sen - (scenario.extra_spend_sen ?? 0);
   const days: LifelineDay[] = [{ day: 0, date: input.today, balance_sen: balance, spend_sen: 0 }];
   let min = balance;
   let riskDate: string | null = balance < input.emergency_reserve_sen ? input.today : null;
