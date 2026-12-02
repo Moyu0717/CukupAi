@@ -204,6 +204,9 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
     simulateNotification: (sample = 0) => req<IngestResult>("POST", "/api/ingest/notification", { sample }),
     pendingActions: () => req<{ actions: PendingAction[] }>("GET", "/api/actions"),
 
+    // Auth (no sign-in needed)
+    forgotPassword: (email: string) => req<{ ok: boolean }>("POST", "/api/auth/forgot-password", { email }),
+
     // Account
     deleteMyData: () => req<{ ok: true }>("DELETE", "/api/me"),
     resetDemo: () => req<AppState>("POST", "/api/demo/reset"),
