@@ -146,7 +146,7 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
   return {
     // Home
     state: () => req<AppState>("GET", "/api/state"),
-    onboarding: (p: { balance: number; daily_essential: number; next_income_date: string; emergency_reserve?: number; next_income?: number; display_name?: string; language?: string }) =>
+    onboarding: (p: { balance: number; daily_essential: number; next_income_date?: string | null; emergency_reserve?: number; next_income?: number; income_min?: number | null; income_max?: number | null; display_name?: string; language?: string }) =>
       req<AppState>("POST", "/api/onboarding", p),
 
     // What-if (never writes). overrides: { [eventId]: newBudgetRM }

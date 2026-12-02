@@ -14,7 +14,7 @@ const STATES: [string, string][] = [
 
 export default function Onboarding() {
   const { setState } = useSession();
-  const [f, setF] = useState({ name: "", balance: "", daily: "", income: "", incomeDate: "", state: "MLK", cadence: "monthly" as "monthly" | "semester" });
+  const [f, setF] = useState({ name: "", balance: "", daily: "", income: "", incomeDate: "", incomeMin: "", incomeMax: "", state: "MLK", cadence: "monthly" as "monthly" | "semester" });
   const [err, setErr] = useState<string | null>(null);
   const field = (key: keyof typeof f, label: string, placeholder: string, numeric = true) => (
     <View style={{ gap: 4 }}>
@@ -26,12 +26,20 @@ export default function Onboarding() {
   async function save() {
     try {
       setErr(null);
+      const min = f.incomeMin.trim() ? Number(f.incomeMin) : null;
+      const max = f.incomeMax.trim() ? Number(f.incomeMax) : null;
+      if (min !== null && max !== null && min > max) {
+        setErr("Min can't be more than max.");
+        return;
+      }
       await api.onboarding({
         display_name: f.name || undefined,
         balance: Number(f.balance),
         daily_essential: Number(f.daily),
-        next_income_date: f.incomeDate,
+        next_income_date: f.incomeDate.trim() || null,
         next_income: f.income ? Number(f.income) : undefined,
+        income_min: min === null ? undefined : min,
+        income_max: max === null ? undefined : max,
       });
       setState(await api.updateProfile({ state_code: f.state, income_cadence: f.cadence }));
       router.replace("/");
@@ -49,7 +57,13 @@ export default function Onboarding() {
         {field("balance", "Money you have now (RM)", "450")}
         {field("daily", "Usual spending per day (RM)", "25")}
         {field("incomeDate", "Next allowance / PTPTN date", "YYYY-MM-DD", false)}
+        <Text style={{ fontSize: 12, color: C.inkSoft }}>e.g. 2027-01-01 or 1/1/2027. Leave empty if you're not sure.</Text>
         {field("income", "How much (RM, optional)", "500")}
+        <Label>Not sure? Give a range (optional)</Label>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flex: 1 }}>{field("incomeMin", "Min (RM)", "400")}</View>
+          <View style={{ flex: 1 }}>{field("incomeMax", "Max (RM)", "600")}</View>
+        </View>
         <Label>How does your money come?</Label>
         <View style={{ flexDirection: "row", gap: 6 }}>
           {([["monthly", "Monthly (parents / JPA)"], ["semester", "Per semester (PTPTN)"]] as const).map(([k, name]) => (
@@ -67,7 +81,7 @@ export default function Onboarding() {
           ))}
         </View>
         {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title="Start" onPress={save} disabled={!f.balance || !f.daily || !/^\d{4}-\d{2}-\d{2}$/.test(f.incomeDate)} />
+        <Button title="Start" onPress={save} disabled={!f.balance.trim() || !f.daily.trim()} />
       </Card>
     </Screen>
   );
