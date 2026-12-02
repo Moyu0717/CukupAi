@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { AppState as RNAppState } from "react-native";
 import type { AppState } from "./cukup-api";
 import { api, supabase } from "./supabase";
+import { refreshWidget } from "@/widget/handler";
+import { registerBackgroundRefresh } from "./background";
 import { updateTodayNotification } from "./today-notification";
 
 interface Ctx {
@@ -42,6 +44,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStateRaw(s);
     setNeedsOnboarding(false);
     void updateTodayNotification(s.today_budget);
+    void refreshWidget(s.today_budget);
+    void registerBackgroundRefresh().catch(() => undefined);
   }, []);
 
   const refresh = useCallback(async () => {

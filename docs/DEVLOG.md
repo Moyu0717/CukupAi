@@ -42,3 +42,5 @@
 - Verified prod after migration 003: smoke 30/30 PASS on celine's PC (pulled to 676d41b; stashed local package-lock as "lock before pull 2 Dec").
 - PC Android check: SDK present at %LOCALAPPDATA%\Android\Sdk; ANDROID_HOME unset, adb not on PATH, no JDK. Needs JDK 17 + env vars before `npx expo run:android`.
 - Mobile: Milo voice input (expo-audio m4a → /api/transcribe), mobile/src/lib/voice.ts.
+- Mobile: home-screen widget "TodayBudget" (react-native-android-widget; src/widget/), background refresh every ~30 min (expo-background-task; src/lib/background.ts) updating the ongoing notification + widget, last value cached in AsyncStorage. New entry mobile/index.ts registers the widget handler. Added mobile/.npmrc legacy-peer-deps=true (react-dom peer conflict in SDK 58).
+- PC env: winget blocked by the device permission check; celine to install JDK 17 + set JAVA_HOME/ANDROID_HOME/PATH herself. AVD Pixel_8 (android-37.2) exists.
