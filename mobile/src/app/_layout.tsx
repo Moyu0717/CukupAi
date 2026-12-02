@@ -2,6 +2,7 @@ import * as Notifications from "expo-notifications";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { BuddyProvider } from "@/lib/buddy";
 import { SessionProvider } from "@/lib/session";
 import { C } from "@/lib/theme";
 import { setupNotifications } from "@/lib/today-notification";
@@ -16,6 +17,7 @@ export default function RootLayout() {
   }, []);
   return (
     <SessionProvider>
+      <BuddyProvider>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.cream } }}>
         <Stack.Screen name="(tabs)" />
@@ -23,6 +25,7 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="settings" options={{ headerShown: true, title: "Settings", headerStyle: { backgroundColor: C.cream } }} />
       </Stack>
+      </BuddyProvider>
     </SessionProvider>
   );
 }
