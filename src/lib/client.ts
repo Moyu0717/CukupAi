@@ -282,3 +282,22 @@ export const createReceivable = (r: { who: string; amount: number; expected_date
   post<{ receivable: Receivable }>("/api/receivables", r);
 export const settleReceivable = (id: string, amount?: number) =>
   post<{ receivable: Receivable }>(`/api/receivables/${id}/settle`, amount == null ? {} : { amount });
+
+export interface PendingAction { id: string; tool_name: string; args: Record<string, unknown>; source: string; created_at: string }
+export const fetchPendingActions = () => get<{ actions: PendingAction[] }>("/api/actions");
+
+export interface RewindSide { safe_to_spend: number; end_balance: number; risk_date: string | null; shortfall_date: string | null; allowance_today: number }
+export interface Rewind { count: number; amount: number; transactions: { id: string; amount: number; type: string; category: string; note: string | null; occurred_on: string }[]; actual: RewindSide; rewound: RewindSide; extra_days_covered: number }
+export const fetchRewind = (q: { keyword?: string; category?: string; transaction_id?: string; days?: number }) => {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+  return get<Rewind>(`/api/rewind?${params.toString()}`);
+};
+
+export const simulateBankAlert = (sample: number) => post<{ status: string; action?: PendingAction }>("/api/ingest/notification", { sample });
+
+export interface CalendarPeriod { id?: string; kind: "term" | "break" | "exam" | "holiday"; label: string; start_date: string; end_date: string }
+export const fetchCalendar = () => get<{ periods: CalendarPeriod[] }>("/api/calendar");
+export const parseCalendar = (input: { text?: string; image?: string }) => post<{ periods: CalendarPeriod[] }>("/api/calendar/parse", input);
+export const saveCalendarPeriod = (p: CalendarPeriod) => post<{ periods: CalendarPeriod[] }>("/api/calendar", p);
+export const saveCalendarPeriods = (periods: CalendarPeriod[]) => post<{ periods: CalendarPeriod[] }>("/api/calendar", { periods });
