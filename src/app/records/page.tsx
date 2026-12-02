@@ -4,12 +4,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { PlusIcon, AlertIcon, MealsIcon, CartIcon, BusIcon, BookIcon, ReceiptIcon, FilmIcon, BankIcon, CaseIcon, PinIcon } from "@/components/icons";
+import { PlusIcon, AlertIcon, MealsIcon, CartIcon, BusIcon, BookIcon, ReceiptIcon, FilmIcon, BankIcon, CaseIcon, PinIcon, CloseIcon, CheckIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   fetchTransactions,
   fetchEvents,
   fetchReceivables,
+  fetchPendingActions,
+  confirmAction,
+  rejectAction,
+  simulateBankAlert,
   createTransaction,
   deleteTransaction,
   createReceivable,
@@ -18,6 +22,7 @@ import {
   type Transaction,
   type EventItem,
   type Receivable,
+  type PendingAction,
   type StateResponse,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
@@ -38,6 +43,75 @@ export default function RecordsPage() {
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [recvs, setRecvs] = useState<Receivable[] | null>(null);
   const [error, setError] = useState("");
+  const [pending, setPending] = useState<PendingAction[] | null>(null);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+
+  const loadPending = async () => {
+    if (previewMode) {
+      if (pending === null) {
+        setPending([
+          { id: "p1", tool_name: "record_transaction", source: "notification", created_at: "", args: { type: "expense", amount: 8.5, category: "food", note: "ZUS COFFEE UTEM" } },
+          { id: "p2", tool_name: "record_transaction", source: "notification", created_at: "", args: { type: "expense", amount: 4.8, category: "food", note: "Kantin FTMK" } },
+        ]);
+      }
+      return;
+    }
+    try {
+      const res = await fetchPendingActions();
+      setPending(res.actions.filter((a) => a.tool_name === "record_transaction"));
+    } catch {
+      setPending([]);
+    }
+  };
+
+  const confirmPending = async (a: PendingAction) => {
+    setActionBusy(a.id);
+    setError("");
+    try {
+      if (!previewMode) {
+        await confirmAction(a.id);
+        void refresh();
+        await loadAll();
+        await loadPending();
+      } else {
+        setPending((list) => (list ?? []).filter((x) => x.id !== a.id));
+      }
+    } catch (err) {
+      const e2 = err as Error & { status?: number };
+      setError(e2.status === 429 ? "Too many requests, try again in a minute" : e2.message || "Could not confirm.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const rejectPending = async (a: PendingAction) => {
+    setActionBusy(a.id);
+    setError("");
+    try {
+      if (!previewMode) await rejectAction(a.id);
+      if (previewMode) setPending((list) => (list ?? []).filter((x) => x.id !== a.id));
+      else await loadPending();
+    } catch (err) {
+      const e2 = err as Error & { status?: number };
+      setError(e2.status === 429 ? "Too many requests, try again in a minute" : e2.message || "Could not reject.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const simulateAlert = async () => {
+    setActionBusy("simulate");
+    setError("");
+    try {
+      await simulateBankAlert(Math.floor(Math.random() * 5));
+      await loadPending();
+    } catch (err) {
+      const e2 = err as Error & { status?: number };
+      setError(e2.status === 429 ? "Too many requests, try again in a minute" : e2.message || "Could not simulate.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
 
   // add-transaction sheet
   const [addTx, setAddTx] = useState(false);
@@ -85,6 +159,7 @@ export default function RecordsPage() {
   // load after mount — calling setState during render throws (React rules)
   useEffect(() => {
     void loadAll();
+    void loadPending();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -240,6 +315,62 @@ export default function RecordsPage() {
           </p>
         </Card>
 
+        {/* ── From bank alerts ── */}
+        {!previewMode && (
+          <button
+            onClick={() => void simulateAlert()}
+            disabled={actionBusy === "simulate"}
+            className="mt-4 px-1 text-[12px] text-forest underline disabled:opacity-40"
+          >
+            Simulate a bank alert
+          </button>
+        )}
+        {(pending ?? []).length > 0 && (
+          <div className="mt-4 animate-fade">
+            <div className="flex items-baseline justify-between px-1">
+              <p className="text-[14px] font-semibold text-ink">From bank alerts</p>
+              <p className="text-[11px] text-ink-soft">Saved only after you confirm</p>
+            </div>
+            <div className="mt-2 space-y-2">
+              {(pending ?? []).map((a) => {
+                const args = a.args as { type?: string; amount?: number; category?: string; note?: string };
+                const note = args.note || args.category || "Transaction";
+                const income = args.type === "income";
+                return (
+                  <div
+                    key={a.id}
+                    className="h-16 rounded-2xl bg-card border-[1.5px] border-dashed border-[#E0B98E] px-3 flex items-center gap-2.5"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-bold text-ink">{note}</p>
+                      <p className="text-[11.5px] text-ink-soft">{args.category}</p>
+                    </div>
+                    <span className={`shrink-0 text-[14px] font-semibold ${income ? "text-forest" : "text-risk"}`}>
+                      {income ? "+" : "−"}{rm(args.amount ?? 0)}
+                    </span>
+                    <button
+                      onClick={() => void rejectPending(a)}
+                      disabled={actionBusy === a.id}
+                      aria-label={`Reject ${note}`}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:text-risk disabled:opacity-40"
+                    >
+                      <CloseIcon size={16} />
+                    </button>
+                    <button
+                      onClick={() => void confirmPending(a)}
+                      disabled={actionBusy === a.id}
+                      aria-label={`Confirm ${note}`}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest text-cream transition-all active:scale-95 disabled:opacity-40"
+                    >
+                      <CheckIcon size={16} className="text-white" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* ── Transactions ── */}
         {tab === "Transactions" && (
           <div className="mt-4 space-y-2 animate-fade">
@@ -322,7 +453,7 @@ export default function RecordsPage() {
             <Card className="flex items-center justify-between px-4 py-3">
               <div>
                 <p className="text-[13px] font-semibold text-ink">Pending total</p>
-                <p className="text-[11.5px] text-ink-soft">Not counted as cash until it arrives</p>
+                <p className="text-[11.5px] text-ink-soft">Not counted as cash yet</p>
               </div>
               <span className="text-[16px] font-semibold text-warn">{rm(pendingTotal)}</span>
             </Card>
