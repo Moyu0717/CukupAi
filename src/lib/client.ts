@@ -155,6 +155,29 @@ export async function sendMagicLink(email: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
+  const { createClient } = await import("@supabase/supabase-js");
+  const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
+  const s = data.session;
+  session = { access_token: s.access_token, user: { email: s.user.email } };
+  notify();
+}
+
+export async function signUpWithPassword(email: string, password: string): Promise<void> {
+  if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
+  const { createClient } = await import("@supabase/supabase-js");
+  const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) throw new Error(error.message);
+  const s = data.session;
+  if (!s) throw new Error("Account created — please sign in.");
+  session = { access_token: s.access_token, user: { email: s.user.email } };
+  notify();
+}
+
 export async function tryRestoreSession(): Promise<void> {
   if (!supabaseConfigured || session) return;
   try {
