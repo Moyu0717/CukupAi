@@ -1,66 +1,128 @@
 import { Image } from "expo-image";
 import { router } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LifelineChart } from "@/components/LifelineChart";
-import { Body, Card, ErrorNote, H1, Label, Loading, Pill, ProgressBar } from "@/components/ui";
+import { LifelineCard } from "@/components/LifelineCard";
+import { Body, ErrorNote, Loading, Pill, ProgressBar } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
-import { C, fmtDay, rm } from "@/lib/theme";
+import { api } from "@/lib/supabase";
+import { C, fmtDay, glass, rm, shadow } from "@/lib/theme";
 
 const TONE = { ok: "sage", tight: "warn", over: "risk" } as const;
+
+const STATE_NAMES: Record<string, string> = {
+  MLK: "Melaka", SGR: "Selangor", KUL: "Kuala Lumpur", JHR: "Johor", PNG: "Penang",
+  PRK: "Perak", NSN: "N. Sembilan", PHG: "Pahang", KDH: "Kedah", KTN: "Kelantan",
+  TRG: "Terengganu", PLS: "Perlis", SBH: "Sabah", SWK: "Sarawak", PJY: "Putrajaya", LBN: "Labuan",
+};
 
 export default function Home() {
   const { state, error, refresh } = useSession();
   const tr = useT();
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    api.pendingActions().then((r) => setPending(r.actions.length)).catch(() => setPending(0));
+  }, []);
   if (!state) return error ? <SafeAreaView style={{ flex: 1, padding: 20, backgroundColor: C.cream }}><ErrorNote message={error} onRetry={refresh} /></SafeAreaView> : <Loading label="Reading your lifeline…" />;
   const t = state.today_budget;
-  const l = state.lifeline;
   const tone = TONE[t.status];
   const label = t.status === "ok" ? tr.onTrack : t.status === "tight" ? tr.tight : tr.overToday;
+  const firstName = state.profile.display_name?.split(" ")[0] ?? "there";
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? tr.goodMorning : hour < 18 ? tr.goodAfternoon : tr.goodEvening;
+  const stateName = STATE_NAMES[state.profile.state_code ?? ""] ?? "Malaysia";
+
+  const nextOccurrence = [...state.birthdays.map((b) => ({ name: b.name, date: b.date })),
+    ...state.events.filter((e) => e.status === "planned").map((e) => ({ name: e.name, date: e.date }))]
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.cream }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <H1>{tr.hi}, {state.profile.display_name?.split(" ")[0] ?? "there"}</H1>
-          <Pressable onPress={() => router.push("/settings")}><Text style={{ fontSize: 22, color: C.inkSoft }}>⚙</Text></Pressable>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
+      <ScrollView contentContainerStyle={{ padding: 0, paddingBottom: 140 }} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingTop: 8 }}>
+          <Pressable
+            onPress={() => router.push("/settings")}
+            style={{ height: 34, borderRadius: 17, paddingHorizontal: 12, backgroundColor: C.card, justifyContent: "center", ...shadow }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: "600", color: C.ink }}>📍 {stateName} · {tr.dayType[t.day_type]}</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/settings")} style={{ width: 44, height: 44, justifyContent: "center", alignItems: "center" }}>
+            <Text style={{ fontSize: 22, color: C.inkSoft }}>⚙</Text>
+          </Pressable>
         </View>
-        <Image source={require("../../../assets/cukup/home-balcony.webp")} style={{ height: 150, borderRadius: 20 }} contentFit="cover" />
 
-        <Card>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <Label>{tr.leftToday}</Label>
+        <View style={{ paddingHorizontal: 20, marginTop: 18 }}>
+          <Text style={{ fontSize: 32, lineHeight: 37, fontWeight: "800", color: C.ink }}>{greeting},{"\n"}{firstName}</Text>
+          {typeof t.days_to_income === "number" && (
+            <Text style={{ fontSize: 13, color: C.inkSoft, marginTop: 4 }}>{tr.daysToAllowance(t.days_to_income)}</Text>
+          )}
+        </View>
+
+        <Image
+          source={require("../../../assets/cukup/home-balcony.webp")}
+          style={{ width: "94%", alignSelf: "center", aspectRatio: 4 / 3, marginTop: 4 }}
+          contentFit="contain"
+        />
+
+        <View style={{ ...glass, marginHorizontal: 16, marginTop: -86, borderRadius: 24, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 16, gap: 6 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <Text style={{ fontSize: 10.5, fontWeight: "700", letterSpacing: 1, color: C.inkSoft }}>{tr.todaysBudget.toUpperCase()}</Text>
             <Pill tone={tone}>{label}</Pill>
           </View>
-          <Text style={{ fontSize: 40, fontWeight: "800", color: t.status === "over" ? C.risk : C.ink }}>{rm(t.left)}</Text>
-          <ProgressBar value={t.allowance ? t.spent / t.allowance : 1} tone={tone} />
-          <Body soft>{tr.spentOf(rm(t.spent), rm(t.allowance))} · {tr.dayType[t.day_type]} · {tr.daysTo(t.days_to_income, t.horizon_estimated)}</Body>
-        </Card>
+          <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
+            <Text style={{ fontSize: 30, fontWeight: "800", color: t.status === "over" ? C.risk : C.ink }}>{rm(t.left)}</Text>
+            <Text style={{ fontSize: 12.5, color: C.inkSoft, marginBottom: 3 }}> / {rm(t.allowance)}</Text>
+          </View>
+          <ProgressBar value={t.allowance ? t.left / t.allowance : 0} tone={tone} />
+          <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.spentOf(rm(t.spent), rm(t.allowance))}</Text>
+        </View>
 
-        <Card>
-          <Label>{tr.lifeline}</Label>
-          <LifelineChart days={l.days} reserve={state.profile.emergency_reserve} />
-          <Body>{tr.safeExtra}: <Text style={{ fontWeight: "700" }}>{rm(l.safe_to_spend)}</Text></Body>
-          {l.shortfall_date ? <Pill tone="risk">{tr.shortFrom(fmtDay(l.shortfall_date))}</Pill> : l.risk_date ? <Pill tone="warn">{tr.belowReserve(fmtDay(l.risk_date))}</Pill> : <Pill>{tr.noShortfall}</Pill>}
-        </Card>
+        <Pressable onPress={() => router.push("/what-if")} style={{ marginHorizontal: 16, marginTop: 14 }}>
+          <LifelineCard
+            days={state.lifeline.days}
+            events={[...state.events.filter((e) => e.status === "planned"), ...state.birthdays]}
+            incomeDate={state.profile.next_income_date}
+            incomeAmount={state.profile.next_income}
+          />
+        </Pressable>
 
-        {(state.events.length > 0 || state.birthdays.length > 0 || state.holidays.length > 0) && (
-          <Card>
-            <Label>{tr.comingUp}</Label>
-            {[...state.events.map((e) => ({ d: e.date, t: `${e.name} · ${rm(e.budget - e.paid)}` })),
-              ...state.birthdays.map((b) => ({ d: b.date, t: `🎂 ${b.name} · ${rm(b.budget)}` })),
-              ...state.holidays.map((h) => ({ d: h.date, t: `🏖 ${h.name}` }))]
-              .sort((a, b) => a.d.localeCompare(b.d))
-              .map((x, i) => <Body key={i}>{fmtDay(x.d)}  {x.t}</Body>)}
-          </Card>
-        )}
+        <View style={{ marginHorizontal: 16, marginTop: 12, flexDirection: "row", gap: 8 }}>
+          <Pressable
+            onPress={() => router.push("/what-if")}
+            style={{ flex: 1, height: 52, borderRadius: 16, paddingHorizontal: 10, backgroundColor: C.butter, flexDirection: "row", alignItems: "center", gap: 8 }}
+          >
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: C.ink }}>↺ {tr.rewind}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push("/records")}
+            style={{ flex: 1, height: 52, borderRadius: 16, paddingHorizontal: 10, backgroundColor: C.peach, flexDirection: "row", alignItems: "center", gap: 8 }}
+          >
+            {pending > 0 && (
+              <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: C.amber, justifyContent: "center", alignItems: "center" }}>
+                <Text style={{ fontSize: 11, fontWeight: "700", color: "#fff" }}>{pending}</Text>
+              </View>
+            )}
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: C.ink }}>{tr.toConfirm}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push("/planner")}
+            style={{ flex: 1, height: 52, borderRadius: 16, paddingHorizontal: 10, backgroundColor: C.leaf, flexDirection: "row", alignItems: "center", gap: 8 }}
+          >
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: C.ink }} numberOfLines={1}>
+              {nextOccurrence ? `${nextOccurrence.name.split(" ")[0]} · ${fmtDay(nextOccurrence.date)}` : tr.planner}
+            </Text>
+          </Pressable>
+        </View>
 
         {state.receivables.length > 0 && (
-          <Card>
-            <Label>{tr.owedToYou}</Label>
-            {state.receivables.map((r) => <Body key={r.id}>{r.who} · {rm(r.amount - r.received)}{r.expected_date ? ` · ${fmtDay(r.expected_date)}` : ""}</Body>)}
-          </Card>
+          <View style={{ backgroundColor: C.leaf, borderRadius: 18, marginHorizontal: 16, marginTop: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: C.ink, marginBottom: 4 }}>{tr.owedToYou}</Text>
+            {state.receivables.map((r) => (
+              <Body key={r.id}>{r.who} · {rm(r.amount - r.received)}{r.expected_date ? ` · ${fmtDay(r.expected_date)}` : ""}</Body>
+            ))}
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>

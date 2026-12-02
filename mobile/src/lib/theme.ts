@@ -7,7 +7,7 @@ export const C = {
   glass: "rgba(255,250,242,0.82)", glassBorder: "rgba(255,255,255,0.9)",
 };
 export const shadowLift = { shadowColor: "#5A4628", shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 };
-export const glass = { backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder, ...shadowLift };
+export const glass = { backgroundColor: C.glass, borderWidth: 1, borderColor: C.glassBorder };
 export const shadow = { shadowColor: "#5A4628", shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 };
 export const rm = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const fmtDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });

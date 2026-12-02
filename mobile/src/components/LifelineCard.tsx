@@ -1,10 +1,18 @@
 import { Text, View } from "react-native";
-import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, G, Line, Path, Polyline, Text as SvgText } from "react-native-svg";
 import type { LifelineDay } from "@/lib/cukup-api";
 import { useT } from "@/lib/i18n";
 import { C, fmtDay, shadow } from "@/lib/theme";
 
-const labelProps = { stroke: "#FFFBF5", strokeWidth: 3, strokeLinejoin: "round", paintOrder: "stroke" } as const;
+function Label(props: { x: number; y: number; fontSize: number; fontWeight: string; fill: string; textAnchor?: "start" | "middle" | "end"; children: string }) {
+  const halo = { x: props.x, y: props.y, fontSize: props.fontSize, fontWeight: props.fontWeight, textAnchor: props.textAnchor, fill: "#FFFBF5", stroke: "#FFFBF5", strokeWidth: 3, strokeLinejoin: "round" } as const;
+  return (
+    <G>
+      <SvgText {...halo}>{props.children}</SvgText>
+      <SvgText {...halo} stroke={undefined} fill={props.fill}>{props.children}</SvgText>
+    </G>
+  );
+}
 
 /** Balance day by day until next income, with on-chart labels. */
 export function LifelineCard({
@@ -51,7 +59,9 @@ export function LifelineCard({
   const incIdx = incomeDate && inDays(incomeDate) ? dayIndex(incomeDate) : -1;
   const incAfter = incomeDate !== null && incomeAmount !== null && incomeDate > days[n - 1].date;
 
-  const a11y = `${tr.lifeline}: RM${balances[0].toFixed(0)} → RM${balances[n - 1].toFixed(0)}. ${tr.lowestPoint} RM${min.toFixed(0)} ${fmtDay(minDate)}.`;
+  const money = (v: number) => (v < 0 ? "−RM" : "RM") + Math.abs(v).toFixed(0);
+
+  const a11y = `${tr.lifeline}: ${money(balances[0])} → ${money(balances[n - 1])}. ${tr.lowestPoint} ${money(min)} ${fmtDay(minDate)}.`;
 
   return (
     <View
@@ -67,7 +77,7 @@ export function LifelineCard({
         <View style={{ alignItems: "flex-end" }}>
           <Text style={{ fontSize: 10.5, color: C.inkSoft }}>{tr.lowestPoint}</Text>
           <Text style={{ fontSize: 15, fontWeight: "800", color: C.warn }}>
-            RM{min.toFixed(0)} · {fmtDay(minDate)}
+            {money(min)} · {fmtDay(minDate)}
           </Text>
         </View>
       </View>
@@ -81,47 +91,31 @@ export function LifelineCard({
         {ev && (
           <>
             <Circle cx={pts[evIdx][0]} cy={pts[evIdx][1]} r={4.5} fill="#FFFBF5" stroke={C.warn} strokeWidth={2} />
-            <SvgText
-              x={Math.min(266, Math.max(60, pts[evIdx][0]))}
-              y={Math.max(11, pts[evIdx][1] - 13)}
-              fontSize={10.5}
-              fontWeight="700"
-              fill={C.warn}
-              textAnchor="middle"
-              {...labelProps}
-            >
+            <Label x={Math.min(266, Math.max(60, pts[evIdx][0]))} y={Math.max(11, pts[evIdx][1] - 13)} fontSize={10.5} fontWeight="700" fill={C.warn} textAnchor="middle">
               {`${ev.name} −RM${ev.budget.toFixed(0)}`}
-            </SvgText>
+            </Label>
           </>
         )}
 
         {incIdx >= 0 && incomeAmount !== null && (
           <>
             <Circle cx={pts[incIdx][0]} cy={pts[incIdx][1]} r={4.5} fill={C.forestDeep} />
-            <SvgText
-              x={pts[incIdx][0]}
-              y={Math.max(11, pts[incIdx][1] - 12)}
-              fontSize={10.5}
-              fontWeight="700"
-              fill={C.forestDeep}
-              textAnchor={pts[incIdx][0] > 163 ? "end" : "start"}
-              {...labelProps}
-            >
+            <Label x={pts[incIdx][0]} y={Math.max(11, pts[incIdx][1] - 12)} fontSize={10.5} fontWeight="700" fill={C.forestDeep} textAnchor={pts[incIdx][0] > 163 ? "end" : "start"}>
               {`+RM${incomeAmount} ${tr.allowanceWord}`}
-            </SvgText>
+            </Label>
           </>
         )}
         {incAfter && (
-          <SvgText x={318} y={10} fontSize={10.5} fontWeight="700" fill={C.forestDeep} textAnchor="end" {...labelProps}>
+          <Label x={318} y={10} fontSize={10.5} fontWeight="700" fill={C.forestDeep} textAnchor="end">
             {`+RM${incomeAmount} ${tr.allowanceWord}`}
-          </SvgText>
+          </Label>
         )}
 
         <Circle cx={pts[0][0]} cy={pts[0][1]} r={5} fill={C.ink} stroke="#FFFBF5" strokeWidth={2} />
         <Circle cx={pts[balances.indexOf(min)][0]} cy={pts[balances.indexOf(min)][1]} r={5} fill={C.amber} stroke="#FFFBF5" strokeWidth={2} />
-        <SvgText x={pts[0][0] + 8} y={Math.max(11, pts[0][1] - 10)} fontSize={10.5} fontWeight="700" fill={C.ink} {...labelProps}>
-          {`RM${balances[0].toFixed(0)} ${tr.now}`}
-        </SvgText>
+        <Label x={pts[0][0] + 8} y={Math.max(11, pts[0][1] - 10)} fontSize={10.5} fontWeight="700" fill={C.ink}>
+          {`${money(balances[0])} ${tr.now}`}
+        </Label>
       </Svg>
 
       <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}>
