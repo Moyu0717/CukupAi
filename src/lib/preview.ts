@@ -57,6 +57,37 @@ export function previewState(): StateResponse {
       { id: "tx3", type: "income", amount: 500, category: "allowance", note: "Monthly allowance", occurred_on: plus(-6), source: "manual", event_id: null, created_at: `${plus(-6)}T10:00:00Z` },
       { id: "tx4", type: "expense", amount: 60, category: "study", note: "Textbook deposit", occurred_on: plus(-6), source: "manual", event_id: "ev2", created_at: `${plus(-6)}T10:05:00Z` },
     ],
+    today_budget: {
+      date: T,
+      day_type: "class_weekday",
+      allowance: 21.71,
+      spent: 6.5,
+      left: 15.21,
+      usual_spend: 22.47,
+      status: "tight",
+      days_to_income: 10,
+      horizon_estimated: false,
+      safe_to_spend: 7.63,
+      risk_date: null,
+      shortfall_date: null,
+      notification: {
+        title: "RM15.21 left for today",
+        body: "Spent RM6.50 of RM21.71 · 10 days to next income",
+      },
+    },
+    birthdays: [
+      { id: "birthday:p-mum", name: "Mum birthday", date: plus(7), budget: 50, paid: 0, status: "planned", kind: "birthday" },
+    ],
+    holidays: [{ date: plus(23), name: "Christmas Day" }],
+    habits: {
+      observed_days: 14,
+      one_offs: 0,
+      by_type: {
+        class_weekday: { daily: 22.47, observed_days: 10, spent: 207 },
+        class_weekend: { daily: 28.36, observed_days: 4, spent: 137 },
+      },
+      by_category: [{ category: "food", daily: 24.57 }],
+    },
   };
 }
 

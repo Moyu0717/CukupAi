@@ -14,6 +14,9 @@ export interface Profile {
   emergency_reserve: number;
   next_income_date: string | null;
   next_income: number | null;
+  state_code?: string | null;
+  income_cadence?: "monthly" | "semester";
+  auto_record_notifications?: boolean;
 }
 
 export interface Lifeline {
@@ -24,7 +27,7 @@ export interface Lifeline {
   shortfall_date: string | null;
   horizon_days: number;
   horizon_estimated: boolean;
-  days: { day: string; date: string; balance: number }[];
+  days: { day: string; date: string; balance: number; spend?: number }[];
 }
 
 export interface EventItem {
@@ -57,6 +60,30 @@ export interface Transaction {
   created_at: string;
 }
 
+export interface TodayBudget {
+  date: string;
+  day_type: "class_weekday" | "class_weekend" | "break" | "holiday" | "ramadan";
+  allowance: number;
+  spent: number;
+  left: number;
+  usual_spend: number;
+  status: "ok" | "tight" | "over";
+  days_to_income: number | null;
+  horizon_estimated: boolean;
+  safe_to_spend: number;
+  risk_date: string | null;
+  shortfall_date: string | null;
+  notification: { title: string; body: string };
+}
+export interface BirthdayItem extends EventItem { kind: "birthday" }
+export interface Holiday { date: string; name: string }
+export interface Habits {
+  observed_days: number;
+  one_offs: number;
+  by_type: Record<string, { daily: number; observed_days: number; spent: number }>;
+  by_category: { category: string; daily: number }[];
+}
+
 export interface StateResponse {
   today: string;
   profile: Profile;
@@ -64,6 +91,10 @@ export interface StateResponse {
   events: EventItem[];
   receivables: Receivable[];
   transactions: Transaction[];
+  today_budget?: TodayBudget;
+  birthdays?: BirthdayItem[];
+  holidays?: Holiday[];
+  habits?: Habits;
 }
 
 export interface ChatAction {
