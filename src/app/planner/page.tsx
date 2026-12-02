@@ -11,12 +11,19 @@ import {
   createEvent,
   patchEvent,
   type EventItem,
+  type BirthdayItem,
+  type Holiday,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
 import { todayMY } from "@/lib/time";
 
 const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
+
+type UpcomingRow =
+  | { kind: "plan"; id: string; name: string; date: string; budget: number; paid: number; event: EventItem }
+  | { kind: "birthday"; id: string; name: string; date: string; budget: number; event: BirthdayItem }
+  | { kind: "holiday"; id: string; name: string; date: string; event: Holiday };
 
 export default function PlannerPage() {
   const { state, previewMode, refresh } = useApp();
@@ -69,9 +76,18 @@ export default function PlannerPage() {
 
   // the backend's "today" is the Malaysian calendar date, not the server's UTC date
   const today = state?.today ?? todayMY();
-  const upcoming = events
-    .filter((e) => e.status === "planned" && e.date >= today)
+  const upcomingRows: UpcomingRow[] = [
+    ...events
+      .filter((e) => e.status === "planned")
+      .map((e): UpcomingRow => ({ kind: "plan", id: e.id, name: e.name, date: e.date, budget: e.budget, paid: e.paid, event: e })),
+    ...(state?.birthdays ?? [])
+      .map((b): UpcomingRow => ({ kind: "birthday", id: b.id, name: b.name, date: b.date, budget: b.budget, event: b })),
+    ...(state?.holidays ?? [])
+      .map((h): UpcomingRow => ({ kind: "holiday", id: `holiday-${h.date}-${h.name}`, name: h.name, date: h.date, event: h })),
+  ]
+    .filter((r) => r.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = upcomingRows.filter((r): r is Extract<UpcomingRow, { kind: "plan" }> => r.kind === "plan");
   const past = events
     .filter((e) => e.status !== "planned" || e.date < today)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -125,6 +141,7 @@ export default function PlannerPage() {
     try {
       await patchEvent(ev.id, { status: "cancelled" });
       await load();
+      closeForm();
       if (!previewMode) void refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not cancel the event.");
@@ -177,51 +194,53 @@ export default function PlannerPage() {
               <p className="mt-1 text-[13px] text-ink-soft">Nothing planned yet. Add one with the + button.</p>
             </Card>
           )}
-          {tab === "upcoming" && upcoming.map((e, i) => {
-            const unpaid = Math.max(e.budget - e.paid, 0);
-            const d = new Date(`${e.date}T00:00:00`);
-            return (
-              <Card key={e.id} className="p-4" delay={i * 40}>
-                <div className="flex items-center gap-3.5">
-                  <div className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-sand/70 py-2">
-                    <span className="text-[10.5px] font-semibold uppercase text-ink-soft">
-                      {d.toLocaleDateString("en-MY", { month: "short" })}
-                    </span>
-                    <span className="text-[19px] font-semibold leading-tight text-ink">{d.getDate()}</span>
-                    <span className="text-[10.5px] text-ink-soft">{d.toLocaleDateString("en-MY", { weekday: "short" })}</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-semibold text-ink">{e.name}</p>
-                    <p className="mt-0.5 text-[12.5px] text-ink-soft">Budget: <span className="font-medium text-ink">{rm(e.budget)}</span></p>
-                    <p className="text-[12.5px] text-ink-soft">Paid: <span className="font-medium text-ink">{rm(e.paid)}</span></p>
-                    {unpaid > 0 && <Pill tone="sand" className="mt-1.5">Unpaid</Pill>}
-                  </div>
+          {tab === "upcoming" && upcomingRows.map((r, i) => {
+            const d = new Date(`${r.date}T00:00:00`);
+            const weekday = d.toLocaleDateString("en-MY", { weekday: "short" }).toUpperCase();
+            const tileBg = r.kind === "plan" ? "bg-butter" : r.kind === "birthday" ? "bg-peach" : "bg-leaf";
+            const sub =
+              r.kind === "plan"
+                ? `Budget ${rm(r.budget)} · paid ${rm(r.paid)}`
+                : r.kind === "birthday"
+                  ? `${rm(r.budget)} set aside`
+                  : "Public holiday";
+            const unpaid = r.kind === "plan" ? Math.max(r.budget - r.paid, 0) : 0;
+            const pill =
+              r.kind === "plan" && unpaid > 0 ? (
+                <span className="rounded-full bg-risk-bg px-2.5 py-1 text-[10.5px] font-semibold text-risk">Unpaid</span>
+              ) : r.kind === "birthday" ? (
+                <span className="rounded-full bg-peach/60 px-2.5 py-1 text-[10.5px] font-semibold text-ink">Birthday</span>
+              ) : r.kind === "holiday" ? (
+                <span className="rounded-full bg-leaf/50 px-2.5 py-1 text-[10.5px] font-semibold text-ink">Holiday</span>
+              ) : null;
+            const body = (
+              <>
+                <div className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl ${tileBg}`}>
+                  <span className="text-[9px] font-bold uppercase leading-none text-ink-soft">{weekday}</span>
+                  <span className="text-[16px] font-extrabold leading-tight text-ink">{d.getDate()}</span>
                 </div>
-                {/* action rows */}
-                <div className="mt-3 divide-y divide-line/70 border-t border-line/70">
-                  <button onClick={() => openEdit(e)} className="flex w-full items-center gap-3 py-2.5 text-left transition-opacity hover:opacity-75">
-                    <EditIcon size={16} className="text-forest" />
-                    <span className="flex-1 text-[13.5px] font-medium text-ink">Edit Budget</span>
-                    <span className="text-ink-soft">›</span>
-                  </button>
-                  <button onClick={() => openReschedule(e)} className="flex w-full items-center gap-3 py-2.5 text-left transition-opacity hover:opacity-75">
-                    <CalendarIcon size={16} className="text-forest" />
-                    <span className="flex-1 text-[13.5px] font-medium text-ink">Reschedule</span>
-                    <span className="text-ink-soft">›</span>
-                  </button>
-                  <button
-                    onClick={() => void cancelEvent(e)}
-                    disabled={busy}
-                    className="flex w-full items-center gap-3 py-2.5 text-left transition-opacity hover:opacity-75 disabled:opacity-50"
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-risk">
-                      <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" />
-                    </svg>
-                    <span className="flex-1 text-[13.5px] font-medium text-ink">Cancel Event</span>
-                    <span className="text-ink-soft">›</span>
-                  </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] font-bold text-ink">{r.name}</p>
+                  <p className="mt-0.5 text-[12px] text-ink-soft">{sub}</p>
                 </div>
-              </Card>
+                {pill}
+              </>
+            );
+            return r.kind === "plan" ? (
+              <div
+                key={r.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => openEdit(r.event)}
+                onKeyDown={(ev) => ev.key === "Enter" && openEdit(r.event)}
+                className="h-[62px] rounded-2xl bg-card px-3 shadow-card flex items-center gap-3 cursor-pointer transition-opacity hover:opacity-90"
+              >
+                {body}
+              </div>
+            ) : (
+              <div key={r.id} className="h-[62px] rounded-2xl bg-card px-3 shadow-card flex items-center gap-3">
+                {body}
+              </div>
             );
           })}
 
@@ -317,6 +336,16 @@ export default function PlannerPage() {
               <Button type="submit" className="w-full" disabled={busy}>
                 {busy ? "Saving…" : adding ? "Add Event" : rescheduling ? "Save new date" : "Save changes"}
               </Button>
+              {editing && (
+                <button
+                  type="button"
+                  onClick={() => void cancelEvent(editing)}
+                  disabled={busy}
+                  className="w-full rounded-xl py-2.5 text-[13.5px] font-medium text-risk transition-opacity hover:opacity-75 disabled:opacity-50"
+                >
+                  Cancel Event
+                </button>
+              )}
             </form>
           </div>
         </div>
