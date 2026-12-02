@@ -15,6 +15,8 @@ export default function Records() {
   const [note, setNote] = useState("");
   const [category, setCategory] = useState<string>("food");
   const [err, setErr] = useState<string | null>(null);
+  // set only after a possible_duplicate 409, cleared when the user edits the form
+  const [forceNext, setForceNext] = useState(false);
 
   const load = useCallback(() => {
     api.transactions(50).then((x) => setTxs(x.transactions)).catch(() => undefined);
@@ -22,25 +24,39 @@ export default function Records() {
   }, []);
   useFocusEffect(load);
 
-  async function add(force = false) {
+  async function add() {
     try {
       setErr(null);
-      await api.addTransaction({ type: "expense", amount: Number(amount), category, note: note || undefined, force });
+      await api.addTransaction({ type: "expense", amount: Number(amount), category, note: note || undefined, force: forceNext });
       setAmount("");
       setNote("");
+      setForceNext(false);
       setState(await api.state());
       load();
     } catch (e) {
       const x = e as { code?: string; message: string };
-      setErr(x.code === "possible_duplicate" ? "Looks like a duplicate. Tap Add again to save anyway." : x.message);
-      if (x.code === "possible_duplicate") setTimeout(() => setErr(null), 8000);
+      if (x.code === "possible_duplicate") {
+        setForceNext(true);
+        setErr("Looks like a duplicate. Tap Add again to save anyway.");
+        setTimeout(() => setErr(null), 8000);
+      } else {
+        setErr(x.message);
+      }
     }
   }
 
+  // editing the entry invalidates the duplicate warning — never force a changed form
+  const editAmount = (v: string) => { setAmount(v); setForceNext(false); setErr(null); };
+  const editNote = (v: string) => { setNote(v); setForceNext(false); setErr(null); };
+
   async function decide(id: string, ok: boolean) {
-    if (ok) setState(await api.confirm(id));
-    else await api.reject(id);
-    load();
+    try {
+      if (ok) setState(await api.confirm(id));
+      else await api.reject(id);
+      load();
+    } catch (e) {
+      setErr((e as Error).message || "Could not update the pending record.");
+    }
   }
 
   return (
@@ -62,8 +78,8 @@ export default function Records() {
       )}
       <Card>
         <Label>Add expense</Label>
-        <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
-        <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={setNote} />
+        <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
+        <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={editNote} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {CATEGORIES.filter((c) => !["salary", "allowance"].includes(c)).map((c) => (
             <Pressable key={c} onPress={() => setCategory(c)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? C.forest : C.sand }}>
@@ -72,7 +88,7 @@ export default function Records() {
           ))}
         </View>
         {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title="Add" onPress={() => add(err?.startsWith("Looks like") ?? false)} disabled={!(Number(amount) > 0)} />
+        <Button title={forceNext ? "Save anyway" : "Add"} onPress={add} disabled={!(Number(amount) > 0)} />
       </Card>
       <Card>
         <Label>History</Label>

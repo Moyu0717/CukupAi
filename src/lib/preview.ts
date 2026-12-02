@@ -120,7 +120,7 @@ export function previewWhatIf(extra: number, onTime: boolean): WhatIfResponse {
   return {
     baseline: base,
     simulated: onTime
-      ? { ...base, days: onTimeDays, safe_to_spend: Math.max(base.safe_to_spend - extra + 80, 0) }
+      ? { ...base, days: onTimeDays, safe_to_spend: Math.max(base.safe_to_spend - extra + 80, 0), end_balance: Math.max(base.end_balance - extra + 80, 0) }
       : { ...base, days: simDays, safe_to_spend: Math.max(base.safe_to_spend - extra, 0), end_balance: Math.max(base.end_balance - extra, 0) },
     delta_end_balance: onTime ? 80 - extra : -extra,
   };

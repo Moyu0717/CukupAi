@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader, BottomNav, Card, Hero, Pill, PreviewBanner, rm, ErrorNote, Loading } from "@/components/ui";
@@ -14,14 +15,18 @@ function greeting(): string {
   return "Good Evening";
 }
 
-const greetingWord = greeting();
-
 const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });
 
 export default function HomePage() {
   const router = useRouter();
   const { state, loading, error, previewMode, refresh, signOut } = useApp();
+  // greeting depends on the visitor's local hour: computed after mount so the
+  // server render (UTC) and the client can't disagree during hydration
+  const [greetingWord, setGreetingWord] = useState("");
+  useEffect(() => {
+    setGreetingWord(greeting());
+  }, []);
 
   if (loading) return <Loading label="Reading your lifeline…" />;
   if (error) return <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void refresh()} /></div>;

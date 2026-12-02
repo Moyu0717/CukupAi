@@ -141,10 +141,13 @@ function Waveform({ active }: { active: boolean }) {
       {Array.from({ length: 22 }).map((_, i) => (
         <span
           key={i}
-          className="w-[3px] origin-center rounded-full bg-sage"
+          // animate-flow makes Tailwind v4 emit the @keyframes flow from @theme;
+          // the inline delay/duration customises each bar
+          className={`w-[3px] origin-center rounded-full bg-sage ${active ? "animate-flow" : ""}`}
           style={{
             height: active ? `${8 + ((i * 7) % 16)}px` : "4px",
-            animation: active ? `flow ${1 + (i % 4) * 0.25}s ease-in-out ${i * 0.03}s infinite` : undefined,
+            animationDelay: `${i * 0.03}s`,
+            animationDuration: `${1 + (i % 4) * 0.25}s`,
             opacity: active ? 0.9 : 0.35,
             transition: "height 0.3s ease",
           }}

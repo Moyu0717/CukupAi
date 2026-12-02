@@ -102,6 +102,25 @@ type Session = { access_token: string; user: { email?: string } | null };
 
 let session: Session | null = null;
 const listeners = new Set<() => void>();
+// One shared Supabase client: each createClient() call would get its own
+// localStorage session, and only a shared instance can push token refreshes
+// to this module via onAuthStateChange.
+let sharedSb: Awaited<ReturnType<typeof import("@supabase/supabase-js").createClient>> | null = null;
+
+async function getSupabase() {
+  if (!sharedSb) {
+    const { createClient } = await import("@supabase/supabase-js");
+    sharedSb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    // keep the cached access token fresh: supabase-js refreshes it in the
+    // background, and without this listener every API call would keep using
+    // the token captured at page load until it expires (~1h).
+    sharedSb.auth.onAuthStateChange((_event, s) => {
+      session = s ? { access_token: s.access_token, user: { email: s.user?.email } } : session;
+      notify();
+    });
+  }
+  return sharedSb;
+}
 
 function notify() {
   listeners.forEach((l) => l());
@@ -118,8 +137,7 @@ export function getSession() {
 
 export async function sendMagicLink(email: string): Promise<void> {
   if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
-  const { createClient } = await import("@supabase/supabase-js");
-  const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+  const sb = await getSupabase();
   const { error } = await sb.auth.signInWithOtp({ email });
   if (error) throw new Error(error.message);
 }
@@ -127,8 +145,7 @@ export async function sendMagicLink(email: string): Promise<void> {
 export async function tryRestoreSession(): Promise<void> {
   if (!supabaseConfigured || session) return;
   try {
-    const { createClient } = await import("@supabase/supabase-js");
-    const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    const sb = await getSupabase();
     const { data } = await sb.auth.getSession();
     const s = data.session;
     if (s) {
@@ -147,8 +164,7 @@ export async function tryCompleteMagicLink(): Promise<boolean> {
   const hasHash = window.location.hash.includes("access_token") || window.location.search.includes("code=");
   if (!hasHash) return false;
   try {
-    const { createClient } = await import("@supabase/supabase-js");
-    const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+    const sb = await getSupabase();
     const { data } = await sb.auth.getSession();
     const s = data.session;
     if (s) {
@@ -168,8 +184,7 @@ export async function signOutLocal(): Promise<void> {
     if (supabaseConfigured) {
       // sign out through supabase-js so the persisted localStorage session is removed,
       // otherwise a page reload silently signs the user back in
-      const { createClient } = await import("@supabase/supabase-js");
-      const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+      const sb = await getSupabase();
       await sb.auth.signOut();
     }
   } catch {

@@ -30,12 +30,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const prevUserId = useRef<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      prevUserId.current = data.session?.user?.id ?? null;
-      setReady(true);
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        setSession(data.session);
+        prevUserId.current = data.session?.user?.id ?? null;
+      })
+      .catch(() => undefined)
+      .finally(() => setReady(true));
+    // track who is signed in as it changes, so sign-out can wipe their cached widget data
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
+      if (s) prevUserId.current = s.user?.id ?? null;
+      setSession(s);
     });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     // Supabase recommends refreshing tokens only while the app is in the foreground
     const sub = RNAppState.addEventListener("change", (s) => (s === "active" ? supabase.auth.startAutoRefresh() : supabase.auth.stopAutoRefresh()));
     return () => {

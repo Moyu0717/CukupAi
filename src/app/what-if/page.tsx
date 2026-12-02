@@ -14,7 +14,7 @@ const fmtDay = (d: string | null) =>
 const QUICK = [50, 100, 150, 200];
 
 export default function WhatIfPage() {
-  const { state, previewMode, refresh } = useApp();
+  const { state, previewMode, refresh, loading: appLoading } = useApp();
   const [amount, setAmount] = useState("100.00");
   const [result, setResult] = useState<{ onTime: WhatIfResponse; delayed: WhatIfResponse } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,10 +36,12 @@ export default function WhatIfPage() {
     }
   }, [amount, previewMode]);
 
+  // run after mount — but only once the app shell has restored the session,
+  // otherwise the first simulations fire without the token and show auth errors
   useEffect(() => {
-    void run();
+    if (previewMode || !appLoading) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [appLoading, previewMode]);
 
   if (!state) return <Loading label="Preparing scenarios…" />;
   if (error && !result)

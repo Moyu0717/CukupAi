@@ -19,7 +19,7 @@ const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
 
 export default function PlannerPage() {
-  const { state, previewMode, refresh } = useApp();
+  const { state, previewMode, refresh, loading: appLoading } = useApp();
   const router = useRouter();
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
@@ -27,6 +27,7 @@ export default function PlannerPage() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
   const [rescheduling, setRescheduling] = useState<EventItem | null>(null);
+  const [cancelling, setCancelling] = useState<EventItem | null>(null);
   const [busy, setBusy] = useState(false);
 
   const [name, setName] = useState("");
@@ -54,11 +55,12 @@ export default function PlannerPage() {
     }
   };
 
-  // load after mount — calling setState during render throws (React rules)
+  // load after mount — but only once the app shell has restored the session,
+  // otherwise the first fetch goes out without the token and bounces to /welcome
   useEffect(() => {
-    void load();
+    if (previewMode || !appLoading) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [appLoading, previewMode]);
 
   if (events === null)
     return error ? (
@@ -124,6 +126,7 @@ export default function PlannerPage() {
     setBusy(true);
     try {
       await patchEvent(ev.id, { status: "cancelled" });
+      setCancelling(null);
       await load();
       if (!previewMode) void refresh();
     } catch (err) {
@@ -210,7 +213,7 @@ export default function PlannerPage() {
                     <span className="text-ink-soft">›</span>
                   </button>
                   <button
-                    onClick={() => void cancelEvent(e)}
+                    onClick={() => setCancelling(e)}
                     disabled={busy}
                     className="flex w-full items-center gap-3 py-2.5 text-left transition-opacity hover:opacity-75 disabled:opacity-50"
                   >
@@ -318,6 +321,26 @@ export default function PlannerPage() {
                 {busy ? "Saving…" : adding ? "Add Event" : rescheduling ? "Save new date" : "Save changes"}
               </Button>
             </form>
+          </div>
+        </div>
+      )}
+      {/* cancel-event confirm sheet */}
+      {cancelling && (
+        <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={() => setCancelling(null)}>
+          <div
+            className="mx-auto w-full max-w-md rounded-t-3xl bg-card p-5 pb-10 animate-rise"
+            onClick={(ev) => ev.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+            <h2 className="font-journal text-[18px] font-semibold text-ink">Cancel this event?</h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+              {cancelling.name} on {fmtDay(cancelling.date)}. The unpaid part of the budget (
+              {rm(Math.max(cancelling.budget - cancelling.paid, 0))}) goes back into your safe-to-spend. Events cannot be
+              restored after cancelling.
+            </p>
+            <Button variant="danger" className="mt-4 w-full" disabled={busy} onClick={() => void cancelEvent(cancelling)}>
+              {busy ? "Cancelling…" : "Cancel Event"}
+            </Button>
           </div>
         </div>
       )}
