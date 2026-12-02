@@ -10,6 +10,7 @@ import {
   confirmAction,
   rejectAction,
   supabaseConfigured,
+  upload,
   type ChatResponse,
   type ChatAction,
 } from "@/lib/client";
@@ -230,7 +231,7 @@ export default function MiloPage() {
           if (supabaseConfigured) {
             const fd = new FormData();
             fd.append("audio", blob, "speech.webm");
-            const res = await fetch("/api/transcribe", { method: "POST", body: fd });
+            const res = await upload("/api/transcribe", fd);
             const body = await res.json().catch(() => ({}));
             if (!res.ok) throw Object.assign(new Error(body.error || "Transcription failed."), { status: res.status, code: body.code });
             // Review before sending: transcript goes into the input, not straight to chat

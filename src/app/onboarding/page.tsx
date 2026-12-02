@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { Card, Button, ProgressBar } from "@/components/ui";
 
 import { saveOnboarding, supabaseConfigured, type StateResponse } from "@/lib/client";
+import { useApp } from "@/lib/app-shell";
 
 const STEPS = ["Balance", "Daily essentials", "Emergency reserve", "Next income"] as const;
 
 export default function Onboarding() {
   const router = useRouter();
+  const { setState } = useApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [balance, setBalance] = useState("");
@@ -46,9 +48,9 @@ export default function Onboarding() {
           next_income_date: incomeDate || null,
           next_income: income.trim() === "" ? null : num(income),
         });
-        // store then land on home
+        // put the returned state into the app context so /home renders it immediately
+        setState(s);
         router.replace("/home");
-        void s;
       } else {
         router.replace("/home");
       }

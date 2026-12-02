@@ -1,11 +1,12 @@
 import type { Session } from "@supabase/supabase-js";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState as RNAppState } from "react-native";
 import type { AppState } from "./cukup-api";
 import { api, supabase } from "./supabase";
 import { refreshWidget } from "@/widget/handler";
 import { registerBackgroundRefresh } from "./background";
 import { updateTodayNotification } from "./today-notification";
+import { clearToday } from "./today-cache";
 
 interface Ctx {
   session: Session | null;
@@ -25,10 +26,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setStateRaw] = useState<AppState | null>(null);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // remembers who was signed in, so sign-out can wipe their cached widget data
+  const prevUserId = useRef<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
+      prevUserId.current = data.session?.user?.id ?? null;
       setReady(true);
     });
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
@@ -44,9 +48,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStateRaw(s);
     setNeedsOnboarding(false);
     void updateTodayNotification(s.today_budget);
-    void refreshWidget(s.today_budget);
+    void refreshWidget(s.today_budget, session?.user?.id);
     void registerBackgroundRefresh().catch(() => undefined);
-  }, []);
+  }, [session?.user?.id]);
 
   const refresh = useCallback(async () => {
     if (!session) return;
@@ -62,7 +66,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (session) void refresh();
-    else setStateRaw(null);
+    else {
+      // sign-out: forget the cached widget number so the home screen never
+      // shows the previous user's money
+      const prevId = prevUserId.current;
+      if (prevId) void clearToday(prevId).then(() => refreshWidget(undefined, null));
+      prevUserId.current = null;
+      setStateRaw(null);
+    }
   }, [session, refresh]);
 
   return (

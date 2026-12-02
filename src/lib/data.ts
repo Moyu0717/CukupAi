@@ -148,6 +148,7 @@ export function lifelineInput(s: Snapshot, scenario?: Scenario): LifelineInput {
     daily_essential_sen: s.profile.daily_essential_sen,
     emergency_reserve_sen: s.profile.emergency_reserve_sen,
     next_income_date: inferNextIncome(s.today, s.profile.next_income_date, s.profile.income_cadence, s.calendar ?? []),
+    next_income_sen: s.profile.next_income_sen,
     events: [...s.events, ...ctx.birthdays],
     receivables: s.receivables,
     scenario,

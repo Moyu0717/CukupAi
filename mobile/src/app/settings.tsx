@@ -29,6 +29,25 @@ export default function Settings() {
   const [ongoing, setOngoing] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [access, setAccess] = useState<"unknown" | "authorized" | "denied">("unknown");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function onDelete() {
+    // irreversible server-side wipe: require a second tap before it happens
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      setTimeout(() => setConfirmDelete(false), 5000);
+      return;
+    }
+    setDeleting(true);
+    try {
+      await api.deleteMyData();
+      router.replace("/onboarding");
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  }
   useEffect(() => {
     getSetting("ongoingNotification").then(setOngoing);
     void listenerStatus().then(setAccess);
@@ -79,7 +98,13 @@ export default function Settings() {
       </Card>
       <Card>
         <Button title="Sign out" variant="ghost" onPress={async () => { await clearTodayNotification(); await supabase.auth.signOut(); router.replace("/signin"); }} />
-        <Button title="Delete all my data" variant="danger" onPress={async () => { await api.deleteMyData(); router.replace("/onboarding"); }} />
+        <Button
+          title={confirmDelete ? "Tap again to delete everything" : "Delete all my data"}
+          variant="danger"
+          disabled={deleting}
+          onPress={onDelete}
+        />
+        {deleting && <Body soft>Deleting…</Body>}
       </Card>
     </Screen>
   );

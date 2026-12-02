@@ -14,13 +14,13 @@ const snap = (): Snapshot => ({
 });
 
 describe("Milo proposals", () => {
-  it("KL event preview: safe to spend RM200 -> RM50", () => {
+  it("KL event preview: safe to spend RM225 -> RM75 (income credited on horizon day)", () => {
     const s = snap();
     const p = propose(s, "create_event", { name: "KL Hackathon", date: "2026-12-06", budget: 150 });
     expect("ask" in p).toBe(false);
     const before = runLifeline(s).safe_to_spend_sen;
     const after = runLifeline(applyToSnapshot(s, [p as never])).safe_to_spend_sen;
-    expect([before, after]).toEqual([20000, 5000]);
+    expect([before, after]).toEqual([22500, 7500]);
   });
 
   it("settle matches the pending receivable by name and caps at outstanding", () => {

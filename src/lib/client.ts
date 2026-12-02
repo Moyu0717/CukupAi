@@ -162,8 +162,19 @@ export async function tryCompleteMagicLink(): Promise<boolean> {
   return false;
 }
 
-export function signOutLocal() {
+export async function signOutLocal(): Promise<void> {
   session = null;
+  try {
+    if (supabaseConfigured) {
+      // sign out through supabase-js so the persisted localStorage session is removed,
+      // otherwise a page reload silently signs the user back in
+      const { createClient } = await import("@supabase/supabase-js");
+      const sb = createClient(SUPABASE_URL!, SUPABASE_ANON!);
+      await sb.auth.signOut();
+    }
+  } catch {
+    /* best effort — the in-memory session is already cleared */
+  }
   notify();
 }
 
@@ -193,6 +204,15 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export const get = <T,>(path: string) => api<T>(path);
 export const post = <T,>(path: string, body?: unknown) =>
   api<T>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+
+// multipart upload: returns the raw Response (the caller reads it, e.g. res.json()).
+// Deliberately does NOT go through api() — that would force a JSON Content-Type
+// (dropping the FormData boundary) and swallow the Response object.
+export async function upload(path: string, form: FormData): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (session) headers.Authorization = `Bearer ${session.access_token}`;
+  return fetch(path, { method: "POST", body: form, headers });
+}
 
 // ── API surface ─────────────────────────────────────────────────
 

@@ -46,6 +46,7 @@ export default function RecordsPage() {
   const [note, setNote] = useState("");
   const [occurred, setOccurred] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dupPending, setDupPending] = useState(false);
 
   // receivable sheets
   const [addRecv, setAddRecv] = useState(false);
@@ -105,12 +106,14 @@ export default function RecordsPage() {
         force,
       });
       setAddTx(false);
+      setDupPending(false);
       setAmount(""); setNote(""); setOccurred("");
       await loadAll();
       if (!previewMode) void refresh();
     } catch (err) {
       const apiErr = err as Error & { code?: string };
       if (apiErr.code === "possible_duplicate") {
+        setDupPending(true);
         setError("Looks like you entered this in the last 10 minutes. Tap Save again to record it anyway.");
       } else {
         setError(apiErr.message);
@@ -361,8 +364,8 @@ export default function RecordsPage() {
 
       {/* add transaction sheet */}
       {addTx && (
-        <Sheet title="Record transaction" onClose={() => setAddTx(false)}>
-          <form onSubmit={(e) => void submitTx(e)}>
+        <Sheet title="Record transaction" onClose={() => { setAddTx(false); setDupPending(false); setError(""); }}>
+          <form onSubmit={(e) => void submitTx(e, dupPending)}>
             <div className="flex gap-2">
               {(["expense", "income"] as const).map((t) => (
                 <button
@@ -413,7 +416,7 @@ export default function RecordsPage() {
             />
             {error && <p className="mt-2.5 text-[12.5px] leading-relaxed text-risk">{error}</p>}
             <Button type="submit" className="mt-3 w-full" disabled={busy}>
-              {busy ? "Saving…" : error.includes("10 minutes") ? "Save anyway" : "Save"}
+              {busy ? "Saving…" : dupPending ? "Save anyway" : "Save"}
             </Button>
           </form>
         </Sheet>

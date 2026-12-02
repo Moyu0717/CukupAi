@@ -1,19 +1,21 @@
 import { requestWidgetUpdate, type WidgetTaskHandlerProps } from "react-native-android-widget";
 import { Platform } from "react-native";
 import type { TodayBudget } from "@/lib/cukup-api";
-import { api } from "@/lib/supabase";
+import { api, supabase } from "@/lib/supabase";
 import { loadToday, saveToday } from "@/lib/today-cache";
 import { TodayWidget } from "./TodayWidget";
 
 export const WIDGET = "TodayBudget";
 
 async function fetchToday(): Promise<TodayBudget | null> {
+  const userId = (await supabase.auth.getSession()).data.session?.user?.id ?? null;
   try {
     const t = await api.today();
-    await saveToday(t);
+    if (userId) await saveToday(t, userId);
     return t;
   } catch {
-    return loadToday(); // signed out or offline: show the last value
+    // offline: only the same user's entry from *today* is acceptable
+    return userId ? loadToday(userId) : null;
   }
 }
 
@@ -24,10 +26,10 @@ export async function widgetTaskHandler({ widgetAction, renderWidget }: WidgetTa
 }
 
 // Called from the app when it already has fresh numbers.
-export async function refreshWidget(t?: TodayBudget) {
+export async function refreshWidget(t?: TodayBudget, userId?: string | null) {
   if (Platform.OS !== "android") return;
-  if (t) await saveToday(t);
-  const latest = t ?? (await loadToday());
+  if (t && userId) await saveToday(t, userId);
+  const latest = t ?? (userId ? await loadToday(userId) : null);
   await requestWidgetUpdate({ widgetName: WIDGET, renderWidget: () => <TodayWidget t={latest} /> }).catch(() => undefined);
 }
 

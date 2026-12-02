@@ -32,6 +32,8 @@ export interface LifelineInput {
   daily_essential_sen: number;
   emergency_reserve_sen: number;
   next_income_date: string | null;
+  /** Amount of the next income. Credited on the income day itself. */
+  next_income_sen?: number | null;
   events: LifelineEvent[];
   receivables: LifelineReceivable[];
   scenario?: Scenario;
@@ -65,17 +67,25 @@ export function project(input: LifelineInput): LifelineResult {
 
   let horizon = DEFAULT_HORIZON_DAYS;
   let estimated = true;
+  let incomeOffset: number | null = null;
   if (input.next_income_date) {
     const h = daysBetween(input.today, input.next_income_date);
     if (h >= 1) {
       horizon = h;
       estimated = false;
+      incomeOffset = h;
     }
   }
 
   // Money leaving or arriving on each day offset (1..horizon).
   const flows = new Map<number, number>();
   const addFlow = (day: number, sen: number) => flows.set(day, (flows.get(day) ?? 0) + sen);
+
+  // The projection ends on the income day; credit the income when it arrives
+  // that day, or safe-to-spend is understated by that day's spend.
+  if (incomeOffset != null && input.next_income_sen != null && input.next_income_sen > 0) {
+    addFlow(incomeOffset, input.next_income_sen);
+  }
 
   for (const ev of input.events) {
     if (ev.status !== "planned") continue;

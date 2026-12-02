@@ -78,4 +78,27 @@ describe("project", () => {
     const r = project({ ...base(), scenario: { event_budget_overrides: { hack: 12000 } } });
     expect(at(r, 10)).toBe(8000);
   });
+
+  it("income on the horizon day is credited that day", () => {
+    const r = project({ ...base(), next_income_sen: 20000 });
+    expect(at(r, 9)).toBe(7500); // the day before income day is unchanged
+    expect(at(r, 10)).toBe(25000); // 5000 as before + RM200 income on day 10
+    expect(r.min_balance_sen).toBe(7500); // the dip now sits on day 9, the day before income
+    expect(r.safe_to_spend_sen).toBe(7500);
+  });
+
+  it("zero or missing income changes nothing", () => {
+    expect(project({ ...base(), next_income_sen: null })).toEqual(project(base()));
+    expect(project({ ...base(), next_income_sen: 0 })).toEqual(project(base()));
+  });
+
+  it("income day with a shortfall: credited income can cover it", () => {
+    // extra RM100 spend with no repayment: the path dips negative on day 9,
+    // then the income lands on day 10 and lifts the end balance back up
+    const r = project({ ...base(), next_income_sen: 10000, scenario: { extra_spend_sen: 10000 } });
+    expect(at(r, 9)).toBe(-2500);
+    expect(at(r, 10)).toBe(5000); // -5000 + RM100 income
+    expect(r.min_balance_sen).toBe(-2500);
+    expect(r.shortfall_date).toBe("2026-12-10"); // first negative day: day 10 spends to -5000 before the income lands
+  });
 });

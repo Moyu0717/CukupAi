@@ -79,7 +79,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setState = (s: StateResponse) => setStateRaw(s);
 
   const signOut = () => {
-    signOutLocal();
+    // async: supabase-js removes the persisted localStorage session
+    void signOutLocal();
     setStateRaw(null);
     setSignedIn(false);
   };

@@ -36,18 +36,18 @@
     }
   ],
   "actual": {
-    "safe_to_spend": 7.63,
-    "end_balance": 7.63,
+    "safe_to_spend": 35.99,
+    "end_balance": 507.63,
     "risk_date": null,
     "shortfall_date": null,
-    "allowance_today": 21.71
+    "allowance_today": 24.29
   },
   "rewound": {
-    "safe_to_spend": 43.63,
-    "end_balance": 43.63,
+    "safe_to_spend": 71.99,
+    "end_balance": 543.63,
     "risk_date": null,
     "shortfall_date": null,
-    "allowance_today": 24.98
+    "allowance_today": 27.56
   },
   "extra_days_covered": 1.5
 }

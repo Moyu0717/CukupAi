@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { Card, PageTitle, Button, Pill } from "@/components/ui";
 import { SproutLogo } from "@/components/illustrations";
 import { useApp } from "@/lib/app-shell";
-import { signOutLocal, supabaseConfigured, post } from "@/lib/client";
+import { supabaseConfigured, post } from "@/lib/client";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -74,7 +74,6 @@ export default function SettingsPage() {
               className="mt-2.5"
               onClick={() => {
                 signOut();
-                signOutLocal();
                 router.replace("/welcome");
               }}
             >

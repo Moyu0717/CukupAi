@@ -15,9 +15,9 @@
     "income_cadence": "monthly"
   },
   "lifeline": {
-    "safe_to_spend": 7.63,
-    "end_balance": 7.63,
-    "min_balance": 7.63,
+    "safe_to_spend": 35.99,
+    "end_balance": 507.63,
+    "min_balance": 35.99,
     "risk_date": null,
     "shortfall_date": null,
     "horizon_days": 10,
@@ -86,7 +86,7 @@
       {
         "day": 10,
         "date": "2026-12-12",
-        "balance": 7.63,
+        "balance": 507.63,
         "spend": 28.36
       }
     ]
@@ -94,19 +94,19 @@
   "today_budget": {
     "date": "2026-12-02",
     "day_type": "class_weekday",
-    "allowance": 21.71,
+    "allowance": 24.29,
     "spent": 6.5,
-    "left": 15.21,
+    "left": 17.79,
     "usual_spend": 22.47,
-    "status": "tight",
+    "status": "ok",
     "days_to_income": 10,
     "horizon_estimated": false,
-    "safe_to_spend": 7.63,
+    "safe_to_spend": 35.99,
     "risk_date": null,
     "shortfall_date": null,
     "notification": {
-      "title": "RM15.21 left for today",
-      "body": "Spent RM6.50 of RM21.71 · 10 days to next income"
+      "title": "RM17.79 left for today",
+      "body": "Spent RM6.50 of RM24.29 · 10 days to next income"
     }
   },
   "habits": {
