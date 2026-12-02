@@ -326,6 +326,8 @@ export const saveOnboarding = (p: {
   emergency_reserve?: number;
   next_income_date?: string | null;
   next_income?: number | null;
+  income_min?: number | null;
+  income_max?: number | null;
 }) => post<StateResponse>("/api/onboarding", p);
 export const createTransaction = (t: {
   type: "expense" | "income";

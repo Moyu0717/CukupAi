@@ -19,6 +19,8 @@ export default function Onboarding() {
   const [reserve, setReserve] = useState("");
   const [incomeDate, setIncomeDate] = useState("");
   const [income, setIncome] = useState("");
+  const [incomeMin, setIncomeMin] = useState("");
+  const [incomeMax, setIncomeMax] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,6 +33,12 @@ export default function Onboarding() {
     if (step === 1 && (isNaN(num(daily)) || num(daily) < 0)) return setError("Please enter your daily essentials amount.");
     if (step === 2 && isNaN(num(reserve))) return setError("Enter 0 if you have no emergency reserve yet.");
     if (step === 3 && incomeDate && isNaN(num(income))) return setError("Enter the expected income amount, or clear it.");
+    if (step === 3) {
+      if ((incomeMin.trim() !== "" && isNaN(num(incomeMin))) || (incomeMax.trim() !== "" && isNaN(num(incomeMax))))
+        return setError("Enter a number, or leave it empty.");
+      if (incomeMin.trim() !== "" && incomeMax.trim() !== "" && num(incomeMin) > num(incomeMax))
+        return setError("Min can't be more than max.");
+    }
     if (step < 3) return setStep(step + 1);
     void finish();
   };
@@ -47,6 +55,8 @@ export default function Onboarding() {
           emergency_reserve: num(reserve) || 0,
           next_income_date: incomeDate || null,
           next_income: income.trim() === "" ? null : num(income),
+          income_min: incomeMin.trim() === "" ? undefined : num(incomeMin),
+          income_max: incomeMax.trim() === "" ? undefined : num(incomeMax),
         });
         // put the returned state into the app context so /home renders it immediately
         setState(s);
@@ -140,6 +150,27 @@ export default function Onboarding() {
                   placeholder="Expected amount, e.g. 500"
                   className="mt-3 w-full rounded-xl border border-line bg-cream/60 px-4 py-3.5 text-[16px] font-semibold text-ink placeholder:text-ink-soft/50 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                 />
+                <div className="mt-3">
+                  <label className="text-[12px] text-ink-soft">Not sure? Give a range (optional)</label>
+                  <div className="mt-1 flex gap-3">
+                    <input
+                      inputMode="decimal"
+                      aria-label="Minimum allowance (RM)"
+                      value={incomeMin}
+                      onChange={(e) => setIncomeMin(e.target.value)}
+                      placeholder="Min (RM)"
+                      className="w-full rounded-xl border border-line bg-cream/60 px-4 py-2.5 text-[14px] text-ink placeholder:text-ink-soft/50 focus:border-forest focus:outline-none"
+                    />
+                    <input
+                      inputMode="decimal"
+                      aria-label="Maximum allowance (RM)"
+                      value={incomeMax}
+                      onChange={(e) => setIncomeMax(e.target.value)}
+                      placeholder="Max (RM)"
+                      className="w-full rounded-xl border border-line bg-cream/60 px-4 py-2.5 text-[14px] text-ink placeholder:text-ink-soft/50 focus:border-forest focus:outline-none"
+                    />
+                  </div>
+                </div>
                 <div className="mt-3">
                   <label className="text-[12px] text-ink-soft">Display name (optional)</label>
                   <input
