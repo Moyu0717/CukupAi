@@ -3,12 +3,17 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Button, PageTitle } from "@/components/ui";
-import { sendMagicLink, supabaseConfigured } from "@/lib/client";
+import { useApp } from "@/lib/app-shell";
+import { signInWithPassword, signUpWithPassword, supabaseConfigured } from "@/lib/client";
 
+// Email + password, same as the mobile app. Old magic links still complete via
+// tryCompleteMagicLink in the app shell.
 export default function SignIn() {
   const router = useRouter();
+  const { refresh } = useApp();
   const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -19,12 +24,20 @@ export default function SignIn() {
       setError("Please enter a valid email address.");
       return;
     }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
     setBusy(true);
     try {
-      await sendMagicLink(email.trim());
-      setSent(true);
+      // email confirmation is off in our Supabase, so sign-up signs in directly
+      if (mode === "signin") await signInWithPassword(email, password);
+      else await signUpWithPassword(email, password);
+      // let the root gate decide: returning users go to /home, new ones onboarding
+      await refresh();
+      router.replace("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send the link.");
+      setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {
       setBusy(false);
     }
@@ -42,19 +55,11 @@ export default function SignIn() {
             <p className="mt-2 text-[12.5px] leading-relaxed text-ink-soft">
               Set <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
               <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to enable Supabase
-              magic-link sign-in.
+              sign-in.
             </p>
             <Button variant="soft" className="mt-4" onClick={() => router.push("/onboarding")}>
               Continue in preview mode
             </Button>
-          </Card>
-        ) : sent ? (
-          <Card className="p-6 text-center">
-            <p className="text-[15px] font-semibold text-ink">Check your inbox</p>
-            <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
-              We sent a sign-in link to <span className="font-medium text-ink">{email}</span>. Open it on this
-              device and you&apos;ll be signed in automatically.
-            </p>
           </Card>
         ) : (
           <Card className="p-6">
@@ -66,19 +71,41 @@ export default function SignIn() {
                 <input
                   id="email"
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] text-ink placeholder:text-ink-soft/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                 />
               </div>
+              <div>
+                <label htmlFor="password" className="mb-1.5 block text-[13px] font-medium text-ink">
+                  Password
+                </label>
+                <input
+                  id="password"
+                  type="password"
+                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === "signin" ? "Your password" : "Choose a password (min 6)"}
+                  className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] text-ink placeholder:text-ink-soft/60 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                />
+              </div>
               {error && <p className="text-[12.5px] text-risk">{error}</p>}
               <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Sending…" : "Send magic link"}
+                {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
               </Button>
-              <p className="text-center text-[11.5px] leading-relaxed text-ink-soft/80">
-                Passwordless sign-in via Supabase — no password to remember.
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === "signin" ? "signup" : "signin");
+                  setError("");
+                }}
+                className="w-full py-1 text-center text-[12.5px] font-medium text-ink-soft transition-colors hover:text-ink"
+              >
+                {mode === "signin" ? "New here? Create an account" : "Have an account? Sign in"}
+              </button>
             </form>
           </Card>
         )}

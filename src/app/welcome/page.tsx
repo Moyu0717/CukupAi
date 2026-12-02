@@ -48,7 +48,7 @@ export default function Welcome() {
           onClick={() => router.push("/signin")}
           className="mt-4 w-full py-2 text-center text-[13.5px] font-medium text-ink-soft transition-colors hover:text-ink"
         >
-          {supabaseConfigured ? "Sign in with a magic link" : "Sign in"}
+          {supabaseConfigured ? "Sign in or create an account" : "Sign in"}
         </button>
       </div>
     </div>

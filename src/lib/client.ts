@@ -126,7 +126,7 @@ export interface WhatIfResponse {
   delta_end_balance: number;
 }
 
-// ── Auth (Supabase magic link) ──────────────────────────────────
+// ── Auth (Supabase: email + password; legacy magic links) ────────
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -175,6 +175,33 @@ export async function sendMagicLink(email: string): Promise<void> {
   const sb = await getSupabase();
   const { error } = await sb.auth.signInWithOtp({ email });
   if (error) throw new Error(error.message);
+}
+
+// Email + password, same as the mobile app. Email confirmation is off in our
+// Supabase, so a successful sign-up returns a session and signs straight in.
+export async function signInWithPassword(email: string, password: string): Promise<void> {
+  if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
+  const sb = await getSupabase();
+  const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(error.message);
+  if (data.session) {
+    session = { access_token: data.session.access_token, user: { email: data.session.user.email } };
+    notify();
+  }
+}
+
+export async function signUpWithPassword(email: string, password: string): Promise<void> {
+  if (!supabaseConfigured) throw new Error("Supabase is not configured in this deployment.");
+  const sb = await getSupabase();
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password });
+  if (error) throw new Error(error.message);
+  if (data.session) {
+    session = { access_token: data.session.access_token, user: { email: data.session.user.email } };
+    notify();
+  } else {
+    // shouldn't happen with confirmation off, but don't fail silently
+    throw new Error("Account created. Please sign in.");
+  }
 }
 
 export async function tryRestoreSession(): Promise<void> {

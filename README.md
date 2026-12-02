@@ -47,7 +47,7 @@ On Windows, if `npm run build` fails with `EXDEV` on a Next.js telemetry file, r
 
 ### Frontend sign-in
 
-Use `@supabase/supabase-js` in the browser with the anon key: `supabase.auth.signInWithOtp({ email })` sends a magic link; then send `session.access_token` as `Authorization: Bearer <token>` on every API call.
+Use `@supabase/supabase-js` in the browser with the anon key: `supabase.auth.signInWithPassword({ email, password })` (or `signUp` — email confirmation is off, so sign-up signs in directly); then send `session.access_token` as `Authorization: Bearer <token>` on every API call.
 
 ## API
 
