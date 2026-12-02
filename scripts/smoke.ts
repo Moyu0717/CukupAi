@@ -118,6 +118,15 @@ async function main() {
   r = await call("POST", "/api/ingest/notification", { sample: 4 });
   check("v2 OTP ignored", r.body?.status === "ignored", r.body);
 
+  // ---- migration 003 (ILMUcode review): manual holiday, semester income ----
+  r = await call("POST", "/api/calendar", { kind: "holiday", label: "Cuti Peristiwa", start_date: plus(2), end_date: plus(2) });
+  check("003 manual holiday", r.status === 201, r.body);
+  r = await call("PATCH", "/api/profile", { income_cadence: "semester" });
+  check("003 income cadence", r.status === 200 && r.body?.profile?.income_cadence === "semester", r.body);
+  check("003 manual holiday counted", (r.body?.holidays ?? []).some((h: { name: string }) => h.name === "Cuti Peristiwa"), r.body?.holidays);
+  r = await call("POST", "/api/ingest/notification", { package: "com.cimb.cimbocto", title: "CIMB", text: `Acct xxxx1234 DR RM45.00 ${Date.now()} TNG` });
+  check("review: DR bank SMS -> expense 45", r.body?.status === "proposed" && r.body?.action?.args?.amount === 45 && r.body?.action?.args?.type === "expense", r.body);
+
   r = await call("GET", "/api/holidays");
   check("v2 holidays feed", r.status === 200 && Array.isArray(r.body?.holidays) && r.body?.source === "officeholidays.com", { source: r.body?.source, n: r.body?.holidays?.length });
 
