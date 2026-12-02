@@ -21,6 +21,7 @@ import {
   type StateResponse,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
+import { todayMY } from "@/lib/time";
 
 type Tab = "Transactions" | "Events" | "Pending";
 
@@ -30,7 +31,7 @@ const fmtDay = (d: string) =>
 const CATEGORIES = ["food", "transport", "study", "bills", "fun", "other", "allowance", "salary"];
 
 export default function RecordsPage() {
-  const { previewMode, refresh } = useApp();
+  const { state, previewMode, refresh } = useApp();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("Transactions");
   const [tx, setTx] = useState<Transaction[] | null>(null);
@@ -178,8 +179,8 @@ export default function RecordsPage() {
   const pendingRecv = (recvs ?? []).filter((r) => r.status === "pending");
   const pendingTotal = pendingRecv.reduce((s, r) => s + (r.amount - r.received), 0);
 
-  // this-month summary from transactions
-  const monthKey = new Date().toISOString().slice(0, 7);
+  // this-month summary from transactions, in Malaysian time (backend's "today" is MY)
+  const monthKey = (state?.today ?? todayMY()).slice(0, 7);
   const monthTx = (tx ?? []).filter((t) => t.occurred_on.startsWith(monthKey));
   const monthSpent = monthTx.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
   const monthEarned = monthTx.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);

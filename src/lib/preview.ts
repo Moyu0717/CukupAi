@@ -5,15 +5,16 @@
 // No network calls are made in this mode.
 
 import type { StateResponse, ChatResponse, WhatIfResponse } from "./client";
+import { todayMY } from "./time";
 
-const today = new Date();
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// Sample dates are Malaysian calendar dates, matching the backend's "today".
+const today = todayMY();
 const plus = (n: number) => {
-  const d = new Date(today);
-  d.setDate(d.getDate() + n);
-  return iso(d);
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return todayMY(d);
 };
-const T = iso(today);
+const T = today;
 
 export function previewState(): StateResponse {
   const days: StateResponse["lifeline"]["days"] = [];

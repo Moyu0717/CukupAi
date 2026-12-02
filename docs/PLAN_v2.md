@@ -1,6 +1,6 @@
 # CukupAI 生命线 v2 框架（backend）
 
-状态：**待 celine 确认，未开工**。范围：9 项全部做。前端已定 **Expo（React Native）**，Android APK + 网页版（live link）。前端框架见 `FRONTEND_PLAN.md`。
+状态：**已全部完成并上线**（Vercel + Supabase，smoke 26/26；migration 已到 `003`，含 `kind='holiday'`、`income_cadence`、Ramadan 日子类型）。前端已定 **Expo（React Native）**，网页版（live link）已上线，Android 版已在模拟器跑通。前端框架见 `FRONTEND_PLAN.md`，实现过程见 `DEVLOG.md`。
 
 ## 1. 数据库变更（新文件 `supabase/migrations/002_lifeline_v2.sql`，在 SQL Editor 跑一次）
 

@@ -7,8 +7,10 @@ const DEV_ORIGINS = ["http://localhost:3000", "http://localhost:5173", "http://1
 
 function allowedOrigin(origin: string | null): string | null {
   if (!origin) return null;
+  // dev origins are for local development only — never in production
+  const dev = process.env.NODE_ENV === "production" ? [] : DEV_ORIGINS;
   const extra = (process.env.ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  return [...DEV_ORIGINS, ...extra].includes(origin) ? origin : null;
+  return [...dev, ...extra].includes(origin) ? origin : null;
 }
 
 function corsHeaders(origin: string): Record<string, string> {

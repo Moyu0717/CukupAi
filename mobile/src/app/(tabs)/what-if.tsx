@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { LifelineChart } from "@/components/LifelineChart";
 import { Body, Card, H1, Label, Pill, Screen, s } from "@/components/ui";
@@ -28,11 +28,23 @@ function Future() {
   const [extra, setExtra] = useState("100");
   const [onTime, setOnTime] = useState(false);
   const [r, setR] = useState<WhatIf | null>(null);
+  // a slow older request must not overwrite the result of a newer one
+  const reqId = useRef(0);
   useEffect(() => {
     const n = Number(extra);
     if (!(n >= 0)) return;
-    const id = setTimeout(() => api.whatIf({ extra: n, onTime }).then(setR).catch(() => setR(null)), 400);
-    return () => clearTimeout(id);
+    const id = ++reqId.current;
+    const t = setTimeout(() => {
+      api
+        .whatIf({ extra: n, onTime })
+        .then((res) => {
+          if (reqId.current === id) setR(res);
+        })
+        .catch(() => {
+          if (reqId.current === id) setR(null);
+        });
+    }, 400);
+    return () => clearTimeout(t);
   }, [extra, onTime]);
   return (
     <Card>

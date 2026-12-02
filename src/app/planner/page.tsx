@@ -13,12 +13,13 @@ import {
   type EventItem,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
+import { todayMY } from "@/lib/time";
 
 const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
 
 export default function PlannerPage() {
-  const { previewMode, refresh } = useApp();
+  const { state, previewMode, refresh } = useApp();
   const router = useRouter();
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
@@ -66,7 +67,8 @@ export default function PlannerPage() {
       <Loading />
     );
 
-  const today = new Date().toISOString().slice(0, 10);
+  // the backend's "today" is the Malaysian calendar date, not the server's UTC date
+  const today = state?.today ?? todayMY();
   const upcoming = events
     .filter((e) => e.status === "planned" && e.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
