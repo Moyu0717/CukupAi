@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppProvider } from "@/lib/app-shell";
+import { FloatingBuddy } from "@/components/FloatingBuddy";
 
 export const metadata: Metadata = {
   title: "CukupAI — Plan. Sustain. Grow.",
@@ -28,7 +29,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <AppProvider>{children}</AppProvider>
+        <AppProvider>
+          {children}
+          <FloatingBuddy />
+        </AppProvider>
       </body>
     </html>
   );
