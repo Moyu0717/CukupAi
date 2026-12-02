@@ -113,4 +113,41 @@ describe("project", () => {
   it("income date today with zero amount changes nothing", () => {
     expect(project({ ...base(), next_income_date: "2026-12-01", next_income_sen: 0 }).days[0].balance_sen).toBe(45000);
   });
+
+  it("no income date, range set: monthly credit on the 1st at the low end", () => {
+    // today 2026-12-20, no events; 2027-01-01 is day 12 of the estimated 14-day horizon
+    const r = project({
+      today: "2026-12-20",
+      balance_sen: 45000,
+      daily_essential_sen: 2500,
+      emergency_reserve_sen: 0,
+      next_income_date: null,
+      next_income_sen: null,
+      income_min_sen: 30000, // RM300 allowance, low end
+      events: [],
+      receivables: [],
+    });
+    expect(r.horizon_days).toBe(14);
+    expect(r.horizon_estimated).toBe(true);
+    expect(at(r, 11)).toBe(45000 - 11 * 2500); // 17500, no credit yet
+    expect(at(r, 12)).toBe(45000 - 12 * 2500 + 30000); // the 1st: + RM300
+    expect(at(r, 13)).toBe(at(r, 12) - 2500);
+  });
+
+  it("no income date and no range: behaviour unchanged", () => {
+    const noRange = project({ ...base(), next_income_date: null, next_income_sen: null });
+    const withZeroRange = project({ ...base(), next_income_date: null, next_income_sen: null, income_min_sen: 0 });
+    expect(noRange).toEqual(withZeroRange);
+    expect(noRange.horizon_days).toBe(14);
+  });
+
+  it("income date set but no amount: the range's low end is the amount", () => {
+    // base() has next_income_date 2026-12-11 (day 10); give only income_min_sen
+    const r = project({ ...base(), next_income_sen: null, income_min_sen: 10000 });
+    expect(at(r, 9)).toBe(7500); // before income day, unchanged
+    expect(at(r, 10)).toBe(7500 - 2500 + 10000); // day 10's spend + RM100 income
+    // exact next_income_sen still wins over the range
+    const exact = project({ ...base(), next_income_sen: 20000, income_min_sen: 10000 });
+    expect(at(exact, 10)).toBe(7500 - 2500 + 20000);
+  });
 });

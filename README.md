@@ -55,7 +55,7 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/api/onboarding` | Balance, daily essentials, next income date |
+| POST | `/api/onboarding` | Balance, daily essentials, next income date (`D/M/YYYY` ok), optional `income_min`/`income_max` (RM) |
 | GET | `/api/state` | Everything the home page needs |
 | GET | `/api/lifeline?extra=100&onTime=1&override_<eventId>=120` | What-if (read only) |
 | GET/POST | `/api/transactions` · DELETE `/api/transactions/:id` | Spending and income |
@@ -67,7 +67,7 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | GET | `/api/cron/keepalive` | Daily Vercel Cron ping so the free Supabase project is never paused |
 | GET | `/api/today` | Today's allowance, spent, left, status + ready-made notification text (widget / ongoing notification / lock screen) |
 | GET | `/api/habits` | Usual daily spend by type of day (class weekday / weekend / sem break / public holiday) and by category |
-| PATCH | `/api/profile` | Settings: `state_code`, `country`, `break_daily`, `auto_record_notifications`, onboarding numbers |
+| PATCH | `/api/profile` | Settings: `state_code`, `country`, `break_daily`, `auto_record_notifications`, onboarding numbers, `income_min`/`income_max` |
 | GET | `/api/holidays?from=&to=` | Public holidays for the user's country / Malaysian state |
 | GET/POST | `/api/calendar` · DELETE `/api/calendar/:id` | Academic calendar (term / break / exam) |
 | POST | `/api/calendar/parse` | Pasted calendar text or an image → periods to confirm (saves nothing) |
@@ -76,7 +76,11 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | POST | `/api/ingest/notification` | Android bank / e-wallet notification → proposed transaction (`{sample: 0-4}` for the demo) |
 | GET | `/api/actions` | Proposed actions waiting for confirmation |
 | DELETE | `/api/me` | Delete all of my financial data |
+| POST | `/api/auth/forgot-password` | Send a password-recovery email (no auth; always `{ ok: true }`) |
+| POST | `/api/auth/reset-password` | Set a new password (Bearer = the recovery session's token) |
 | POST | `/api/demo/reset` | Reload demo numbers (only when `ALLOW_DEMO_RESET=1`) |
+
+Password reset: the Supabase Auth redirect allowlist must include `https://cukup-ai.vercel.app/reset-password`.
 
 ## Frontend integration
 

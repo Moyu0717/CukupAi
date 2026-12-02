@@ -260,6 +260,20 @@ export async function signOutLocal(): Promise<void> {
   notify();
 }
 
+// ── Password reset (the routes are no-auth / Bearer-token APIs) ──
+
+// Sends the recovery email. Always resolves on success; the route answers
+// 200 { ok: true } even for unknown emails so it can't be used to probe.
+export async function requestPasswordReset(email: string): Promise<void> {
+  await post<{ ok: boolean }>("/api/auth/forgot-password", { email: email.trim() });
+}
+
+// Sets a new password for the current session (the recovery session from the
+// email link, or the normal one after sign-in).
+export async function resetPassword(newPassword: string): Promise<void> {
+  await post<{ ok: boolean }>("/api/auth/reset-password", { password: newPassword });
+}
+
 // ── fetch helpers ───────────────────────────────────────────────
 
 export class ApiError extends Error {

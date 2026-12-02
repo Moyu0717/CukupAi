@@ -34,6 +34,12 @@ export interface LifelineInput {
   next_income_date: string | null;
   /** Amount of the next income. Credited on the income day itself. */
   next_income_sen?: number | null;
+  /**
+   * Low end of the user's allowance range. Two jobs: when the next income date
+   * is unknown, assume it monthly on the 1st (conservative); when the date is
+   * known but the amount isn't, use it as the amount.
+   */
+  income_min_sen?: number | null;
   events: LifelineEvent[];
   receivables: LifelineReceivable[];
   scenario?: Scenario;
@@ -61,6 +67,12 @@ export interface LifelineResult {
 
 export const DEFAULT_HORIZON_DAYS = 14;
 
+/** The next income's amount: the exact figure, else the low end of the range. */
+function effectiveIncome(input: LifelineInput): number {
+  if (input.next_income_sen != null && input.next_income_sen > 0) return input.next_income_sen;
+  return input.income_min_sen ?? 0;
+}
+
 export function project(input: LifelineInput): LifelineResult {
   const scenario = input.scenario ?? {};
   const overrides = scenario.event_budget_overrides ?? {};
@@ -76,10 +88,10 @@ export function project(input: LifelineInput): LifelineResult {
       horizon = h;
       estimated = false;
       incomeOffset = h;
-    } else if (h === 0 && input.next_income_sen != null && input.next_income_sen > 0) {
+    } else if (h === 0 && effectiveIncome(input) > 0) {
       // income lands today: it's cash now, not a future flow — add it to the
       // starting balance and keep the usual 14-day estimated horizon
-      balance += input.next_income_sen;
+      balance += effectiveIncome(input);
     }
   }
 
@@ -89,8 +101,16 @@ export function project(input: LifelineInput): LifelineResult {
 
   // The projection ends on the income day; credit the income when it arrives
   // that day, or safe-to-spend is understated by that day's spend.
-  if (incomeOffset != null && input.next_income_sen != null && input.next_income_sen > 0) {
-    addFlow(incomeOffset, input.next_income_sen);
+  if (incomeOffset != null && effectiveIncome(input) > 0) {
+    addFlow(incomeOffset, effectiveIncome(input));
+  } else if (incomeOffset == null && !input.next_income_date && (input.income_min_sen ?? 0) > 0) {
+    // No income date at all: assume the allowance arrives monthly on the 1st
+    // (conservative — always the low end of the range) inside the horizon.
+    const monthly = input.income_min_sen!;
+    for (let d = 1; d <= horizon; d++) {
+      const date = addDays(input.today, d);
+      if (date.endsWith("-01")) addFlow(d, monthly);
+    }
   }
 
   for (const ev of input.events) {

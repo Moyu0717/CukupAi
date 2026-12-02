@@ -25,6 +25,9 @@ export interface ProfileRow {
   break_daily_sen?: number | null;
   auto_record_notifications?: boolean;
   income_cadence?: "monthly" | "semester" | "none" | null;
+  /** Allowance range; the lifeline assumes the low end when there's no exact amount. */
+  income_min_sen?: number | null;
+  income_max_sen?: number | null;
 }
 
 export interface CalendarRow extends CalendarPeriod { id: string; label: string | null }
@@ -149,6 +152,7 @@ export function lifelineInput(s: Snapshot, scenario?: Scenario): LifelineInput {
     emergency_reserve_sen: s.profile.emergency_reserve_sen,
     next_income_date: inferNextIncome(s.today, s.profile.next_income_date, s.profile.income_cadence, s.calendar ?? []),
     next_income_sen: s.profile.next_income_sen,
+    income_min_sen: s.profile.income_min_sen ?? null,
     events: [...s.events, ...ctx.birthdays],
     receivables: s.receivables,
     scenario,
@@ -183,6 +187,8 @@ export const profileOut = (p: ProfileRow) => ({
   emergency_reserve: toRM(p.emergency_reserve_sen),
   next_income_date: p.next_income_date,
   next_income: p.next_income_sen == null ? null : toRM(p.next_income_sen),
+  income_min: p.income_min_sen == null ? null : toRM(p.income_min_sen),
+  income_max: p.income_max_sen == null ? null : toRM(p.income_max_sen),
   country: p.country ?? "MY",
   state_code: p.state_code ?? null,
   break_daily: p.break_daily_sen == null ? null : toRM(p.break_daily_sen),

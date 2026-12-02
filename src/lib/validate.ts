@@ -1,4 +1,4 @@
-import { isIsoDate } from "./dates";
+import { isIsoDate, normalizeDate } from "./dates";
 import { ApiError } from "./http";
 import { toSen } from "./money";
 import { todayMY } from "./time";
@@ -134,8 +134,22 @@ export function profilePatch(b: Record<string, unknown>) {
   if (b.daily_essential !== undefined) p.daily_essential_sen = toSen(b.daily_essential, "daily_essential", { allowZero: true });
   if (b.break_daily !== undefined) p.break_daily_sen = b.break_daily == null ? null : toSen(b.break_daily, "break_daily", { allowZero: true });
   if (b.emergency_reserve !== undefined) p.emergency_reserve_sen = toSen(b.emergency_reserve, "emergency_reserve", { allowZero: true });
-  if (b.next_income_date !== undefined) p.next_income_date = date(b.next_income_date, "next_income_date");
+  if (b.next_income_date !== undefined) {
+    // lenient like /api/onboarding: 2027-1-1 or 1/1/2027 (Malaysian order) are accepted
+    const normalized = normalizeDate(b.next_income_date);
+    if (b.next_income_date !== null && b.next_income_date !== "" && normalized === null) {
+      throw new ApiError(400, "next_income_date must be a date like YYYY-MM-DD or D/M/YYYY");
+    }
+    p.next_income_date = normalized;
+  }
   if (b.next_income !== undefined) p.next_income_sen = b.next_income == null ? null : toSen(b.next_income, "next_income", { allowZero: true });
+  if (b.income_min !== undefined || b.income_max !== undefined) {
+    const min = b.income_min == null ? null : toSen(b.income_min, "income_min", { allowZero: true });
+    const max = b.income_max == null ? null : toSen(b.income_max, "income_max", { allowZero: true });
+    if (min != null && max != null && min > max) throw new ApiError(400, "income_min must not be greater than income_max");
+    if (b.income_min !== undefined) p.income_min_sen = min;
+    if (b.income_max !== undefined) p.income_max_sen = max;
+  }
   if (b.auto_record_notifications !== undefined) p.auto_record_notifications = b.auto_record_notifications === true;
   if (b.income_cadence !== undefined) {
     if (b.income_cadence !== null && !["monthly", "semester", "none"].includes(b.income_cadence as string)) throw new ApiError(400, "income_cadence must be monthly, semester or none");
