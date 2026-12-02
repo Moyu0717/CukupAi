@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { Body, Button, Card, H1, Label, Screen, s } from "@/components/ui";
 import type { CalendarPeriod, Holiday, LifeEvent, Person } from "@/lib/cukup-api";
 import { useSession } from "@/lib/session";
@@ -78,7 +79,17 @@ export default function Planner() {
             <Button title={`Save ${parsed.length} periods`} onPress={saveParsed} disabled={parsed.length === 0} />
           </View>
         )}
-        {/* TODO: photo of the calendar → expo-image-picker (base64) → api.parseCalendar({ image }) */}
+        <Button
+          title="Read a photo or screenshot"
+          variant="ghost"
+          onPress={async () => {
+            const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], base64: true, quality: 0.6 });
+            const a = r.canceled ? null : r.assets[0];
+            if (!a?.base64) return;
+            const x = await api.parseCalendar({ image: `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}` });
+            setParsed(x.periods);
+          }}
+        />
       </Card>
 
       <Card>
