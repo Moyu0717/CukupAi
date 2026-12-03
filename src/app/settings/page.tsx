@@ -271,7 +271,7 @@ export default function SettingsPage() {
 
         <Card className="flex flex-col items-center p-5 text-center">
           <SproutLogo className="h-9 w-14" />
-          <p className="font-journal mt-2 text-[18px] font-semibold text-ink">CukupAI</p>
+          <p className="mt-2 text-[18px] font-extrabold tracking-tight text-ink">CukupAI</p>
           <p className="text-[12px] text-ink-soft">Plan. Sustain. Grow.</p>
           {state && (
             <p className="mt-3 text-[13px] text-ink">

@@ -113,7 +113,7 @@ export function PageTitle({ title, back = true }: { title: string; back?: boolea
           </svg>
         </Link>
       )}
-      <h1 className="font-journal flex-1 text-center text-[22px] font-semibold text-ink">{title}</h1>
+      <h1 className="flex-1 text-center text-[22px] font-extrabold tracking-tight text-ink">{title}</h1>
       <span className="h-9 w-9" />
     </div>
   );
@@ -271,7 +271,7 @@ export function AppHeader({ right }: { right?: ReactNode }) {
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sage-soft text-forest">
           <SproutIcon size={18} />
         </span>
-        <span className="font-journal text-[17px] font-semibold text-ink">CukupAI</span>
+        <span className="text-[17px] font-extrabold tracking-tight text-ink">CukupAI</span>
       </Link>
       <div className="flex items-center gap-1.5">
         {right ?? (

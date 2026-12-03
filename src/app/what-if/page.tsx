@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BottomNav, Card, Loading, rm, PreviewBanner } from "@/components/ui";
+import { SegTabs } from "@/components/SegTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { BalanceAreaChart, EmptyLeaves } from "@/components/illustrations";
 import { useApp } from "@/lib/app-shell";
@@ -63,24 +64,14 @@ function WhatIfInner() {
         />
         <PreviewBanner />
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <button
-            onClick={() => setTab("buy")}
-            className={`rounded-full py-2.5 text-[13px] font-semibold shadow-card transition-all ${
-              tab === "buy" ? "bg-forest text-cream" : "bg-card text-ink-soft hover:text-ink"
-            }`}
-          >
-            {malay ? "Jika saya beli" : "If I buy"}
-          </button>
-          <button
-            onClick={() => setTab("past")}
-            className={`rounded-full py-2.5 text-[13px] font-semibold shadow-card transition-all ${
-              tab === "past" ? "bg-forest text-cream" : "bg-card text-ink-soft hover:text-ink"
-            }`}
-          >
-            {malay ? "Jika saya tak beli" : "If I hadn't bought"}
-          </button>
-        </div>
+        <SegTabs<"buy" | "past">
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { key: "buy", label: malay ? "Jika saya beli" : "If I buy" },
+            { key: "past", label: malay ? "Jika saya tak beli" : "If I hadn't bought" },
+          ]}
+        />
 
         <div className="mt-4 space-y-3">
           {tab === "buy" ? <Future /> : <Past txs={state.transactions} />}

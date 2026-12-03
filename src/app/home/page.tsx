@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomNav, PreviewBanner, rm, ErrorNote, Loading } from "@/components/ui";
 import { LifelineCard } from "@/components/LifelineCard";
-import { CalendarIcon, ClockIcon, PinIcon, ReceiptIcon, SettingsIcon } from "@/components/icons";
+import { CalendarIcon, PinIcon, ReceiptIcon, SettingsIcon } from "@/components/icons";
 import { fetchPendingActions } from "@/lib/client";
 import { useApp } from "@/lib/app-shell";
 
@@ -156,7 +156,7 @@ export default function HomePage() {
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                "radial-gradient(ellipse 50% 50% at 50% 50%, transparent 0%, transparent 50%, rgba(247,241,231,0.75) 82%, #F7F1E7 100%)",
+                "radial-gradient(ellipse 50% 50% at 50% 50%, transparent 0%, transparent 50%, rgba(248,241,229,0.75) 82%, #F8F1E5 100%)",
             }}
           />
         </div>
@@ -206,7 +206,7 @@ export default function HomePage() {
             href="/what-if?tab=past"
             className="flex h-[52px] items-center gap-2 rounded-2xl bg-butter px-2.5 text-[12.5px] font-bold text-ink"
           >
-            <ClockIcon size={16} className="shrink-0" />
+            <span className="shrink-0">↺</span>
             <span className="truncate">{malay ? "Undur" : "Rewind"}</span>
           </Link>
           <Link

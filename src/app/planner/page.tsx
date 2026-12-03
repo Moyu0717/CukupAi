@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card, BottomNav, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { SegTabs } from "@/components/SegTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyLeaves } from "@/components/illustrations";
 import { useApp } from "@/lib/app-shell";
@@ -473,18 +474,16 @@ function PlannerInner() {
         {previewMode && <div className="relative z-10 mt-4"><PreviewBanner /></div>}
 
         {/* Upcoming / Calendar / My items toggle */}
-        <div className="relative z-10 -mt-5 flex rounded-full bg-card p-1 shadow-lift">
-          {(["upcoming", "calendar", "mine"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`flex-1 rounded-full py-2.5 text-[13px] font-semibold transition-all duration-200 ${
-                tab === t ? "bg-forest text-cream" : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              {t === "upcoming" ? (malay ? "Akan Datang" : "Upcoming") : t === "calendar" ? (malay ? "Kalendar" : "Calendar") : malay ? "Barang Saya" : "My items"}
-            </button>
-          ))}
+        <div className="relative z-10 -mt-5">
+          <SegTabs<Tab>
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { key: "upcoming", label: malay ? "Akan Datang" : "Upcoming" },
+              { key: "calendar", label: malay ? "Kalendar" : "Calendar" },
+              { key: "mine", label: malay ? "Barang Saya" : "My items" },
+            ]}
+          />
         </div>
 
         {error && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
@@ -780,7 +779,7 @@ function PlannerInner() {
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
             <div className="flex items-center justify-between">
-              <h2 className="font-journal text-[18px] font-semibold text-ink">
+              <h2 className="text-[18px] font-extrabold tracking-tight text-ink">
                 {sheetMode === "edit" ? (malay ? "Edit Barang" : "Edit item") : malay ? "Tambah Barang" : "Add item"}
               </h2>
               <button
@@ -800,20 +799,15 @@ function PlannerInner() {
               className="mt-4 space-y-3.5"
             >
               {/* One time / Every year switch */}
-              <div className="flex rounded-full bg-cream/70 p-1">
-                {(["once", "yearly"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => { setSheetKind(k); setSheetErr(""); }}
-                    className={`flex-1 rounded-full py-2 text-[13px] font-semibold transition-all duration-200 ${
-                      sheetKind === k ? "bg-forest text-cream" : "text-ink-soft hover:text-ink"
-                    }`}
-                  >
-                    {k === "once" ? (malay ? "Sekali" : "One time") : malay ? "Setiap Tahun" : "Every year"}
-                  </button>
-                ))}
-              </div>
+              <SegTabs<ItemKind>
+                size="sm"
+                value={sheetKind}
+                onChange={(k) => { setSheetKind(k); setSheetErr(""); }}
+                tabs={[
+                  { key: "once", label: malay ? "Sekali" : "One time" },
+                  { key: "yearly", label: malay ? "Setiap Tahun" : "Every year" },
+                ]}
+              />
 
               <input
                 autoFocus
@@ -935,7 +929,7 @@ function PlannerInner() {
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-            <h2 className="font-journal text-[18px] font-semibold text-ink">{malay ? "Buang ini?" : "Delete this?"}</h2>
+            <h2 className="text-[18px] font-extrabold tracking-tight text-ink">{malay ? "Buang ini?" : "Delete this?"}</h2>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
               {malay
                 ? `${deleting.name} akan dibuang. Ini tidak boleh dibatalkan.`
@@ -967,7 +961,7 @@ function PlannerInner() {
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-            <h2 className="font-journal text-[18px] font-semibold text-ink">{malay ? "Buang ini?" : "Delete this?"}</h2>
+            <h2 className="text-[18px] font-extrabold tracking-tight text-ink">{malay ? "Buang ini?" : "Delete this?"}</h2>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
               {malay
                 ? `${cancellingPast.name} akan dibuang. Ini tidak boleh dibatalkan.`

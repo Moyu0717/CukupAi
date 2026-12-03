@@ -11,14 +11,14 @@ export function PageHeader({ title, subtitle, src, alt }: { title: string; subti
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "radial-gradient(ellipse 50% 50% at 50% 50%, transparent 0%, transparent 40%, rgba(247,241,231,0.75) 82%, #F7F1E7 100%)",
+              "radial-gradient(ellipse 50% 50% at 50% 50%, transparent 0%, transparent 40%, rgba(248,241,229,0.75) 82%, #F8F1E5 100%)",
           }}
         />
       </div>
       <div
         aria-hidden
         className="pointer-events-none absolute left-0 top-0 h-full w-[55%]"
-        style={{ background: "linear-gradient(to right, #F7F1E7 0%, rgba(247,241,231,0) 100%)" }}
+        style={{ background: "linear-gradient(to right, #F8F1E5 0%, rgba(248,241,229,0) 100%)" }}
       />
       <div className="absolute left-5 top-6 w-[200px]">
         <h1 className="font-sans text-[30px] font-extrabold tracking-tight text-ink">{title}</h1>

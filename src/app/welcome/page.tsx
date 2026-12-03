@@ -22,7 +22,7 @@ export default function Welcome() {
   return (
     <div className="paper-texture flex min-h-dvh flex-col items-center px-6 pb-10 pt-16">
       <SproutLogo className="h-10 w-16" />
-      <h1 className="font-journal mt-3 text-[34px] font-semibold tracking-wide text-ink">CukupAI</h1>
+      <h1 className="mt-3 text-[34px] font-extrabold tracking-tight text-ink">CukupAI</h1>
       <p className="mt-1.5 text-[13px] font-medium tracking-[0.22em] text-ink-soft">PLAN · SUSTAIN · GROW</p>
 
       <div className="mt-6 w-full max-w-[430px] flex-1">

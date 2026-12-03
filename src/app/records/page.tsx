@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { SegTabs } from "@/components/SegTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyLeaves } from "@/components/illustrations";
 import { CloseIcon, CheckIcon } from "@/components/icons";
@@ -489,22 +490,16 @@ function RecordsInner() {
         />
         {previewMode && <div className="relative z-10 mt-4"><PreviewBanner /></div>}
 
-        <div className="relative z-10 -mt-4 flex rounded-xl bg-card p-1 shadow-lift">
-          {([
-            ["all", malay ? "Semua" : "All"],
-            ["confirm", malay ? `Perlu sahkan · ${(pending ?? []).length}` : `To confirm · ${(pending ?? []).length}`],
-            ["owed", malay ? "Hutang kepada anda" : "Owed to you"],
-          ] as [Tab, string][]).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`flex-1 rounded-lg py-2 text-[13px] font-semibold transition-all duration-200 ${
-                tab === key ? "bg-card text-forest shadow-card" : "text-ink-soft hover:text-ink"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="relative z-10 -mt-4">
+          <SegTabs<Tab>
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { key: "all", label: malay ? "Semua" : "All" },
+              { key: "confirm", label: malay ? `Perlu sahkan · ${(pending ?? []).length}` : `To confirm · ${(pending ?? []).length}` },
+              { key: "owed", label: malay ? "Hutang kepada anda" : "Owed to you" },
+            ]}
+          />
         </div>
 
         {error && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
@@ -606,20 +601,15 @@ function RecordsInner() {
             )}
             <Card className="px-4 py-4">
               <form onSubmit={(e) => void submitTx(e, dupPending)}>
-                <div className="flex gap-2">
-                  {(["expense", "income"] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => switchType(t)}
-                      className={`flex-1 rounded-full py-2.5 text-[13px] font-semibold capitalize transition-all ${
-                        type === t ? "bg-forest text-cream" : "bg-sand/70 text-ink-soft"
-                      }`}
-                    >
-                      {malay ? (t === "expense" ? "Perbelanjaan" : "Pendapatan") : t}
-                    </button>
-                  ))}
-                </div>
+                <SegTabs<"expense" | "income">
+                  size="sm"
+                  value={type}
+                  onChange={switchType}
+                  tabs={[
+                    { key: "expense", label: malay ? "Perbelanjaan" : "Expense" },
+                    { key: "income", label: malay ? "Pendapatan" : "Income" },
+                  ]}
+                />
                 <input
                   inputMode="decimal"
                   value={amount}
@@ -873,20 +863,15 @@ function RecordsInner() {
       {/* edit record sheet */}
       {editingTx && (
         <Sheet title={malay ? "Sunting rekod" : "Edit record"} onClose={() => setEditingTx(null)}>
-          <div className="flex gap-2">
-            {(["expense", "income"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => { setEditType(t); setEditCategory(t === "income" ? "allowance" : "food"); }}
-                className={`flex-1 rounded-full py-2.5 text-[13px] font-semibold capitalize transition-all ${
-                  editType === t ? "bg-forest text-cream" : "bg-sand/70 text-ink-soft"
-                }`}
-              >
-                {malay ? (t === "expense" ? "Perbelanjaan" : "Pendapatan") : t}
-              </button>
-            ))}
-          </div>
+          <SegTabs<"expense" | "income">
+            size="sm"
+            value={editType}
+            onChange={(t) => { setEditType(t); setEditCategory(t === "income" ? "allowance" : "food"); }}
+            tabs={[
+              { key: "expense", label: malay ? "Perbelanjaan" : "Expense" },
+              { key: "income", label: malay ? "Pendapatan" : "Income" },
+            ]}
+          />
           <input
             autoFocus
             inputMode="decimal"
@@ -989,7 +974,7 @@ function Sheet({ title, children, onClose }: { title: string; children: React.Re
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-        <h2 className="font-journal text-[18px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-[18px] font-extrabold tracking-tight text-ink">{title}</h2>
         <div className="mt-4">{children}</div>
       </div>
     </div>

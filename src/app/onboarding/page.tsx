@@ -108,7 +108,7 @@ export default function Onboarding() {
           <form onSubmit={next}>
             {step === 0 && (
               <div className="animate-fade">
-                <h1 className="font-journal text-[20px] font-semibold text-ink">How much do you have now?</h1>
+                <h1 className="text-[20px] font-extrabold tracking-tight text-ink">How much do you have now?</h1>
                 <p className="mt-1.5 text-[13px] text-ink-soft">Your available cash balance, in RM.</p>
                 <input
                   autoFocus
@@ -122,7 +122,7 @@ export default function Onboarding() {
             )}
             {step === 1 && (
               <div className="animate-fade">
-                <h1 className="font-journal text-[20px] font-semibold text-ink">Daily essentials?</h1>
+                <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Daily essentials?</h1>
                 <p className="mt-1.5 text-[13px] text-ink-soft">Food, transport and other must-spend, per day on average.</p>
                 <input
                   autoFocus
@@ -136,7 +136,7 @@ export default function Onboarding() {
             )}
             {step === 2 && (
               <div className="animate-fade">
-                <h1 className="font-journal text-[20px] font-semibold text-ink">Emergency reserve</h1>
+                <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Emergency reserve</h1>
                 <p className="mt-1.5 text-[13px] text-ink-soft">
                   An amount you keep untouched for emergencies. Milo keeps it out of safe-to-spend.
                 </p>
@@ -152,7 +152,7 @@ export default function Onboarding() {
             )}
             {step === 3 && (
               <div className="animate-fade">
-                <h1 className="font-journal text-[20px] font-semibold text-ink">When is your next income?</h1>
+                <h1 className="text-[20px] font-extrabold tracking-tight text-ink">When is your next income?</h1>
                 <p className="mt-1.5 text-[13px] text-ink-soft">Allowance, PTPTN or salary. Optional — leave empty for a 14-day estimate.</p>
                 <input
                   type="date"
@@ -202,7 +202,7 @@ export default function Onboarding() {
 
             {step === 4 && (
               <div className="animate-fade">
-                <h1 className="font-journal text-[20px] font-semibold text-ink">Monthly or per semester?</h1>
+                <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Monthly or per semester?</h1>
                 <p className="mt-1.5 text-[13px] text-ink-soft">How your money usually arrives.</p>
                 <div className="mt-4 flex gap-2">
                   {([["monthly", "Monthly"], ["semester", "Semester"]] as const).map(([k, label]) => (
