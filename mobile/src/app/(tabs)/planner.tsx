@@ -73,6 +73,8 @@ export default function Planner() {
   const [hol, setHol] = useState({ name: "", date: "" });
   const [parsed, setParsed] = useState<CalendarPeriod[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [sheetErr, setSheetErr] = useState<string | null>(null);
+  const num = (raw: string) => Number(raw.replace(/[\s,]/g, ""));
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetMode, setSheetMode] = useState<SheetMode>("new");
   const [sheetKind, setSheetKind] = useState<SheetKind>("once");
@@ -82,12 +84,15 @@ export default function Planner() {
   const [savingItem, setSavingItem] = useState(false);
   const [busyPastId, setBusyPastId] = useState<string | null>(null);
   // shared wrapper: a failed save must tell the user, not die as an unhandled rejection
-  async function run<T>(fn: () => Promise<T>): Promise<T | null> {
+  async function run<T>(fn: () => Promise<T>, toSheet = false): Promise<T | null> {
     try {
-      setErr(null);
+      if (toSheet) setSheetErr(null);
+      else setErr(null);
       return await fn();
     } catch (e) {
-      setErr((e as Error).message || "Something went wrong. Try again.");
+      const msg = (e as Error).message || "Something went wrong. Try again.";
+      if (toSheet) setSheetErr(msg);
+      else setErr(msg);
       return null;
     }
   }
@@ -116,6 +121,8 @@ export default function Planner() {
     setEditingEvent(null);
     setEditingPerson(null);
     setItem({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
+    setSheetErr(null);
+    setErr(null);
     setSheetOpen(true);
   }
 
@@ -126,15 +133,17 @@ export default function Planner() {
     setEditingPerson(person);
     if (event) setItem({ title: event.name, date: event.date, dayMonth: "", budget: String(event.budget), paid: event.paid ? String(event.paid) : "" });
     else if (person) setItem({ title: person.name, date: "", dayMonth: `${person.birth_day}/${person.birth_month}`, budget: String(person.budget), paid: "" });
+    setSheetErr(null);
+    setErr(null);
     setSheetOpen(true);
   }
 
   // A type change (once ↔ every year) can't edit in place, so create the new item first, then remove the old.
   async function saveItem() {
     const name = item.title.trim();
-    const budget = Number(item.budget);
+    const budget = num(item.budget);
     if (!name || !(budget > 0)) {
-      setErr(tr.needNameBudget);
+      setSheetErr(tr.needNameBudget);
       return;
     }
     setSavingItem(true);
@@ -143,38 +152,38 @@ export default function Planner() {
       const date = toIsoDate(item.date);
       if (!date) {
         setSavingItem(false);
-        setErr(tr.badDate);
+        setSheetErr(tr.badDate);
         return;
       }
-      const paid = Number(item.paid) || 0;
+      const paid = num(item.paid) || 0;
       if (sheetMode === "edit" && editingEvent) {
-        ok = await run(() => api.updateEvent(editingEvent.id, { name, date, budget })).then((r) => r !== null);
+        ok = await run(() => api.updateEvent(editingEvent.id, { name, date, budget }), true).then((r) => r !== null);
       } else if (sheetMode === "edit" && editingPerson) {
-        const added = await run(() => api.addEvent({ name, date, budget, paid }));
+        const added = await run(() => api.addEvent({ name, date, budget, paid }), true);
         if (!added) { setSavingItem(false); return; }
-        ok = await run(() => api.deletePerson(editingPerson.id)).then((r) => r !== null);
+        ok = await run(() => api.deletePerson(editingPerson.id), true).then((r) => r !== null);
       } else {
-        ok = await run(() => api.addEvent({ name, date, budget, paid })).then((r) => r !== null);
+        ok = await run(() => api.addEvent({ name, date, budget, paid }), true).then((r) => r !== null);
       }
     } else {
       const dm = toMonthDay(item.dayMonth);
       if (!dm) {
         setSavingItem(false);
-        setErr(tr.badDayMonth);
+        setSheetErr(tr.badDayMonth);
         return;
       }
       if (sheetMode === "edit" && editingPerson) {
-        ok = await run(() => api.updatePerson(editingPerson.id, { name, birthday: dm, budget })).then((r) => r !== null);
+        ok = await run(() => api.updatePerson(editingPerson.id, { name, birthday: dm, budget }), true).then((r) => r !== null);
       } else if (sheetMode === "edit" && editingEvent) {
         // type change: create the yearly item first, then cancel the old event
-        const added = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget }));
+        const added = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget }), true);
         if (!added) {
           setSavingItem(false);
           return;
         }
-        ok = await run(() => api.updateEvent(editingEvent.id, { status: "cancelled" })).then((r) => r !== null);
+        ok = await run(() => api.updateEvent(editingEvent.id, { status: "cancelled" }), true).then((r) => r !== null);
       } else {
-        ok = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget })).then((r) => r !== null);
+        ok = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget }), true).then((r) => r !== null);
       }
     }
     setSavingItem(false);
@@ -445,7 +454,7 @@ export default function Planner() {
                 {parsed && (
                   <View style={{ gap: 4 }}>
                     {parsed.map((p, i) => <Text key={i} style={{ color: C.ink }}>{p.kind}: {p.start_date} – {p.end_date} {p.label ?? ""}</Text>)}
-                    <Button title={`Save ${parsed.length} periods`} onPress={saveParsed} disabled={parsed.length === 0} />
+                    <Button title={tr.savePeriods(parsed.length)} onPress={saveParsed} disabled={parsed.length === 0} />
                   </View>
                 )}
                 <Button
@@ -531,14 +540,14 @@ export default function Planner() {
         </View>
       </ScrollView>
 
-      <Modal transparent animationType="slide" visible={sheetOpen} onRequestClose={() => setSheetOpen(false)}>
+      <Modal transparent animationType="slide" visible={sheetOpen} onRequestClose={() => { setSheetErr(null); setSheetOpen(false); }}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
-          <Pressable style={{ flex: 1 }} onPress={() => setSheetOpen(false)} accessibilityLabel={tr.cancelBtn} />
+          <Pressable style={{ flex: 1 }} onPress={() => { setSheetErr(null); setSheetOpen(false); }} accessibilityLabel={tr.cancelBtn} />
           <View style={{ backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ fontSize: 17, fontWeight: "800", color: C.ink }}>{sheetMode === "edit" ? tr.editItem : tr.addItem}</Text>
               <Pressable
-                onPress={() => setSheetOpen(false)}
+                onPress={() => { setSheetErr(null); setSheetOpen(false); }}
                 accessibilityLabel={tr.cancelBtn}
                 hitSlop={10}
                 style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.page }}
@@ -552,7 +561,7 @@ export default function Planner() {
                 { key: "yearly" as SheetKind, label: tr.repeatYearly },
               ]}
               value={sheetKind}
-              onChange={setSheetKind}
+              onChange={(k) => { setSheetKind(k); setSheetErr(null); }}
             />
             <TextInput
               style={inputStyle}
@@ -589,14 +598,19 @@ export default function Planner() {
               onChangeText={(v) => setItem({ ...item, budget: v })}
             />
             {sheetKind === "once" && (
-              <TextInput
-                style={inputStyle}
-                placeholder={tr.planPaid}
-                keyboardType="decimal-pad"
-                value={item.paid}
-                onChangeText={(v) => setItem({ ...item, paid: v })}
-              />
+              sheetMode === "edit" && editingEvent ? (
+                <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.paidFromRecords(rm(editingEvent.paid))}</Text>
+              ) : (
+                <TextInput
+                  style={inputStyle}
+                  placeholder={tr.planPaid}
+                  keyboardType="decimal-pad"
+                  value={item.paid}
+                  onChangeText={(v) => setItem({ ...item, paid: v })}
+                />
+              )
             )}
+            {sheetErr && <Text style={{ color: C.risk, fontSize: 13 }}>{sheetErr}</Text>}
             <Button title={tr.saveItem} onPress={() => void saveItem()} disabled={savingItem} />
             {sheetMode === "edit" && (editingEvent || editingPerson) && (
               <Pressable
