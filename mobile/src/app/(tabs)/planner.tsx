@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Button, Card, Label } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
@@ -60,7 +60,11 @@ export default function Planner() {
   const { refresh, state } = useSession();
   const tr = useT();
   const today = state?.today ?? new Date().toISOString().slice(0, 10);
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>("upcoming");
+  useEffect(() => {
+    if (tabParam === "upcoming" || tabParam === "calendar" || tabParam === "mine") setTab(tabParam);
+  }, [tabParam]);
   const [events, setEvents] = useState<LifeEvent[]>([]);
   const [people, setPeople] = useState<Person[]>([]);
   const [periods, setPeriods] = useState<CalendarPeriod[]>([]);
@@ -312,7 +316,9 @@ export default function Planner() {
                     </View>
                   </>
                 ) : (
-                  <Text style={{ fontSize: 13, color: C.inkSoft, lineHeight: 18 }}>{tr.noSemester}</Text>
+                  <Pressable onPress={() => setTab("calendar")} accessibilityRole="button">
+                    <Text style={{ fontSize: 13, color: C.inkSoft, lineHeight: 18 }}>{tr.noSemester}</Text>
+                  </Pressable>
                 )}
               </View>
 

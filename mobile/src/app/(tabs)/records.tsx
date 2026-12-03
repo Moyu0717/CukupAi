@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, s } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
@@ -16,7 +16,11 @@ type Tab = "all" | "confirm" | "owed";
 export default function Records() {
   const { setState, state } = useSession();
   const tr = useT();
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>("all");
+  useEffect(() => {
+    if (tabParam === "all" || tabParam === "confirm" || tabParam === "owed") setTab(tabParam);
+  }, [tabParam]);
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [pending, setPending] = useState<PendingAction[]>([]);
   const [amount, setAmount] = useState("");

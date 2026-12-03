@@ -92,13 +92,13 @@ export default function Home() {
 
         <View style={{ marginHorizontal: 16, marginTop: 12, flexDirection: "row", gap: 8 }}>
           <Pressable
-            onPress={() => router.push("/what-if")}
+            onPress={() => router.push({ pathname: "/what-if", params: { tab: "past" } })}
             style={{ flex: 1, height: 52, borderRadius: 16, paddingHorizontal: 10, backgroundColor: C.butter, flexDirection: "row", alignItems: "center", gap: 8 }}
           >
             <Text style={{ fontSize: 12.5, fontWeight: "700", color: C.ink }}>↺ {tr.rewind}</Text>
           </Pressable>
           <Pressable
-            onPress={() => router.push("/records")}
+            onPress={() => router.push({ pathname: "/records", params: { tab: "confirm" } })}
             style={{ flex: 1, height: 52, borderRadius: 16, paddingHorizontal: 10, backgroundColor: C.peach, flexDirection: "row", alignItems: "center", gap: 8 }}
           >
             {pending > 0 && (

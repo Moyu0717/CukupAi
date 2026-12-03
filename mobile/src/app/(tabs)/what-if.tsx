@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LifelineChart } from "@/components/LifelineChart";
 import { PageHeader } from "@/components/PageHeader";
@@ -16,7 +16,12 @@ const money = (v: number) => (v < 0 ? "−RM" : "RM") + Math.abs(v).toFixed(2);
 // Two modes on one screen: "What if I buy…" (future) and "Time rewind" (past purchases).
 export default function WhatIfScreen() {
   const tr = useT();
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [mode, setMode] = useState<"future" | "past">("future");
+  useEffect(() => {
+    if (tabParam === "buy") setMode("future");
+    else if (tabParam === "past") setMode("past");
+  }, [tabParam]);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
