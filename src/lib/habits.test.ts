@@ -48,6 +48,17 @@ describe("birthdays", () => {
     const ev = birthdayEvents([{ id: "m", name: "Mum", birth_month: 12, birth_day: 9, budget_sen: 5000 }], "2026-12-01");
     expect(ev[0]).toMatchObject({ id: "birthday:m", date: "2026-12-09", budget_sen: 5000 });
   });
+  it("custom yearly items keep their name, people get '<name> birthday'", () => {
+    const ev = birthdayEvents(
+      [
+        { id: "m", name: "Mum", relation: "parent", birth_month: 12, birth_day: 9, budget_sen: 5000 },
+        { id: "s", name: "Spotify", relation: "custom", birth_month: 5, birth_day: 12, budget_sen: 12000 },
+        { id: "n", name: "No relation", birth_month: 1, birth_day: 2, budget_sen: 3000 },
+      ],
+      "2026-12-01",
+    );
+    expect(ev.map((e) => e.name)).toEqual(["Mum birthday", "Spotify", "No relation birthday"]);
+  });
 });
 
 describe("today allowance", () => {

@@ -66,6 +66,29 @@ export function receivableArgs(b: Record<string, unknown>): ReceivableArgs {
   };
 }
 
+/** Partial update for PATCH /api/transactions/:id (C6b). Only the fields present are changed. */
+export interface TransactionPatch {
+  type?: "expense" | "income";
+  amount_sen?: number;
+  category?: string;
+  note?: string | null;
+  occurred_on?: string;
+  event_id?: string | null;
+}
+export function transactionPatch(b: Record<string, unknown>): TransactionPatch {
+  if (Object.keys(b).length === 0) throw new ApiError(400, "Nothing to update");
+  if (b.type !== undefined && b.type !== "expense" && b.type !== "income") throw new ApiError(400, "type must be expense or income");
+  const category = b.category === undefined ? undefined : (text(b.category, "category", 30) ?? "other").toLowerCase();
+  const patch: { type?: "expense" | "income"; amount_sen?: number; category?: string; note?: string | null; occurred_on?: string; event_id?: string | null } = {};
+  if (b.type !== undefined) patch.type = b.type;
+  if (b.amount !== undefined) patch.amount_sen = toSen(b.amount, "amount");
+  if (b.category !== undefined) patch.category = (CATEGORIES as readonly string[]).includes(category!) ? category : "other";
+  if (b.note !== undefined) patch.note = text(b.note, "note", 200);
+  if (b.occurred_on !== undefined || b.date !== undefined) patch.occurred_on = date(b.occurred_on ?? b.date, "occurred_on", true)!;
+  if (b.event_id !== undefined) patch.event_id = text(b.event_id, "event_id", 64);
+  return patch;
+}
+
 export function eventPatch(b: Record<string, unknown>) {
   const patch: Record<string, unknown> = {};
   if (b.name !== undefined) patch.name = text(b.name, "name", 80, true);
@@ -93,25 +116,48 @@ export function calendarArgs(b: Record<string, unknown>): CalendarArgs {
 }
 
 export function personArgs(b: Record<string, unknown>): PersonArgs {
+  const full = personPatch(b);
+  if (full.name === undefined) throw new ApiError(400, "name is required");
+  if (full.birth_month === undefined || full.birth_day === undefined) throw new ApiError(400, "birthday is required");
+  return {
+    name: full.name,
+    relation: full.relation ?? null,
+    birth_month: full.birth_month,
+    birth_day: full.birth_day,
+    budget_sen: full.budget_sen ?? 0,
+  };
+}
+
+/** Partial update for PATCH /api/people/:id (C5). Only the fields present are changed. */
+export function personPatch(b: Record<string, unknown>): {
+  name?: string;
+  relation?: string | null;
+  birth_month?: number;
+  birth_day?: number;
+  budget_sen?: number;
+} {
+  const patch: { name?: string; relation?: string | null; birth_month?: number; birth_day?: number; budget_sen?: number } = {};
+  if (b.name !== undefined) patch.name = text(b.name, "name", 60, true) ?? undefined;
+  if (b.relation !== undefined) patch.relation = text(b.relation, "relation", 30);
   // Accept birthday "MM-DD" or "YYYY-MM-DD", or birth_month + birth_day
-  let month = Number(b.birth_month);
-  let day = Number(b.birth_day);
-  if (typeof b.birthday === "string") {
+  let month: number | undefined;
+  let day: number | undefined;
+  if (typeof b.birthday === "string" && b.birthday.trim() !== "") {
     const m = /^(?:\d{4}-)?(\d{1,2})-(\d{1,2})$/.exec(b.birthday.trim());
     if (!m) throw new ApiError(400, "birthday must be MM-DD");
     month = Number(m[1]);
     day = Number(m[2]);
   }
-  if (!Number.isInteger(month) || month < 1 || month > 12) throw new ApiError(400, "birth month must be 1-12");
-  const maxDay = new Date(Date.UTC(2024, month, 0)).getUTCDate(); // leap year, so 29 Feb is allowed
-  if (!Number.isInteger(day) || day < 1 || day > maxDay) throw new ApiError(400, "birth day is not valid for that month");
-  return {
-    name: text(b.name, "name", 60, true)!,
-    relation: text(b.relation, "relation", 30),
-    birth_month: month,
-    birth_day: day,
-    budget_sen: b.budget == null ? 0 : toSen(b.budget, "budget", { allowZero: true }),
-  };
+  if (b.birth_month !== undefined) month = Number(b.birth_month);
+  if (b.birth_day !== undefined) day = Number(b.birth_day);
+  if (month !== undefined && (!Number.isInteger(month) || month < 1 || month > 12)) throw new ApiError(400, "birth month must be 1-12");
+  const maxDay = month == null ? 31 : new Date(Date.UTC(2024, month, 0)).getUTCDate(); // leap year, so 29 Feb is allowed
+  if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > maxDay)) throw new ApiError(400, "birth day is not valid for that month");
+  if (month !== undefined) patch.birth_month = month;
+  if (day !== undefined) patch.birth_day = day;
+  if (b.budget !== undefined) patch.budget_sen = toSen(b.budget, "budget", { allowZero: true });
+  if (Object.keys(patch).length === 0) throw new ApiError(400, "Nothing to update");
+  return patch;
 }
 
 const STATE_CODES = ["JHR", "KDH", "KTN", "KUL", "LBN", "MLK", "NSN", "PHG", "PNG", "PRK", "PLS", "PJY", "SBH", "SWK", "SGR", "TRG"];
@@ -119,6 +165,7 @@ const STATE_CODES = ["JHR", "KDH", "KTN", "KUL", "LBN", "MLK", "NSN", "PHG", "PN
 /** PATCH /api/profile: settings and the onboarding numbers, any subset. */
 export function profilePatch(b: Record<string, unknown>) {
   const p: Record<string, unknown> = {};
+  if (b.balance !== undefined) p.balance_sen = toSen(b.balance, "balance", { allowZero: true });
   if (b.display_name !== undefined) p.display_name = text(b.display_name, "display_name", 60);
   if (b.language !== undefined) p.language = text(b.language, "language", 20) ?? "mixed";
   if (b.country !== undefined) {

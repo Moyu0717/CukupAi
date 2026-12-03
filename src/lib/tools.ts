@@ -3,8 +3,13 @@ import { CATEGORIES } from "./validate";
 
 // The tools Milo can call. Amounts are in RM; the backend converts and checks everything.
 
-export const WRITE_TOOLS = ["record_transaction", "create_event", "create_receivable", "settle_receivable"] as const;
+export const WRITE_TOOLS = [
+  "record_transaction", "create_event", "create_receivable", "settle_receivable",
+  "delete_transaction", "cancel_event", "add_yearly_item", "delete_receivable",
+] as const;
 export type WriteTool = (typeof WRITE_TOOLS)[number];
+/** Write tools whose proposal needs no database lookup, so propose() stays pure. */
+export type SyncWriteTool = Exclude<WriteTool, "delete_transaction">;
 
 export const TOOLS: ToolDef[] = [
   {
@@ -20,8 +25,69 @@ export const TOOLS: ToolDef[] = [
           category: { type: "string", enum: [...CATEGORIES] },
           note: { type: "string", description: "Short description, e.g. 'lunch'" },
           date: { type: "string", description: "YYYY-MM-DD, default today" },
+          event_name: { type: "string", description: "Name of the planned event this payment is for, e.g. 'KL trip'. Optional." },
         },
         required: ["type", "amount", "category"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "delete_transaction",
+      description: "Delete a recorded transaction that is wrong (mistake or duplicate). The balance goes back to what it was. Use the id from the recent transactions list, or 'last' for the most recent one.",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Transaction id, or 'last' for the most recent transaction" },
+        },
+        required: ["id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "cancel_event",
+      description: "Cancel a planned future event by name. It stops reserving money; spending already recorded stays.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Name of the planned event, e.g. 'KL trip'" },
+        },
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "add_yearly_item",
+      description: "Add a cost that comes every year on the same date: a birthday gift, an anniversary, a yearly subscription.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          month: { type: "number", description: "1-12" },
+          day: { type: "number", description: "Day of the month" },
+          budget: { type: "number", description: "Yearly budget in RM" },
+          relation: { type: "string", description: "Type of item: 'custom' for a general yearly item (default), or e.g. 'parent'/'friend' for a person's birthday" },
+        },
+        required: ["name", "month", "day", "budget"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "delete_receivable",
+      description: "Delete a pending money reminder (the user no longer expects that person to pay back). Money already received stays.",
+      parameters: {
+        type: "object",
+        properties: {
+          who: { type: "string", description: "Must match a name in the pending money list" },
+        },
+        required: ["who"],
       },
     },
   },

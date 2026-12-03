@@ -21,6 +21,11 @@ type Strings = {
   sayAgain: string;
   confirmCards: string;
   simulateOnly: string;
+  noTransaction: (q: string) => string;
+  manyTransactions: (list: string) => string;
+  noEvent: (q: string) => string;
+  manyEvents: (list: string) => string;
+  noReceivableToDelete: (who: string) => string;
 };
 
 export const T: Record<Lang, Strings> = {
@@ -35,6 +40,11 @@ export const T: Record<Lang, Strings> = {
     sayAgain: "嗯？可以再说一次吗？",
     confirmCards: "帮你整理好了，确认一下？",
     simulateOnly: "这只是模拟，还没有记账。要记录的话，请单独说一次。",
+    noTransaction: (q) => `我找不到「${q}」这笔交易。你想删除哪一笔？`,
+    manyTransactions: (l) => `有好几笔：${l}。是哪一笔？`,
+    noEvent: (q) => `我找不到计划「${q}」。你想取消哪一个？`,
+    manyEvents: (l) => `有好几个：${l}。是哪一个？`,
+    noReceivableToDelete: (w) => `我找不到「${w}」的待收款。要删除哪一笔？`,
   },
   ms: {
     noReceivable: (w) => `Saya tak jumpa hutang daripada "${w}". Siapa yang bayar balik?`,
@@ -47,6 +57,11 @@ export const T: Record<Lang, Strings> = {
     sayAgain: "Hmm? Boleh ulang sekali lagi?",
     confirmCards: "Dah siap, sila sahkan.",
     simulateOnly: "Ini simulasi sahaja, tiada rekod disimpan. Untuk simpan, cakap sekali lagi.",
+    noTransaction: (q) => `Saya tak jumpa transaksi "${q}". Nak padam yang mana?`,
+    manyTransactions: (l) => `Ada beberapa: ${l}. Yang mana satu?`,
+    noEvent: (q) => `Saya tak jumpa pelan "${q}". Nak batalkan yang mana?`,
+    manyEvents: (l) => `Ada beberapa: ${l}. Yang mana satu?`,
+    noReceivableToDelete: (w) => `Saya tak jumpa hutang daripada "${w}". Nak padam yang mana?`,
   },
   en: {
     noReceivable: (w) => `I can't find money owed by "${w}". Who paid you back?`,
@@ -59,5 +74,10 @@ export const T: Record<Lang, Strings> = {
     sayAgain: "Sorry, could you say that again?",
     confirmCards: "Here you go, please confirm.",
     simulateOnly: "That was just a simulation — nothing was saved. Tell me again to record it.",
+    noTransaction: (q) => `I can't find a transaction "${q}". Which one should I delete?`,
+    manyTransactions: (l) => `There are a few: ${l}. Which one?`,
+    noEvent: (q) => `I can't find a plan "${q}". Which one should I cancel?`,
+    manyEvents: (l) => `There are a few: ${l}. Which one?`,
+    noReceivableToDelete: (w) => `I can't find money owed by "${w}". Which reminder should I delete?`,
   },
 };

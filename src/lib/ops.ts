@@ -1,10 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "./http";
-import type { EventRow, ProfileRow, ReceivableRow, TransactionRow } from "./data";
+import type { EventRow, PersonRow, ProfileRow, ReceivableRow, TransactionRow } from "./data";
 import { check } from "./supabase";
 import { addDays } from "./dates";
 import { todayMY } from "./time";
-import type { EventArgs, ReceivableArgs, TransactionArgs } from "./validate";
+import type { EventArgs, PersonArgs, ReceivableArgs, TransactionArgs, TransactionPatch } from "./validate";
 
 // The only places that change money. Used by the manual endpoints and by Milo's confirm step.
 
@@ -85,6 +85,21 @@ export async function deleteTransaction(supabase: SupabaseClient, id: string): P
   if (error) rpcError(error.message);
 }
 
+/** Partial edit of a transaction (C6b): 007's RPC reverses the old row's effect and applies the new one atomically. */
+export async function updateTransaction(supabase: SupabaseClient, id: string, patch: TransactionPatch): Promise<TransactionRow> {
+  const { data, error } = await supabase.rpc("update_transaction", {
+    p_id: id,
+    p_type: patch.type,
+    p_amount_sen: patch.amount_sen,
+    p_category: patch.category,
+    p_note: patch.note,
+    p_occurred_on: patch.occurred_on,
+    p_event_id: patch.event_id,
+  });
+  if (error) rpcError(error.message);
+  return data as TransactionRow;
+}
+
 export async function createEvent(supabase: SupabaseClient, a: EventArgs): Promise<EventRow> {
   return check(await supabase.from("events").insert(a).select().single()) as EventRow;
 }
@@ -103,4 +118,23 @@ export async function settleReceivable(supabase: SupabaseClient, id: string, amo
   const { data, error } = await supabase.rpc("settle_receivable", { p_id: id, p_amount_sen: amount });
   if (error) rpcError(error.message);
   return data as ReceivableRow;
+}
+
+/** Delete a receivable reminder row. No balance change: money already received stays. */
+export async function deleteReceivable(supabase: SupabaseClient, id: string): Promise<{ deleted: string }> {
+  const rows = check(await supabase.from("receivables").delete().eq("id", id).select("id")) as { id: string }[];
+  if (!rows[0]) throw new ApiError(404, "receivable not found");
+  return { deleted: id };
+}
+
+/** Cancel (or otherwise update) a planned event; PATCH /api/events/:id uses this too. */
+export async function updateEvent(supabase: SupabaseClient, id: string, patch: Record<string, unknown>): Promise<EventRow> {
+  const rows = check(await supabase.from("events").update(patch).eq("id", id).select()) as EventRow[];
+  if (!rows[0]) throw new ApiError(404, "event not found");
+  return rows[0];
+}
+
+/** Add a birthday or yearly item (D7 add_yearly_item -> people). */
+export async function createPerson(supabase: SupabaseClient, a: PersonArgs): Promise<PersonRow> {
+  return check(await supabase.from("people").insert(a).select().single()) as PersonRow;
 }
