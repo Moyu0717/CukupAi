@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomNav, PreviewBanner, rm, ErrorNote, Loading } from "@/components/ui";
 import { LifelineCard } from "@/components/LifelineCard";
-import { BellIcon, CalendarIcon, ClockIcon, PinIcon, ReceiptIcon } from "@/components/icons";
+import { CalendarIcon, ClockIcon, PinIcon, ReceiptIcon, SettingsIcon } from "@/components/icons";
 import { fetchPendingActions } from "@/lib/client";
 import { useApp } from "@/lib/app-shell";
 
@@ -121,12 +121,13 @@ export default function HomePage() {
             {stateName}
             {dayTypeLabel ? ` · ${dayTypeLabel}` : ""}
           </Link>
-          <button
+          <Link
+            href="/settings"
             className="flex h-11 w-11 items-center justify-center rounded-full text-ink"
-            aria-label="Notifications"
+            aria-label="Settings"
           >
-            <BellIcon size={22} />
-          </button>
+            <SettingsIcon size={22} />
+          </Link>
         </div>
 
         {/* ── Greeting ── */}

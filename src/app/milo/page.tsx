@@ -45,6 +45,12 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const nowTime = () =>
   new Date().toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit" });
 
+const formatDMonYYYY = (d: string) => {
+  const date = new Date(`${d}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return d;
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+};
+
 function ActionCard({
   action,
   preview,
@@ -54,6 +60,7 @@ function ActionCard({
   preview?: { safe_to_spend_before: number; safe_to_spend_after: number };
   onDone: (msg: string) => void;
 }) {
+  const { malay } = useApp();
   const [status, setStatus] = useState<"pending" | "confirmed" | "rejected">("pending");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +104,20 @@ function ActionCard({
           .filter(([k, v]) => v !== null && v !== undefined && v !== "" && !k.endsWith("_id") && k !== "relation")
           .map(([k, v]) => ({
             label: k === "label" || k === "description" ? "" : ARG_LABEL[k] ?? k,
-            value: k === "label" || k === "description" ? String(v) : String(v),
+            value:
+              k === "label" || k === "description"
+                ? String(v)
+                : k === "amount" || k === "budget" || k === "paid"
+                  ? `RM ${Number(v).toFixed(2)}`
+                  : k === "type"
+                    ? String(v) === "expense"
+                      ? malay ? "Perbelanjaan" : "Expense"
+                      : String(v) === "income"
+                        ? malay ? "Pendapatan" : "Income"
+                        : String(v)
+                    : (k === "date" || k === "expected_date") && /^\d{4}-\d{2}-\d{2}$/.test(String(v))
+                      ? formatDMonYYYY(String(v))
+                      : String(v),
           }));
 
   const act = async (kind: "confirm" | "reject") => {
@@ -142,7 +162,7 @@ function ActionCard({
               <>
                 <span className="text-ink-soft">{r.label}</span>
                 <span className="font-medium text-ink">
-                  {r.value === "0" && r.label === "Payment" ? <Pill tone="sand">Unpaid</Pill> : r.value}
+                  {r.value === "RM 0.00" && r.label === "Payment" ? <Pill tone="sand">Unpaid</Pill> : r.value}
                 </span>
               </>
             ) : (

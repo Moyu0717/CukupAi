@@ -7,15 +7,15 @@ import { BuddyAvatar, type BuddyLook } from "@/components/BuddyAvatar";
 import { PERSONAS, personaLine, useBuddy, type BuddyPersona } from "@/lib/buddy";
 import { useApp } from "@/lib/app-shell";
 
-const LOOKS: { id: BuddyLook; label: string }[] = [
-  { id: "cat", label: "Kucing" },
-  { id: "sprout", label: "Tunas" },
-  { id: "bird", label: "Burung" },
+const LOOKS: { id: BuddyLook; malay: string; english: string }[] = [
+  { id: "cat", malay: "Kucing", english: "Cat" },
+  { id: "sprout", malay: "Tunas", english: "Sprout" },
+  { id: "bird", malay: "Burung", english: "Bird" },
 ];
 
 export default function BuddyPage() {
   const router = useRouter();
-  const { state } = useApp();
+  const { state, malay } = useApp();
   const [settings, save] = useBuddy();
   const [draft, setDraft] = useState(settings);
 
@@ -71,7 +71,7 @@ export default function BuddyPage() {
               }`}
             >
               <BuddyAvatar look={l.id} size={52} />
-              <span className="text-[12px] font-semibold text-ink">{l.label}</span>
+              <span className="text-[12px] font-semibold text-ink">{malay ? l.malay : l.english}</span>
             </button>
           ))}
         </div>
