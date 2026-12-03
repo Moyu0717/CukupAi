@@ -5,7 +5,7 @@ import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, s } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
-import { CATEGORIES, type PendingAction, type Transaction } from "@/lib/cukup-api";
+import { CATEGORIES, type LifeEvent, type PendingAction, type Transaction } from "@/lib/cukup-api";
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
@@ -22,6 +22,8 @@ export default function Records() {
     if (tabParam === "all" || tabParam === "confirm" || tabParam === "owed") setTab(tabParam);
   }, [tabParam]);
   const [txs, setTxs] = useState<Transaction[]>([]);
+  const [plans, setPlans] = useState<LifeEvent[]>([]);
+  const [planId, setPlanId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction[]>([]);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -44,6 +46,7 @@ export default function Records() {
   const load = useCallback(() => {
     api.transactions(50).then((x) => setTxs(x.transactions)).catch(() => undefined);
     api.pendingActions().then((x) => setPending(x.actions)).catch(() => undefined);
+    api.events().then((x) => setPlans(x.events.filter((e) => e.status === "planned"))).catch(() => undefined);
   }, []);
   useFocusEffect(load);
 
@@ -83,6 +86,7 @@ export default function Records() {
     if (t === txType) return;
     setTxType(t);
     setCategory(t === "income" ? "allowance" : "food");
+    setPlanId(null);
     setForceNext(false);
     setErr(null);
   };
@@ -110,10 +114,11 @@ export default function Records() {
       } else {
         occurred_on = today || undefined;
       }
-      await api.addTransaction({ type: txType, amount: Number(amount), category, note: note || undefined, force: forceNext, occurred_on });
+      await api.addTransaction({ type: txType, amount: Number(amount), category, note: note || undefined, force: forceNext, occurred_on, event_id: planId ?? undefined });
       setAmount("");
       setNote("");
       setForceNext(false);
+      setPlanId(null);
       setDateMode("today");
       setOtherDate("");
       const [s] = await Promise.all([api.state(), Promise.resolve(load())]);
@@ -365,6 +370,22 @@ export default function Records() {
                     </Pressable>
                   ))}
                 </View>
+                {txType === "expense" && plans.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.forPlan}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      <Pressable onPress={() => { setPlanId(null); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: planId === null ? C.forest : C.sand }}>
+                        <Text style={{ color: planId === null ? "#fff" : C.ink, fontSize: 13 }}>{tr.notForPlan}</Text>
+                      </Pressable>
+                      {plans.map((p) => (
+                        <Pressable key={p.id} onPress={() => { setPlanId(p.id); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: planId === p.id ? C.forest : C.sand }}>
+                          <Text numberOfLines={1} style={{ color: planId === p.id ? "#fff" : C.ink, fontSize: 13 }}>{p.name}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                    <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.forPlanHint}</Text>
+                  </View>
+                )}
                 {txType === "income" ? (
                   <Pressable onPress={add} disabled={saving || !(Number(amount) > 0)} style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: saving || !(Number(amount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}>
                     <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addIncome}</Text>
