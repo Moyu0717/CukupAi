@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LifelineChart } from "@/components/LifelineChart";
 import { PageHeader } from "@/components/PageHeader";
@@ -46,6 +47,12 @@ function Future() {
   const [r, setR] = useState<WhatIf | null>(null);
   // a slow older request must not overwrite the result of a newer one
   const reqId = useRef(0);
+  const [focusKey, setFocusKey] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setFocusKey((k) => k + 1);
+    }, []),
+  );
   useEffect(() => {
     const n = Number(extra);
     if (!(n >= 0)) return;
@@ -61,7 +68,7 @@ function Future() {
         });
     }, 400);
     return () => clearTimeout(t);
-  }, [extra, onTime]);
+  }, [extra, onTime, focusKey]);
 
   const payday = r ? fmtDay(r.baseline.days[r.baseline.days.length - 1].date) : "";
   const buyBalance = r?.simulated.min_balance ?? 0;
@@ -175,9 +182,12 @@ function Past() {
   const [r, setR] = useState<Rewind | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    api.transactions(30).then((x) => setTxs(x.transactions.filter((t) => t.type === "expense"))).catch(() => undefined);
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      setR(null);
+      api.transactions(30).then((x) => setTxs(x.transactions.filter((t) => t.type === "expense"))).catch(() => undefined);
+    }, []),
+  );
   return (
     <>
       <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiRewindIntro}</Text>
