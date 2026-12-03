@@ -188,7 +188,7 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
     // v2: lifeline extras
     today: () => req<TodayBudget>("GET", "/api/today"),
     habits: () => req<Habits>("GET", "/api/habits"),
-    updateProfile: (p: Partial<{ display_name: string; language: string; country: string; state_code: string | null; daily_essential: number; break_daily: number | null; emergency_reserve: number; next_income_date: string | null; next_income: number | null; auto_record_notifications: boolean; income_cadence: "monthly" | "semester" | "none" | null }>) =>
+    updateProfile: (p: Partial<{ display_name: string; language: string; country: string; state_code: string | null; daily_essential: number; break_daily: number | null; emergency_reserve: number; next_income_date: string | null; next_income: number | null; auto_record_notifications: boolean; income_cadence: "monthly" | "semester" | "none" | null; balance: number }>) =>
       req<AppState>("PATCH", "/api/profile", p),
     holidays: (from?: string, to?: string) => req<{ country: string; state_code: string | null; holidays: Holiday[]; source: string | null }>("GET", `/api/holidays?${new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) })}`),
     calendar: () => req<{ periods: CalendarPeriod[] }>("GET", "/api/calendar"),
@@ -198,6 +198,8 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
     people: () => req<{ people: Person[] }>("GET", "/api/people"),
     addPerson: (p: { name: string; relation?: string; birthday: string /* MM-DD */; budget: number }) => req<{ person: Person }>("POST", "/api/people", p),
     deletePerson: (id: string) => req<{ ok: true }>("DELETE", `/api/people/${id}`),
+    updatePerson: (id: string, p: { name?: string; relation?: string; birthday?: string; budget?: number }) => req<{ person: Person }>("PATCH", `/api/people/${id}`, p),
+    deleteReceivable: (id: string) => req<{ ok: true }>("DELETE", `/api/receivables/${id}`),
     rewind: (q: { transaction_id?: string; category?: string; keyword?: string; days?: number }) =>
       req<Rewind>("GET", `/api/rewind?${new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))}`),
     ingestNotification: (n: { package: string; title?: string; text?: string; posted_at?: number }) => req<IngestResult>("POST", "/api/ingest/notification", n),

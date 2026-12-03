@@ -129,7 +129,7 @@ export default function Planner() {
     setSheetOpen(true);
   }
 
-  // People have no update endpoint, so editing a yearly item = create the new one, then delete the old.
+  // A type change (once ↔ every year) can't edit in place, so create the new item first, then remove the old.
   async function saveItem() {
     const name = item.title.trim();
     const budget = Number(item.budget);
@@ -164,12 +164,7 @@ export default function Planner() {
         return;
       }
       if (sheetMode === "edit" && editingPerson) {
-        const added = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget }));
-        if (!added) {
-          setSavingItem(false);
-          return;
-        }
-        ok = await run(() => api.deletePerson(editingPerson.id)).then((r) => r !== null);
+        ok = await run(() => api.updatePerson(editingPerson.id, { name, birthday: dm, budget })).then((r) => r !== null);
       } else if (sheetMode === "edit" && editingEvent) {
         // type change: create the yearly item first, then cancel the old event
         const added = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget }));

@@ -188,6 +188,27 @@ export default function Records() {
     }
   }
 
+  function deleteOwed(id: string, who: string) {
+    Alert.alert(tr.deleteItemTitle, tr.deleteOwedBody(who), [
+      { text: tr.cancelBtn, style: "cancel" },
+      {
+        text: tr.yesDelete,
+        style: "destructive",
+        onPress: () => {
+          void (async () => {
+            try {
+              setErr(null);
+              await api.deleteReceivable(id);
+              setState(await api.state());
+            } catch (e) {
+              setErr((e as Error).message);
+            }
+          })();
+        },
+      },
+    ]);
+  }
+
   async function settleSome(id: string, remaining: number) {
     const v = num(repayAmount);
     if (!(v > 0) || v >= remaining) {
@@ -352,6 +373,15 @@ export default function Records() {
                       {tr.notCashYet}{r.expected_date ? ` · ${tr.dueOn(fmtDay(r.expected_date))}` : ""}
                     </Text>
                   </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={tr.deleteOwedA11y(r.who)}
+                    onPress={() => deleteOwed(r.id, r.who)}
+                    hitSlop={10}
+                    style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+                  >
+                    <Text style={{ color: C.inkSoft, fontSize: 16, fontWeight: "700" }}>✕</Text>
+                  </Pressable>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${tr.gotIt} ${r.who}`}

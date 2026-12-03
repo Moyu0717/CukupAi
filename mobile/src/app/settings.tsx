@@ -129,6 +129,7 @@ export default function Settings() {
     setMoneyMsg(null);
     try {
       const updates: Parameters<typeof api.updateProfile>[0] = {};
+      if (money.balance.trim() && balance !== p.balance) updates.balance = balance;
       if (money.daily.trim() && daily !== p.daily_essential) updates.daily_essential = daily;
       const iso = money.date.trim() ? toIsoDate(money.date) : null;
       if ((iso ?? null) !== (p.next_income_date ?? null)) updates.next_income_date = iso;
@@ -136,15 +137,6 @@ export default function Settings() {
       if (money.cadence !== p.income_cadence) updates.income_cadence = money.cadence;
       if (money.stateCode !== p.state_code) updates.state_code = money.stateCode;
       let result = Object.keys(updates).length ? await api.updateProfile(updates) : await api.state();
-      if (money.balance.trim() && balance !== p.balance) {
-        const diff = balance - p.balance;
-        // date the correction yesterday (UTC, never phone-local) so it doesn't count as today's spending
-        const y = new Date(`${state!.today}T00:00:00Z`);
-        y.setUTCDate(y.getUTCDate() - 1);
-        const yesterday = `${String(y.getUTCFullYear()).padStart(4, "0")}-${String(y.getUTCMonth() + 1).padStart(2, "0")}-${String(y.getUTCDate()).padStart(2, "0")}`;
-        await api.addTransaction({ type: diff > 0 ? "income" : "expense", amount: Math.abs(diff), category: "other", note: "Balance correction", force: true, occurred_on: yesterday });
-        result = await api.state();
-      }
       setState(result);
       setMoneyMsg(tr.saved);
       setTimeout(() => setMoneyMsg(null), 3000);
