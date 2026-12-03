@@ -73,6 +73,8 @@ export interface Snapshot {
   holidays?: Holiday[];
   /** Past 60 days of expenses not tied to an event, plus today's. */
   habitTxs?: HabitTx[];
+  /** 20 most recent transactions (any type), for Milo's delete_transaction tool. */
+  recentTxs?: TransactionRow[];
 }
 
 export async function loadProfile(supabase: SupabaseClient): Promise<ProfileRow> {
@@ -90,7 +92,7 @@ function optional<T>(r: { data: T[] | null; error: { code?: string; message: str
 export async function loadSnapshot(supabase: SupabaseClient): Promise<Snapshot> {
   const today = todayMY();
   const profile = await loadProfile(supabase);
-  const [events, receivables, calendar, people, txs, hol] = await Promise.all([
+  const [events, receivables, calendar, people, txs, hol, recent] = await Promise.all([
     supabase.from("events").select("id,name,date,budget_sen,paid_sen,status").eq("status", "planned").order("date"),
     supabase.from("receivables").select("id,who,amount_sen,received_sen,expected_date,status").eq("status", "pending").order("expected_date"),
     supabase.from("calendar_periods").select("id,kind,label,start_date,end_date").order("start_date"),
@@ -98,6 +100,7 @@ export async function loadSnapshot(supabase: SupabaseClient): Promise<Snapshot> 
     supabase.from("transactions").select("amount_sen,category,occurred_on")
       .eq("type", "expense").is("event_id", null).gte("occurred_on", addDays(today, -60)).limit(5000),
     getHolidays(profile.country ?? "MY", profile.state_code),
+    supabase.from("transactions").select("*").order("created_at", { ascending: false }).limit(20),
   ]);
   const cal = optional(calendar) as CalendarRow[];
   return {
@@ -108,6 +111,7 @@ export async function loadSnapshot(supabase: SupabaseClient): Promise<Snapshot> 
     calendar: cal,
     people: optional(people) as PersonRow[],
     habitTxs: check(txs) as HabitTx[],
+    recentTxs: check(recent) as TransactionRow[],
     holidays: [...hol.holidays, ...ownHolidays(cal)].sort((x, y) => x.date.localeCompare(y.date)),
   };
 }

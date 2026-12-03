@@ -112,6 +112,8 @@ export function priorsFrom(daily_essential_sen: number, break_daily_sen: number 
 export interface Person {
   id: string;
   name: string;
+  /** "custom" yearly items (anniversaries, subscriptions) keep their own name; people get "<name> birthday". */
+  relation?: string | null;
   birth_month: number;
   birth_day: number;
   budget_sen: number;
@@ -135,7 +137,7 @@ export function birthdayEvents(people: Person[], today: string) {
     .filter((p) => p.budget_sen > 0)
     .map((p) => ({
       id: `birthday:${p.id}`,
-      name: `${p.name} birthday`,
+      name: p.relation === "custom" ? p.name : `${p.name} birthday`,
       date: nextBirthday(today, p.birth_month, p.birth_day),
       budget_sen: p.budget_sen,
       paid_sen: 0,

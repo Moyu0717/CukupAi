@@ -41,7 +41,7 @@ npm run spike                # check the LLM picks the right tools
 npm run dev
 ```
 
-Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`, `supabase/demo.sql`, then `supabase/migrations/002_lifeline_v2.sql`, `003_review_fixes.sql` and `004_review_hardening.sql` (all safe to run twice).
+Set up the database: in the Supabase SQL editor, run `supabase/schema.sql`, then `supabase/functions.sql`, `supabase/demo.sql`, then `supabase/migrations/002_lifeline_v2.sql`, `003_review_fixes.sql`, `004_review_hardening.sql`, `005_income_range.sql`, `006_reset_demo_income_range.sql` and `007_update_transaction.sql` (all safe to run twice).
 
 On Windows, if `npm run build` fails with `EXDEV` on a Next.js telemetry file, run `$env:NEXT_TELEMETRY_DISABLED=1; npm run build` in PowerShell.
 
@@ -58,20 +58,20 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | POST | `/api/onboarding` | Balance, daily essentials, next income date (`D/M/YYYY` ok), optional `income_min`/`income_max` (RM) |
 | GET | `/api/state` | Everything the home page needs |
 | GET | `/api/lifeline?extra=100&onTime=1&override_<eventId>=120` | What-if (read only) |
-| GET/POST | `/api/transactions` · DELETE `/api/transactions/:id` | Spending and income |
-| GET/POST | `/api/events` · PATCH `/api/events/:id` | Future plans |
-| GET/POST | `/api/receivables` · POST `/api/receivables/:id/settle` | Money owed to you |
-| POST | `/api/chat` | Talk to Milo → proposed actions or a simulation |
+| GET/POST | `/api/transactions` · PATCH/DELETE `/api/transactions/:id` | Spending and income (PATCH fixes a wrong amount/category/date atomically) |
+| GET/POST | `/api/events` · PATCH/DELETE `/api/events/:id` | Future plans |
+| GET/POST | `/api/receivables` · POST `/api/receivables/:id/settle` · DELETE `/api/receivables/:id` | Money owed to you (delete drops the reminder; received money stays) |
+| POST | `/api/chat` | Talk to Milo → proposed actions or a simulation; optional `persona` (`gentle` / `sassy` / `coach`) |
 | POST | `/api/actions/:id/confirm` · `/reject` | Confirm or reject Milo's proposal |
 | POST | `/api/transcribe` | Audio (`audio` form field) → text |
 | GET | `/api/cron/keepalive` | Daily Vercel Cron ping so the free Supabase project is never paused |
 | GET | `/api/today` | Today's allowance, spent, left, status + ready-made notification text (widget / ongoing notification / lock screen) |
 | GET | `/api/habits` | Usual daily spend by type of day (class weekday / weekend / sem break / public holiday) and by category |
-| PATCH | `/api/profile` | Settings: `state_code`, `country`, `break_daily`, `auto_record_notifications`, onboarding numbers, `income_min`/`income_max` |
+| PATCH | `/api/profile` | Settings: `state_code`, `country`, `break_daily`, `auto_record_notifications`, onboarding numbers, `income_min`/`income_max`, `balance` (corrects the cash figure itself) |
 | GET | `/api/holidays?from=&to=` | Public holidays for the user's country / Malaysian state |
 | GET/POST | `/api/calendar` · DELETE `/api/calendar/:id` | Academic calendar (term / break / exam) |
 | POST | `/api/calendar/parse` | Pasted calendar text or an image → periods to confirm (saves nothing) |
-| GET/POST | `/api/people` · DELETE `/api/people/:id` | Birthdays that cost money, reserved in the Lifeline |
+| GET/POST/PATCH | `/api/people` · PATCH/DELETE `/api/people/:id` | Birthdays and custom yearly items (relation `custom`), reserved in the Lifeline |
 | GET | `/api/rewind?transaction_id=` · `?keyword=&days=` · `?category=&days=` | Time rewind: what if I had not bought it (read only) |
 | POST | `/api/ingest/notification` | Android bank / e-wallet notification → proposed transaction (`{sample: 0-4}` for the demo) |
 | GET | `/api/actions` | Proposed actions waiting for confirmation |
@@ -95,7 +95,7 @@ Password reset: the Supabase Auth redirect allowlist must include `https://cukup
 - The habit model is plain statistics over the last 60 days (no AI), blended with the user's own estimate until there is a week of data.
 - Reading notifications only works on Android. iOS does not allow it.
 - Holidays come from officeholidays.com iCal feeds (cached for a day). If the feed is down, those days count as normal days.
-- Edits and cancellations are done on the Records and Planner pages, not by voice yet.
+- Edits by voice: Milo can delete a wrong transaction ("delete my last one"), cancel a plan by name, add yearly items and delete pending-money reminders — all through the same confirm card. Manual edits are on the Records and Planner pages.
 
 ## Roadmap
 
