@@ -1,16 +1,22 @@
-import { useCallback, useRef, useState } from "react";
-import { Alert, Pressable, Text, TextInput, View } from "react-native";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
-import { Body, Button, Card, H1, Label, Pill, Screen, s } from "@/components/ui";
+import { Button, s } from "@/components/ui";
+import { PageHeader } from "@/components/PageHeader";
+import { SegTabs } from "@/components/SegTabs";
 import { CATEGORIES, type PendingAction, type Transaction } from "@/lib/cukup-api";
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
 import { C, fmtDay, rm } from "@/lib/theme";
 
+type Tab = "all" | "confirm" | "owed";
+
 export default function Records() {
-  const { setState } = useSession();
+  const { setState, state } = useSession();
   const tr = useT();
+  const [tab, setTab] = useState<Tab>("all");
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [pending, setPending] = useState<PendingAction[]>([]);
   const [amount, setAmount] = useState("");
@@ -28,6 +34,19 @@ export default function Records() {
     api.pendingActions().then((x) => setPending(x.actions)).catch(() => undefined);
   }, []);
   useFocusEffect(load);
+
+  const weekSpent = useMemo(() => {
+    if (!state) return 0;
+    const from = new Date(`${state.today}T00:00:00Z`);
+    from.setUTCDate(from.getUTCDate() - 6);
+    const fromStr = from.toISOString().slice(0, 10);
+    return state.transactions
+      .filter((t) => t.type === "expense" && t.occurred_on >= fromStr && t.occurred_on <= state.today)
+      .reduce((sum, t) => sum + t.amount, 0);
+  }, [state]);
+
+  const showBank = pending.length > 0 && (tab === "all" || tab === "confirm");
+  const showOwed = tab === "owed" || (tab === "all" && (state?.receivables.length ?? 0) > 0);
 
   async function add() {
     if (savingRef.current) return;
@@ -84,66 +103,157 @@ export default function Records() {
     }
   }
 
+  async function settle(id: string) {
+    try {
+      setErr(null);
+      await api.settleReceivable(id);
+      setState(await api.state());
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
   return (
-    <Screen>
-      <H1>{tr.records}</H1>
-      {pending.length > 0 && (
-        <Card style={{ backgroundColor: C.warnBg }}>
-          <Label>From your notifications — confirm?</Label>
-          {pending.map((p) => (
-            <View key={p.id} style={{ gap: 6 }}>
-              <Body>{String(p.args.note ?? p.args.category)} · {rm(Number(p.args.amount))} ({String(p.args.type)})</Body>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}><Button title={tr.confirmBtn} onPress={() => decide(p.id, true)} /></View>
-                <View style={{ flex: 1 }}><Button title={tr.ignoreBtn} variant="ghost" onPress={() => decide(p.id, false)} /></View>
-              </View>
-            </View>
-          ))}
-        </Card>
-      )}
-      <Card>
-        <Label>{tr.addExpense}</Label>
-        <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
-        <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={editNote} />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-          {CATEGORIES.filter((c) => !["salary", "allowance"].includes(c)).map((c) => (
-            <Pressable key={c} onPress={() => setCategory(c)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? C.forest : C.sand }}>
-              <Text style={{ color: category === c ? "#fff" : C.ink, fontSize: 13 }}>{c}</Text>
-            </Pressable>
-          ))}
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={{ paddingHorizontal: 20 }}>
+          <PageHeader title={tr.records} subtitle={tr.recordsSub(rm(weekSpent))} image={require("../../../assets/cukup/records-wallet.webp")} />
         </View>
-        {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
-      </Card>
-      <Card>
-        <Label>{tr.history}</Label>
-        {txs.map((t) => (
-          <View key={t.id} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, opacity: deleting === t.id ? 0.4 : 1 }}>
-            <Body>{fmtDay(t.occurred_on)}  {t.note ?? t.category}</Body>
-            <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-              {t.source === "notification" && <Pill tone="muted">auto</Pill>}
-              <Text style={{ color: t.type === "income" ? C.forest : C.ink, fontWeight: "600" }}>{t.type === "income" ? "+" : "-"}{rm(t.amount)}</Text>
-              <Pressable
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={`${tr.deleteBtn} ${t.note ?? t.category}`}
-                disabled={deleting === t.id}
-                onPress={() => Alert.alert(
-                  tr.deleteRecordTitle,
-                  tr.deleteRecordBody(t.note ?? t.category, rm(t.amount), fmtDay(t.occurred_on)),
-                  [
-                    { text: tr.cancelBtn, style: "cancel" },
-                    { text: tr.deleteBtn, style: "destructive", onPress: () => void remove(t.id) },
-                  ],
-                )}
-                style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
-              >
-                <Text style={{ color: C.inkSoft, fontSize: 16 }}>✕</Text>
-              </Pressable>
+        <View style={{ paddingHorizontal: 20, gap: 14 }}>
+          {err && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
+
+          <SegTabs
+            tabs={[
+              { key: "all" as Tab, label: tr.tabAll },
+              { key: "confirm" as Tab, label: tr.tabToConfirm(pending.length) },
+              { key: "owed" as Tab, label: tr.tabOwed },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+
+          {showBank && (
+            <View style={{ gap: 8 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.fromBank}</Text>
+                <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.savedAfterConfirm}</Text>
+              </View>
+              {pending.length === 0 && tab === "confirm" && <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.nothingToConfirm}</Text>}
+              {pending.map((p) => {
+                const pType = String(p.args.type);
+                const pAmount = Number(p.args.amount);
+                const pLabel = String(p.args.note ?? p.args.category);
+                const pCategory = String(p.args.category);
+                return (
+                  <View key={p.id} style={{ height: 64, borderRadius: 18, backgroundColor: C.card, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#E0B98E", paddingLeft: 12, paddingRight: 8, flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 13.5, fontWeight: "700", color: C.ink }} numberOfLines={1}>{pLabel}</Text>
+                      <Text style={{ fontSize: 11, color: C.inkSoft }} numberOfLines={1}>{pCategory}</Text>
+                    </View>
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink }}>{pType === "expense" ? "−" : "+"}{rm(pAmount)}</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${tr.ignoreBtn} ${pLabel}`}
+                      onPress={() => void decide(p.id, false)}
+                      style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, alignItems: "center", justifyContent: "center" }}
+                    >
+                      <Text style={{ fontSize: 14, color: C.inkSoft }}>✕</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${tr.confirmBtn} ${pLabel}`}
+                      onPress={() => void decide(p.id, true)}
+                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.forestDeep, alignItems: "center", justifyContent: "center" }}
+                    >
+                      <Text style={{ fontSize: 14, fontWeight: "700", color: "#fff" }}>✓</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
             </View>
-          </View>
-        ))}
-      </Card>
-    </Screen>
+          )}
+
+          {showOwed && (
+            <View>
+              {tab === "owed" && (state?.receivables.length ?? 0) === 0 && (
+                <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.noOwed}</Text>
+              )}
+              {(state?.receivables ?? []).map((r) => (
+                <View key={r.id} style={{ backgroundColor: C.leaf, borderRadius: 18, padding: 12, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                  <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink }}>{r.who.slice(0, 2).toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: "700", color: C.ink }} numberOfLines={1}>{r.who} · {rm(r.amount - r.received)}</Text>
+                    <Text style={{ fontSize: 11, color: C.forestDeep }} numberOfLines={1}>
+                      {tr.notCashYet}{r.expected_date ? ` · ${tr.dueOn(fmtDay(r.expected_date))}` : ""}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${tr.gotIt} ${r.who}`}
+                    onPress={() => void settle(r.id)}
+                    style={{ borderRadius: 999, backgroundColor: C.night, paddingHorizontal: 12, paddingVertical: 7 }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#FFFBF5" }}>{tr.gotIt}</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {tab === "all" && (
+            <>
+              <View style={{ backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 8 }}>
+                <Text style={{ fontSize: 12, color: C.inkSoft, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 }}>{tr.addExpense}</Text>
+                <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
+                <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={editNote} />
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {CATEGORIES.filter((c) => !["salary", "allowance"].includes(c)).map((c) => (
+                    <Pressable key={c} onPress={() => setCategory(c)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? C.forest : C.sand }}>
+                      <Text style={{ color: category === c ? "#fff" : C.ink, fontSize: 13 }}>{c}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
+              </View>
+
+              <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.recent}</Text>
+              {txs.map((t) => (
+                <View key={t.id} style={{ height: 52, borderRadius: 16, backgroundColor: C.card, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6, opacity: deleting === t.id ? 0.4 : 1 }}>
+                  <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: t.type === "income" ? C.leaf : C.peach, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink }}>{(t.category[0] ?? "").toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: C.ink }} numberOfLines={1}>{t.note ?? t.category}</Text>
+                    <Text style={{ fontSize: 10.5, color: C.inkSoft }} numberOfLines={1}>{fmtDay(t.occurred_on)}{t.source === "notification" ? " · auto" : ""}</Text>
+                  </View>
+                  <Text style={{ fontSize: 13.5, fontWeight: "700", color: t.type === "income" ? C.forestDeep : C.ink }}>
+                    {t.type === "income" ? "+" : "−"}{rm(t.amount)}
+                  </Text>
+                  <Pressable
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${tr.deleteBtn} ${t.note ?? t.category}`}
+                    disabled={deleting === t.id}
+                    onPress={() => Alert.alert(
+                      tr.deleteRecordTitle,
+                      tr.deleteRecordBody(t.note ?? t.category, rm(t.amount), fmtDay(t.occurred_on)),
+                      [
+                        { text: tr.cancelBtn, style: "cancel" },
+                        { text: tr.deleteBtn, style: "destructive", onPress: () => void remove(t.id) },
+                      ],
+                    )}
+                    style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+                  >
+                    <Text style={{ color: C.inkSoft, fontSize: 16 }}>✕</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
