@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { PlusIcon, CloseIcon, CheckIcon } from "@/components/icons";
+import { CloseIcon, CheckIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   fetchTransactions,
@@ -19,6 +19,7 @@ import {
   deleteTransaction,
   createReceivable,
   settleReceivable,
+  deleteReceivable,
   type Transaction,
   type EventItem,
   type Receivable,
@@ -173,17 +174,21 @@ function RecordsInner() {
   // delete-confirmation sheet
   const [confirmTx, setConfirmTx] = useState<Transaction | null>(null);
 
-  // receivable sheets
+  // owed-to-you: inline add form (not a pop-up)
   const [addRecv, setAddRecv] = useState(false);
   const [who, setWho] = useState("");
   const [rAmount, setRAmount] = useState("");
   const [rDate, setRDate] = useState("");
   const [recvErr, setRecvErr] = useState("");
   const [recvBusy, setRecvBusy] = useState(false);
-  const [settling, setSettling] = useState<Receivable | null>(null);
-  const [settleAmt, setSettleAmt] = useState("");
-  const [settleErr, setSettleErr] = useState("");
-  const [settleBusy, setSettleBusy] = useState(false);
+  // repay panel that opens inline under one debt row
+  const [repayId, setRepayId] = useState<string | null>(null);
+  const [repayMode, setRepayMode] = useState<"all" | "some">("all");
+  const [repayAmount, setRepayAmount] = useState("");
+  const [repayBusy, setRepayBusy] = useState(false);
+  // delete-confirmation sheet for a debt row
+  const [confirmRecv, setConfirmRecv] = useState<Receivable | null>(null);
+  const [delRecvBusy, setDelRecvBusy] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
 
   const loadAll = async () => {
@@ -384,6 +389,7 @@ function RecordsInner() {
       setAddRecv(false);
       setWho(""); setRAmount(""); setRDate("");
       await loadAll();
+      if (!previewMode) void refresh();
     } catch (err) {
       setRecvErr(err instanceof Error ? err.message : (malay ? "Tidak dapat simpan." : "Could not save."));
     } finally {
@@ -391,28 +397,60 @@ function RecordsInner() {
     }
   };
 
-  const submitSettle = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!settling) return;
-    setSettleBusy(true);
-    setSettleErr("");
+  const closeRepay = () => { setRepayId(null); setRepayMode("all"); setRepayAmount(""); setRecvErr(""); };
+
+  const settleFull = async (r: Receivable) => {
+    if (repayBusy) return;
+    setRepayBusy(true);
+    setRecvErr("");
     try {
-      const amt = settleAmt.trim() === "" ? undefined : num(settleAmt);
-      if (amt != null && (isNaN(amt) || amt <= 0)) throw new Error(malay ? "Masukkan jumlah yang sah, atau kosongkan untuk penyelesaian penuh." : "Enter a valid amount, or leave empty for full settlement.");
-      if (!previewMode) await settleReceivable(settling.id, amt);
-      setSettling(null);
-      setSettleAmt("");
+      if (!previewMode) await settleReceivable(r.id);
+      closeRepay();
       await loadAll();
       if (!previewMode) void refresh();
     } catch (err) {
-      setSettleErr(err instanceof Error ? err.message : (malay ? "Tidak dapat rekod." : "Could not settle."));
+      setRecvErr(err instanceof Error ? err.message : (malay ? "Tidak dapat rekod." : "Could not settle."));
     } finally {
-      setSettleBusy(false);
+      setRepayBusy(false);
+    }
+  };
+
+  const settlePart = async (r: Receivable) => {
+    const v = num(repayAmount);
+    if (isNaN(v) || v <= 0 || v >= r.amount - r.received) {
+      setRecvErr(malay ? "Masukkan jumlah kurang daripada baki tertunggak." : "Enter an amount less than the outstanding balance.");
+      return;
+    }
+    if (repayBusy) return;
+    setRepayBusy(true);
+    setRecvErr("");
+    try {
+      if (!previewMode) await settleReceivable(r.id, v);
+      closeRepay();
+      await loadAll();
+      if (!previewMode) void refresh();
+    } catch (err) {
+      setRecvErr(err instanceof Error ? err.message : (malay ? "Tidak dapat rekod." : "Could not settle."));
+    } finally {
+      setRepayBusy(false);
+    }
+  };
+
+  const removeRecv = async (r: Receivable) => {
+    setDelRecvBusy(true);
+    try {
+      if (!previewMode) await deleteReceivable(r.id);
+      setConfirmRecv(null);
+      await loadAll();
+      if (!previewMode) void refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : (malay ? "Tidak dapat padam." : "Could not delete."));
+    } finally {
+      setDelRecvBusy(false);
     }
   };
 
   const pendingRecv = (recvs ?? []).filter((r) => r.status === "pending");
-  const pendingTotal = pendingRecv.reduce((s, r) => s + (r.amount - r.received), 0);
   const showBank = (pending ?? []).length > 0 && (tab === "all" || tab === "confirm");
   const chip = (selected: boolean, income: boolean) =>
     `rounded-full px-3 py-1.5 text-[12px] font-medium capitalize transition-all ${selected ? (income ? "bg-forest-deep text-cream" : "bg-forest text-cream") : "bg-sand/70 text-ink-soft"}`;
@@ -523,6 +561,36 @@ function RecordsInner() {
         {/* ── All ── */}
         {tab === "all" && (
           <div className="mt-4 space-y-2 animate-fade">
+            {pendingRecv.length > 0 && (
+              <div className="space-y-2">
+                {pendingRecv.map((r) => {
+                  const outstanding = r.amount - r.received;
+                  return (
+                    <div key={r.id} className="flex items-center gap-2.5 rounded-2xl bg-leaf px-3 py-3">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-[13px] font-bold text-ink"
+                        aria-hidden
+                      >
+                        {r.who.slice(0, 2).toUpperCase()}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-bold text-ink">{r.who} · {rm(outstanding)}</p>
+                        <p className="text-[11px] text-forest-deep">
+                          {malay ? "Belum dikira sebagai tunai" : "Not counted as cash yet"}
+                          {r.expected_date && ` · ${malay ? "tutup" : "due"} ${fmtDay(r.expected_date)}`}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setTab("owed")}
+                        className="shrink-0 rounded-full bg-night px-3 py-2 text-[11.5px] font-semibold text-cream transition-all active:scale-95"
+                      >
+                        {malay ? "Dapat dah" : "Got it"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <Card className="px-4 py-4">
               <form onSubmit={(e) => void submitTx(e, dupPending)}>
                 <div className="flex gap-2">
@@ -665,51 +733,126 @@ function RecordsInner() {
           </div>
         )}
 
-        {/* ── Owed to you (receivables; part 2 reworks this) ── */}
+        {/* ── Owed to you (receivables) ── */}
         {tab === "owed" && (
           <div className="mt-4 space-y-2.5 animate-fade">
-            <Card className="flex items-center justify-between px-4 py-3">
-              <div>
-                <p className="text-[13px] font-semibold text-ink">{malay ? "Jumlah tertunggak" : "Pending total"}</p>
-                <p className="text-[11.5px] text-ink-soft">{malay ? "Belum dikira sebagai tunai" : "Not counted as cash yet"}</p>
-              </div>
-              <span className="text-[16px] font-semibold text-warn">{rm(pendingTotal)}</span>
-            </Card>
-
-            {pendingRecv.length === 0 && (
-              <Card className="px-4 py-8 text-center text-[13px] text-ink-soft">
-                {malay ? "Tiada tertunggak — semua sudah selesai." : "Nothing pending — everyone settled up."}
+            <button
+              onClick={() => { setAddRecv((v) => !v); setRecvErr(""); }}
+              className="rounded-full bg-night px-4 py-2.5 text-[13px] font-semibold text-cream transition-all active:scale-[0.98]"
+            >
+              {malay ? "+ Seseorang berhutang kepada saya" : "+ Someone owes me"}
+            </button>
+            {addRecv && (
+              <Card className="px-4 py-4">
+                <form onSubmit={(e) => void submitRecv(e)}>
+                  <input
+                    autoFocus
+                    value={who}
+                    onChange={(e) => setWho(e.target.value)}
+                    placeholder={malay ? "Siapa? cth. Ali" : "Who? e.g. Ali"}
+                    className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                  />
+                  <input
+                    inputMode="decimal"
+                    value={rAmount}
+                    onChange={(e) => setRAmount(e.target.value)}
+                    placeholder={malay ? "Berapa (RM)" : "How much (RM)"}
+                    className="mt-3 w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[16px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                  />
+                  <input
+                    value={rDate}
+                    onChange={(e) => setRDate(e.target.value)}
+                    placeholder={malay ? "Bila mereka bayar? (pilihan, cth. 20/12/2026)" : "When will they pay? (optional, e.g. 20/12/2026)"}
+                    className="mt-3 w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14px] focus:border-forest focus:outline-none"
+                  />
+                  {recvErr && <p className="mt-2.5 text-[12.5px] text-risk">{recvErr}</p>}
+                  <Button type="submit" className="mt-3 w-full" disabled={recvBusy}>
+                    {recvBusy ? (malay ? "Menyimpan…" : "Saving…") : (malay ? "Simpan" : "Save")}
+                  </Button>
+                </form>
               </Card>
             )}
-            {pendingRecv.map((r, i) => {
+            {pendingRecv.length === 0 && !addRecv && (
+              <Card className="px-4 py-8 text-center text-[13px] text-ink-soft">
+                {malay ? "Tiada siapa berhutang kepada anda." : "Nobody owes you money."}
+              </Card>
+            )}
+            {pendingRecv.map((r) => {
               const outstanding = r.amount - r.received;
               return (
-                <Card key={r.id} className="p-4" delay={i * 40}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-[14.5px] font-semibold text-ink">{r.who}</p>
-                      <p className="mt-0.5 text-[12px] text-ink-soft">
-                        {r.expected_date ? (malay ? `Dijangka ${fmtDay(r.expected_date)}` : `Expected ${fmtDay(r.expected_date)}`) : (malay ? "Tiada tarikh dijangka" : "No expected date")}
-                        {r.received > 0 && ` · ${malay ? "diterima" : "received"} ${rm(r.received)} ${malay ? "daripada" : "of"} ${rm(r.amount)}`}
+                <div key={r.id}>
+                  <div className="flex items-center gap-2.5 rounded-2xl bg-leaf px-3 py-3">
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-[13px] font-bold text-ink"
+                      aria-hidden
+                    >
+                      {r.who.slice(0, 2).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-bold text-ink">{r.who} · {rm(outstanding)}</p>
+                      <p className="text-[11px] text-forest-deep">
+                        {malay ? "Belum dikira sebagai tunai" : "Not counted as cash yet"}
+                        {r.expected_date && ` · ${malay ? "tutup" : "due"} ${fmtDay(r.expected_date)}`}
                       </p>
                     </div>
-                    <span className="shrink-0 text-[15px] font-semibold text-ink">{rm(outstanding)}</span>
-                  </div>
-                  <div className="mt-3">
                     <button
-                      onClick={() => { setSettling(r); setSettleAmt(String(outstanding)); }}
-                      className="w-full rounded-full bg-forest py-2.5 text-[13px] font-semibold text-cream transition-all active:scale-[0.98]"
+                      onClick={() => setConfirmRecv(r)}
+                      disabled={delRecvBusy}
+                      aria-label={`${malay ? "Padam" : "Delete"} ${r.who}`}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center text-ink-soft transition-colors hover:text-risk disabled:opacity-40"
                     >
-                      {malay ? "Rekod pembayaran balik" : "Record repayment"}
+                      ✕
+                    </button>
+                    <button
+                      onClick={() => { setRepayId(repayId === r.id ? null : r.id); setRepayMode("all"); setRepayAmount(""); setRecvErr(""); }}
+                      className="shrink-0 rounded-full bg-night px-3 py-2 text-[11.5px] font-semibold text-cream transition-all active:scale-95"
+                    >
+                      {malay ? "Dapat dah" : "Got it"}
                     </button>
                   </div>
-                </Card>
+                  {repayId === r.id && (
+                    <Card className="mt-2 px-4 py-4">
+                      {recvErr && <p className="mb-2.5 text-[12.5px] text-risk">{recvErr}</p>}
+                      <div className="flex flex-wrap gap-1.5">
+                        {([
+                          ["all", malay ? "Semua" : "All of it"],
+                          ["some", malay ? "Sebahagian" : "Part of it"],
+                        ] as ["all" | "some", string][]).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => { setRepayMode(key); setRecvErr(""); }}
+                            className={`rounded-full px-3 py-1.5 text-[12px] font-medium transition-all ${
+                              repayMode === key ? "bg-forest text-cream" : "bg-sand/70 text-ink-soft"
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      {repayMode === "some" ? (
+                        <>
+                          <input
+                            inputMode="decimal"
+                            value={repayAmount}
+                            onChange={(e) => setRepayAmount(e.target.value)}
+                            placeholder={malay ? "Berapa mereka bayar balik? (RM)" : "How much did they pay back? (RM)"}
+                            className="mt-3 w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[16px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                          />
+                          <Button className="mt-3 w-full" disabled={repayBusy} onClick={() => void settlePart(r)}>
+                            {repayBusy ? (malay ? "Menyimpan…" : "Saving…") : (malay ? "Simpan" : "Save")}
+                          </Button>
+                        </>
+                      ) : (
+                        <Button className="mt-3 w-full" disabled={repayBusy} onClick={() => void settleFull(r)}>
+                          {repayBusy ? (malay ? "Menyimpan…" : "Saving…") : (malay ? "Dapat dah" : "Got it")}
+                        </Button>
+                      )}
+                    </Card>
+                  )}
+                </div>
               );
             })}
-
-            <Button className="mt-1 w-full" variant="soft" onClick={() => { setAddRecv(true); setRecvErr(""); }}>
-              <PlusIcon size={16} /> {malay ? "Tambah wang yang berhutang kepada anda" : "Add money owed to you"}
-            </Button>
           </div>
         )}
       </div>
@@ -788,63 +931,23 @@ function RecordsInner() {
         </Sheet>
       )}
 
-      {/* add receivable sheet */}
-      {addRecv && (
-        <Sheet title={malay ? "Wang yang berhutang kepada anda" : "Money owed to you"} onClose={() => setAddRecv(false)}>
-          <form onSubmit={(e) => void submitRecv(e)}>
-            <input
-              autoFocus
-              value={who}
-              onChange={(e) => setWho(e.target.value)}
-              placeholder={malay ? "Daripada siapa, cth. Ali" : "From whom, e.g. Ali"}
-              className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-            />
-            <input
-              inputMode="decimal"
-              value={rAmount}
-              onChange={(e) => setRAmount(e.target.value)}
-              placeholder={malay ? "Jumlah dalam RM" : "Amount in RM"}
-              className="mt-3 w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[16px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-            />
-            <input
-              type="date"
-              value={rDate}
-              onChange={(e) => setRDate(e.target.value)}
-              className="mt-3 w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14px] text-ink focus:border-forest focus:outline-none"
-            />
-            <p className="mt-2 text-[11.5px] leading-relaxed text-ink-soft/80">
-              {malay
-                ? "Wang ini kekal tertunggak — ia hanya menjadi tunai apabila anda rekod pembayaran balik."
-                : "This money stays pending — it only becomes cash when you record the repayment."}
-            </p>
-            {recvErr && <p className="mt-2.5 text-[12.5px] text-risk">{recvErr}</p>}
-            <Button type="submit" className="mt-3 w-full" disabled={recvBusy}>
-              {recvBusy ? (malay ? "Menyimpan…" : "Saving…") : (malay ? "Tambah" : "Add")}
-            </Button>
-          </form>
-        </Sheet>
-      )}
-
-      {/* settle sheet */}
-      {settling && (
-        <Sheet title={`${malay ? "Pembayaran balik daripada" : "Repayment from"} ${settling.who}`} onClose={() => setSettling(null)}>
-          <form onSubmit={(e) => void submitSettle(e)}>
-            <p className="text-[13px] text-ink-soft">
-              {malay ? "Tertunggak:" : "Outstanding:"} <span className="font-semibold text-ink">{rm(settling.amount - settling.received)}</span>
-            </p>
-            <input
-              autoFocus
-              inputMode="decimal"
-              value={settleAmt}
-              onChange={(e) => setSettleAmt(e.target.value)}
-              placeholder={malay ? "Jumlah diterima (kosong = penuh)" : "Amount received (empty = full)"}
-              className="mt-3 w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[16px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-            />
-            {settleErr && <p className="mt-2.5 text-[12.5px] text-risk">{settleErr}</p>}
-            <Button type="submit" className="mt-3 w-full" disabled={settleBusy}>
-              {settleBusy ? (malay ? "Menyimpan…" : "Saving…") : (malay ? "Rekod pembayaran balik" : "Record repayment")}
-            </Button>
-          </form>
+      {/* delete-debt confirm sheet */}
+      {confirmRecv && (
+        <Sheet title={malay ? "Padam ini?" : "Delete this?"} onClose={() => setConfirmRecv(null)}>
+          <p className="text-[13.5px] leading-relaxed text-ink-soft">
+            {malay
+              ? `Entri ${confirmRecv.who} akan dipadam. Wang yang sudah diterima kekal dalam baki anda.`
+              : `${confirmRecv.who}'s entry will be removed. Money already received stays in your balance.`}
+          </p>
+          <Button className="mt-3 w-full" variant="danger" disabled={delRecvBusy} onClick={() => void removeRecv(confirmRecv)}>
+            {delRecvBusy ? (malay ? "Memadam…" : "Deleting…") : (malay ? "Ya, padam" : "Yes, delete")}
+          </Button>
+          <button
+            onClick={() => setConfirmRecv(null)}
+            className="mt-2 w-full py-2 text-[13.5px] font-semibold text-ink-soft transition-colors hover:text-ink"
+          >
+            {malay ? "Batal" : "Cancel"}
+          </button>
         </Sheet>
       )}
 

@@ -349,6 +349,7 @@ export const patchEvent = (id: string, p: { name?: string; date?: string; budget
 export const fetchReceivables = () => get<{ receivables: Receivable[] }>("/api/receivables");
 export const createReceivable = (r: { who: string; amount: number; expected_date?: string }) =>
   post<{ receivable: Receivable }>("/api/receivables", r);
+export const deleteReceivable = (id: string) => api(`/api/receivables/${id}`, { method: "DELETE" });
 export const settleReceivable = (id: string, amount?: number) =>
   post<{ receivable: Receivable }>(`/api/receivables/${id}/settle`, amount == null ? {} : { amount });
 export interface PendingAction { id: string; tool_name: string; args: Record<string, unknown>; source: string; created_at: string }
