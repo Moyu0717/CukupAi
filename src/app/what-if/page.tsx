@@ -55,7 +55,7 @@ function WhatIfInner() {
   return (
     <div className="paper-texture min-h-dvh pb-28">
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
-        <h1 className="text-[26px] font-semibold text-ink">{tab === "past" ? (malay ? "Undur masa" : "Time rewind") : malay ? "Bagaimana jika" : "What-if"}</h1>
+        <h1 className="text-[26px] font-semibold text-ink">{malay ? "Bagaimana jika" : "What-if"}</h1>
         <p className="mt-0.5 text-[13px] text-ink-soft">{malay ? "Cuba dulu sebelum berbelanja. Tiada apa-apa disimpan." : "Try it before you spend it. Nothing is saved."}</p>
 
         <Hero

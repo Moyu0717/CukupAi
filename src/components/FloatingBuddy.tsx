@@ -83,7 +83,21 @@ export function FloatingBuddy() {
     setReady(true);
     const onResize = () => setPos((p) => ({ ...p, y: clampY(p.y) }));
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const dismiss = () => {
+      setHint(false);
+      try {
+        window.localStorage.setItem(HINT_KEY, "1");
+      } catch {
+        // ignore
+      }
+    };
+    const timer = window.setTimeout(dismiss, 6000);
+    document.addEventListener("pointerdown", dismiss);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.clearTimeout(timer);
+      document.removeEventListener("pointerdown", dismiss);
+    };
   }, []);
 
   const dismissHint = () => {

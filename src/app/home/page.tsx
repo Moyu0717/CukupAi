@@ -200,7 +200,7 @@ export default function HomePage() {
             className="flex h-[52px] items-center gap-2 rounded-2xl bg-butter px-2.5 text-[12.5px] font-bold text-ink"
           >
             <ClockIcon size={16} className="shrink-0" />
-            <span className="truncate">↺ {malay ? "Undur" : "Rewind"}</span>
+            <span className="truncate">{malay ? "Undur" : "Rewind"}</span>
           </Link>
           <Link
             href="/records?tab=confirm"

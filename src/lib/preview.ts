@@ -25,6 +25,7 @@ export function previewState(): StateResponse {
     bal -= 25;
     days.push({ day: i, date: plus(i), balance: Math.max(bal, 0), spend: 25 });
   }
+  const minBal = Math.min(...days.map((d) => d.balance));
   return {
     today: T,
     profile: {
@@ -39,7 +40,7 @@ export function previewState(): StateResponse {
     lifeline: {
       safe_to_spend: 62.5,
       end_balance: 112.5,
-      min_balance: 0,
+      min_balance: minBal,
       risk_date: plus(12),
       shortfall_date: null,
       horizon_days: 14,
@@ -143,14 +144,16 @@ export function previewChat(message: string): ChatResponse {
 export function previewWhatIf(extra: number, onTime: boolean): WhatIfResponse {
   const base = previewState().lifeline;
   const simDays = base.days.map((d) => ({ ...d, balance: Math.max(d.balance - extra, 0) }));
+  const simMinBal = Math.min(...simDays.map((d) => d.balance));
   const onTimeDays = base.days.map((d, i) =>
     i >= 4 ? { ...d, balance: d.balance - extra + 80 } : { ...d, balance: Math.max(d.balance - extra, 0) },
   );
+  const onTimeMinBal = Math.min(...onTimeDays.map((d) => d.balance));
   return {
     baseline: base,
     simulated: onTime
-      ? { ...base, days: onTimeDays, safe_to_spend: Math.max(base.safe_to_spend - extra + 80, 0), end_balance: Math.max(base.end_balance - extra + 80, 0) }
-      : { ...base, days: simDays, safe_to_spend: Math.max(base.safe_to_spend - extra, 0), end_balance: Math.max(base.end_balance - extra, 0) },
+      ? { ...base, days: onTimeDays, min_balance: onTimeMinBal, safe_to_spend: Math.max(base.safe_to_spend - extra + 80, 0), end_balance: Math.max(base.end_balance - extra + 80, 0) }
+      : { ...base, days: simDays, min_balance: simMinBal, safe_to_spend: Math.max(base.safe_to_spend - extra, 0), end_balance: Math.max(base.end_balance - extra, 0) },
     delta_end_balance: onTime ? 80 - extra : -extra,
   };
 }
