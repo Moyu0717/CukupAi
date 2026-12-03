@@ -28,6 +28,11 @@ export default function Records() {
   const [forceNext, setForceNext] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [owedOpen, setOwedOpen] = useState(false);
+  const [owedWho, setOwedWho] = useState("");
+  const [owedAmount, setOwedAmount] = useState("");
+  const [owedDate, setOwedDate] = useState("");
+  const [savingOwed, setSavingOwed] = useState(false);
   const savingRef = useRef(false);
 
   const load = useCallback(() => {
@@ -123,6 +128,40 @@ export default function Records() {
     }
   }
 
+  // accepts "YYYY-M-D", "D/M/YYYY", "D-M-YYYY"; returns "YYYY-MM-DD" or null
+  function normalizeOwedDate(raw: string): string | null {
+    const m = raw.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$|^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (!m) return null;
+    const [y, mo, d] = m[1] ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number(m[6]), Number(m[5]), Number(m[4])];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+    return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+
+  async function saveOwed() {
+    if (savingOwed || !owedWho.trim() || !(Number(owedAmount) > 0)) return;
+    const expected = owedDate.trim() ? normalizeOwedDate(owedDate) : "";
+    if (owedDate.trim() && !expected) {
+      setErr(tr.badDate);
+      return;
+    }
+    setSavingOwed(true);
+    try {
+      setErr(null);
+      await api.addReceivable({ who: owedWho.trim(), amount: Number(owedAmount), expected_date: expected || undefined });
+      setOwedWho("");
+      setOwedAmount("");
+      setOwedDate("");
+      setOwedOpen(false);
+      setState(await api.state());
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSavingOwed(false);
+    }
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
@@ -185,7 +224,35 @@ export default function Records() {
 
           {showOwed && (
             <View>
-              {tab === "owed" && (state?.receivables.length ?? 0) === 0 && (
+              {tab === "owed" && (
+                <View style={{ gap: 8 }}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={tr.addOwed}
+                    onPress={() => setOwedOpen((v) => !v)}
+                    style={{ alignSelf: "flex-start", borderRadius: 999, backgroundColor: C.night, paddingHorizontal: 14, paddingVertical: 8 }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: "#FFFBF5" }}>{tr.addOwed}</Text>
+                  </Pressable>
+                  {owedOpen && (
+                    <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 8 }}>
+                      <TextInput style={s.input} placeholder={tr.owedWho} value={owedWho} onChangeText={setOwedWho} />
+                      <TextInput style={s.input} placeholder={tr.owedAmount} keyboardType="decimal-pad" value={owedAmount} onChangeText={setOwedAmount} />
+                      <TextInput style={s.input} placeholder={tr.owedDate} value={owedDate} onChangeText={setOwedDate} autoCapitalize="none" />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={tr.saveOwed}
+                        onPress={() => void saveOwed()}
+                        disabled={savingOwed || !owedWho.trim() || !(Number(owedAmount) > 0)}
+                        style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: savingOwed || !owedWho.trim() || !(Number(owedAmount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}
+                      >
+                        <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{savingOwed ? tr.savingBtn : tr.saveOwed}</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              )}
+              {tab === "owed" && (state?.receivables.length ?? 0) === 0 && !owedOpen && (
                 <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.noOwed}</Text>
               )}
               {(state?.receivables ?? []).map((r) => (
