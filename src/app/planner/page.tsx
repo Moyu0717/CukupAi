@@ -180,7 +180,9 @@ function PlannerInner() {
 
   // ── Mobile-style semester card (Upcoming tab): current period + timeline bar ──
   const currentPeriod = useMemo(() => {
-    const sorted = [...(periods ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
+    const sorted = [...(periods ?? [])]
+      .filter((p) => p.kind === "term" || p.kind === "exam")
+      .sort((a, b) => a.start_date.localeCompare(b.start_date));
     return sorted.find((p) => p.start_date <= today && p.end_date >= today) ?? sorted.find((p) => p.start_date > today) ?? null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periods, today]);
