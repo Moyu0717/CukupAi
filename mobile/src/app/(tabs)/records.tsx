@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Body, Button, Card, H1, Label, Pill, Screen, s } from "@/components/ui";
@@ -19,6 +19,8 @@ export default function Records() {
   const [err, setErr] = useState<string | null>(null);
   // set only after a possible_duplicate 409, cleared when the user edits the form
   const [forceNext, setForceNext] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const load = useCallback(() => {
     api.transactions(50).then((x) => setTxs(x.transactions)).catch(() => undefined);
@@ -27,14 +29,17 @@ export default function Records() {
   useFocusEffect(load);
 
   async function add() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
       setErr(null);
       await api.addTransaction({ type: "expense", amount: Number(amount), category, note: note || undefined, force: forceNext });
       setAmount("");
       setNote("");
       setForceNext(false);
-      setState(await api.state());
-      load();
+      const [s] = await Promise.all([api.state(), Promise.resolve(load())]);
+      setState(s);
     } catch (e) {
       const x = e as { code?: string; message: string };
       if (x.code === "possible_duplicate") {
@@ -44,6 +49,9 @@ export default function Records() {
       } else {
         setErr(x.message);
       }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
@@ -90,7 +98,7 @@ export default function Records() {
           ))}
         </View>
         {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title={forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={!(Number(amount) > 0)} />
+        <Button title={saving ? "Saving…" : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
       </Card>
       <Card>
         <Label>{tr.history}</Label>
