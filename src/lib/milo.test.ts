@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Snapshot } from "./data";
 import { runLifeline } from "./data";
-import { applyToSnapshot, propose, proposeDeleteTransaction, resolveEventId, systemPrompt, PERSONAS } from "./milo";
+import { applyToSnapshot, describeAction, destructiveFallback, propose, proposeDeleteTransaction, resolveEventId, systemPrompt, PERSONAS } from "./milo";
 import type { TransactionRow } from "./data";
 
 const tx = (id: string, type: "expense" | "income", amount_sen: number, note: string | null, occurred_on: string): TransactionRow => ({
@@ -58,12 +58,16 @@ describe("Milo proposals", () => {
 describe("Milo D7 tools", () => {
   it("delete_transaction 'last' resolves to the most recent transaction", () => {
     const p = proposeDeleteTransaction(snap(), { id: "last" });
-    expect(p).toEqual({ tool: "delete_transaction", args: { transaction_id: "t1", label: `expense RM12.5 food "lunch" on 2026-12-01` } });
+    expect(p).toEqual({
+      tool: "delete_transaction",
+      args: { transaction_id: "t1", label: `expense RM12.5 food "lunch" on 2026-12-01`, note: "lunch", amount_sen: 1250 },
+    });
   });
 
   it("delete_transaction by id, and unknown ids ask instead", () => {
     expect(proposeDeleteTransaction(snap(), { id: "t3" })).toEqual({
-      tool: "delete_transaction", args: { transaction_id: "t3", label: `income RM500 food "allowance" on 2026-11-25` },
+      tool: "delete_transaction",
+      args: { transaction_id: "t3", label: `income RM500 food "allowance" on 2026-11-25`, note: "allowance", amount_sen: 50000 },
     });
     expect("ask" in proposeDeleteTransaction(snap(), { id: "00000000-0000-0000-0000-000000000000" })).toBe(true);
     expect("ask" in proposeDeleteTransaction(snap(), { id: "not an id" })).toBe(true);
@@ -91,6 +95,14 @@ describe("Milo D7 tools", () => {
   it("add_yearly_item defaults to relation custom and goes to people", () => {
     const p = propose(snap(), "add_yearly_item", { name: "Spotify", month: 5, day: 12, budget: 120 });
     expect(p).toEqual({ tool: "add_yearly_item", args: { name: "Spotify", relation: null, birth_month: 5, birth_day: 12, budget_sen: 12000 } });
+  });
+
+  it("add_yearly_item strips a trailing \"(’s) birthday\" from the model's name", () => {
+    const p = propose(snap(), "add_yearly_item", { name: "Mum's birthday", month: 3, day: 5, budget: 100 });
+    expect(p).toEqual({ tool: "add_yearly_item", args: { name: "Mum", relation: null, birth_month: 3, birth_day: 5, budget_sen: 10000 } });
+    expect(propose(snap(), "add_yearly_item", { name: "Dad Birthday", month: 6, day: 1, budget: 30 })).toMatchObject({ args: { name: "Dad" } });
+    // a name that just contains the word stays intact
+    expect(propose(snap(), "add_yearly_item", { name: "Birthday sale", month: 6, day: 1, budget: 30 })).toMatchObject({ args: { name: "Birthday sale" } });
   });
 
   it("delete_receivable matches by who and removes the reminder", () => {
@@ -134,6 +146,51 @@ describe("E9: persona", () => {
     expect(systemPrompt(s, "gentle").split("\n").length).toBe(systemPrompt(s).split("\n").length);
     expect(systemPrompt(s, undefined)).not.toContain("Tone:");
     expect(systemPrompt(s)).not.toContain("Tone:");
+  });
+});
+
+describe("confirm-card args (describeAction)", () => {
+  it("record_transaction linked to an event shows a plain `plan` key with the event name", () => {
+    const s = snap();
+    const p = propose(s, "record_transaction", { type: "expense", amount: 150, category: "transport", event_id: "e1" }) as {
+      tool: "record_transaction";
+    };
+    expect(describeAction(p as never, s)).toMatchObject({ amount: 150, plan: "KL Hackathon", event_id: "e1" });
+  });
+
+  it("record_transaction without an event shows plan: null, and no snapshot is fine", () => {
+    const p = propose(snap(), "record_transaction", { type: "expense", amount: 12.5, category: "food" }) as { tool: "record_transaction" };
+    expect(describeAction(p as never, snap())).toMatchObject({ amount: 12.5, plan: null, event_id: null });
+    expect(describeAction(p as never)).toMatchObject({ plan: null });
+  });
+
+  it("add_yearly_item returns the mobile card's keys (birth_month, birth_day, budget_sen) plus the web ones", () => {
+    const p = propose(snap(), "add_yearly_item", { name: "Mum", relation: "parent", month: 3, day: 5, budget: 100 });
+    expect(describeAction(p as never)).toEqual({
+      name: "Mum", relation: "parent", month: 3, day: 5, budget: 100, birth_month: 3, birth_day: 5, budget_sen: 10000,
+    });
+  });
+});
+
+describe("destructive replies name the item (D7 review #4)", () => {
+  it("a generic reply is replaced with one that names the transaction", () => {
+    const p = proposeDeleteTransaction(snap(), { id: "t1" }) as { tool: "delete_transaction"; args: { label: string } };
+    expect(destructiveFallback("Here you go, please confirm.", [p as never], "en")).toBe(
+      'Delete this entry? expense RM12.5 food "lunch" on 2026-12-01',
+    );
+    // a reply that already describes the item is kept
+    const good = 'Deleting your lunch (RM12.5) from today.';
+    expect(destructiveFallback(good, [p as never], "en")).toBe(good);
+  });
+
+  it("cancel_event and delete_receivable get naming fallbacks too", () => {
+    const cancel = propose(snap(), "cancel_event", { name: "KL Hackathon" }) as { tool: "cancel_event"; args: { name: string } };
+    expect(destructiveFallback("Here you go, please confirm.", [cancel as never], "en")).toBe('Cancel the plan "KL Hackathon"?');
+    const del = propose(snap(), "delete_receivable", { who: "Ali" }) as { tool: "delete_receivable"; args: { who: string } };
+    expect(destructiveFallback("Done, please confirm.", [del as never], "en")).toBe('Delete the pending money from "Ali"?');
+    // non-destructive proposals never trigger the fallback
+    const rec = propose(snap(), "record_transaction", { type: "expense", amount: 5, category: "food" });
+    expect(destructiveFallback("Here you go, please confirm.", [rec as never], "en")).toBe("Here you go, please confirm.");
   });
 });
 

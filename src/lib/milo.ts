@@ -18,7 +18,7 @@ export type ProposedArgs =
   | { tool: "create_event"; args: EventArgs }
   | { tool: "create_receivable"; args: ReceivableArgs }
   | { tool: "settle_receivable"; args: { receivable_id: string; who: string; amount_sen: number } }
-  | { tool: "delete_transaction"; args: { transaction_id: string; label: string } }
+  | { tool: "delete_transaction"; args: { transaction_id: string; label: string; note: string | null; amount_sen: number } }
   | { tool: "cancel_event"; args: { event_id: string; name: string } }
   | { tool: "add_yearly_item"; args: PersonArgs }
   | { tool: "delete_receivable"; args: { receivable_id: string; who: string } };
@@ -99,9 +99,13 @@ export function propose(s: Snapshot, name: SyncWriteTool, raw: Record<string, un
         return { tool: name, args: eventArgs(raw) };
       case "create_receivable":
         return { tool: name, args: receivableArgs(raw) };
-      case "add_yearly_item":
-        // the tool's parameters are month/day; the shared validator expects birth_month/birth_day
-        return { tool: name, args: personArgs({ ...raw, birth_month: raw.month ?? raw.birth_month, birth_day: raw.day ?? raw.birth_day }) };
+      case "add_yearly_item": {
+        // the tool's parameters are month/day; the shared validator expects birth_month/birth_day.
+        // models often say "Mum's birthday" — the Lifeline adds " birthday" itself,
+        // so strip it or the event reads "Mum's birthday birthday"
+        const stripped = String(raw.name ?? "").replace(/\s*(?:'s\s+)?birthday\s*$/i, "").trim();
+        return { tool: name, args: personArgs({ ...raw, name: stripped, birth_month: raw.month ?? raw.birth_month, birth_day: raw.day ?? raw.birth_day }) };
+      }
       case "settle_receivable": {
         const who = norm(raw.who);
         const matches = s.receivables.filter((r) => like(who, r.who.toLowerCase()));
@@ -138,14 +142,15 @@ export function proposeDeleteTransaction(s: Snapshot, raw: Record<string, unknow
   const t = T[lang];
   const id = String(raw.id ?? "").trim();
   const label = (x: TransactionRow) => `${x.type} RM${toRM(x.amount_sen)} ${x.category}${x.note ? ` "${x.note}"` : ""} on ${x.occurred_on}`;
+  const args = (x: TransactionRow) => ({ transaction_id: x.id, label: label(x), note: x.note, amount_sen: x.amount_sen });
   const list = s.recentTxs ?? [];
   if (id.toLowerCase() === "last") {
     if (!list[0]) return { ask: t.noTransaction("last") };
-    return { tool: "delete_transaction", args: { transaction_id: list[0].id, label: label(list[0]) } };
+    return { tool: "delete_transaction", args: args(list[0]) };
   }
   const tx = id ? list.find((x) => x.id === id) : undefined;
   if (!tx) return { ask: t.noTransaction(id) };
-  return { tool: "delete_transaction", args: { transaction_id: tx.id, label: label(tx) } };
+  return { tool: "delete_transaction", args: args(tx) };
 }
 
 /** 7a: event_name from the model -> the user's closest planned event by case-insensitive match, or none. */
@@ -191,10 +196,17 @@ export function applyToSnapshot(s: Snapshot, actions: ProposedArgs[]): Snapshot 
   return next;
 }
 
-export function describeAction(a: ProposedArgs): Record<string, unknown> {
+export function describeAction(a: ProposedArgs, s?: Snapshot): Record<string, unknown> {
   switch (a.tool) {
-    case "record_transaction":
-      return { type: a.args.type, amount: toRM(a.args.amount_sen), category: a.args.category, note: a.args.note, date: a.args.occurred_on };
+    case "record_transaction": {
+      // name the plan this payment counts towards, so the confirm card reads "RM150 -> KL trip".
+      // `plan` is the plain key the mobile card shows (it hides *_id keys).
+      const ev = a.args.event_id ? s?.events.find((e) => e.id === a.args.event_id) : undefined;
+      return {
+        type: a.args.type, amount: toRM(a.args.amount_sen), category: a.args.category, note: a.args.note, date: a.args.occurred_on,
+        event_id: a.args.event_id, plan: ev?.name ?? null,
+      };
+    }
     case "create_event":
       return { name: a.args.name, date: a.args.date, budget: toRM(a.args.budget_sen), paid: toRM(a.args.paid_sen) };
     case "create_receivable":
@@ -206,7 +218,11 @@ export function describeAction(a: ProposedArgs): Record<string, unknown> {
     case "cancel_event":
       return { event_id: a.args.event_id, name: a.args.name };
     case "add_yearly_item":
-      return { name: a.args.name, relation: a.args.relation, month: a.args.birth_month, day: a.args.birth_day, budget: toRM(a.args.budget_sen) };
+      // birth_month/birth_day/budget_sen are what the mobile card reads; month/day/budget stay for the web card
+      return {
+        name: a.args.name, relation: a.args.relation, month: a.args.birth_month, day: a.args.birth_day, budget: toRM(a.args.budget_sen),
+        birth_month: a.args.birth_month, birth_day: a.args.birth_day, budget_sen: a.args.budget_sen,
+      };
     case "delete_receivable":
       return { receivable_id: a.args.receivable_id, who: a.args.who };
   }
@@ -340,17 +356,40 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
     proposals.map(async (p, i) => ({
       id: rows[i].id,
       tool_name: p.tool,
-      args: describeAction(p),
+      args: describeAction(p, snap),
       possible_duplicate: p.tool === "record_transaction" ? (await findDuplicate(supabase, p.args)) !== null : false,
     })),
   );
 
   return {
-    reply: result.content?.trim() || T[lang].confirmCards,
+    reply: destructiveFallback(result.content?.trim() || T[lang].confirmCards, proposals, lang),
     actions,
     preview: { safe_to_spend_before: toRM(before), safe_to_spend_after: toRM(after) },
     simulation: null,
   };
+}
+
+/**
+ * The model's reply to a destructive proposal is often generic ("Here you go, please confirm."),
+ * which says nothing about WHAT gets removed. When no proposal label appears in it,
+ * replace it with a template that names the item.
+ */
+export function destructiveFallback(reply: string, proposals: ProposedArgs[], lang: Lang): string {
+  const t = T[lang];
+  for (const p of proposals) {
+    if (p.tool === "delete_transaction") {
+      // the label is exact; a reply mentioning the note ("your lunch") or the RM
+      // amount already tells the user what gets removed
+      const rm = `RM${toRM(p.args.amount_sen)}`;
+      const specific = reply.includes(p.args.label) || (p.args.note && reply.toLowerCase().includes(p.args.note.toLowerCase())) || reply.includes(rm);
+      if (!specific) return t.deletingTransaction(p.args.label);
+    } else if (p.tool === "cancel_event") {
+      if (!reply.toLowerCase().includes(p.args.name.toLowerCase())) return t.cancellingEvent(p.args.name);
+    } else if (p.tool === "delete_receivable") {
+      if (!reply.toLowerCase().includes(p.args.who.toLowerCase())) return t.deletingReceivable(p.args.who);
+    }
+  }
+  return reply;
 }
 
 /** Run a proposed action. Status flips first so a double tap cannot apply it twice. */
