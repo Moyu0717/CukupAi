@@ -56,7 +56,7 @@ const STATUS_PILL: Record<TodayBudgetStatus, { label: string; cls: string }> = {
 
 export default function HomePage() {
   const router = useRouter();
-  const { state, loading, error, previewMode, refresh, signOut } = useApp();
+  const { state, loading, error, previewMode, refresh, signOut, malay } = useApp();
   const [pendingCount, setPendingCount] = useState(0);
   const [greetingWord, setGreetingWord] = useState("");
   useEffect(() => { setGreetingWord(greeting()); }, []);
@@ -102,6 +102,7 @@ export default function HomePage() {
     .sort((a, b) => a.date.localeCompare(b.date))[0];
 
   const barPct = tb ? Math.min(100, Math.max(0, (tb.left / tb.allowance) * 100 || 0)) : 0;
+  const over = tb ? Math.max(0, tb.spent - tb.allowance) : 0;
 
   return (
     <div className="bg-page font-display min-h-dvh pb-28">
@@ -163,13 +164,22 @@ export default function HomePage() {
               </span>
             </div>
             <div className="mt-1 flex items-baseline gap-1.5">
-              <p className="text-[30px] font-extrabold leading-tight text-ink">{rm(tb.left)}</p>
+              <p className={`text-[30px] font-extrabold leading-tight ${over > 0 ? "text-risk" : "text-ink"}`}>
+                {over > 0 ? (malay ? `Lebih ${rm(over)}` : `Over by ${rm(over)}`) : rm(tb.left)}
+              </p>
               <p className="text-[12.5px] text-ink-soft">left of {rm(tb.allowance)}</p>
             </div>
             <div className="mt-2 h-1.5 rounded-full bg-ink/10">
-              <div className="h-full rounded-full bg-forest" style={{ width: `${barPct}%` }} />
+              <div className={`h-full rounded-full ${over > 0 ? "bg-risk" : "bg-forest"}`} style={{ width: `${over > 0 ? 100 : barPct}%` }} />
             </div>
-            <p className="mt-1.5 text-[11px] text-ink-soft">Spent {rm(tb.spent)}</p>
+            <p className="mt-1.5 text-[11px] text-ink-soft">
+              {malay ? `Belanja ${rm(tb.spent)} daripada ${rm(tb.allowance)}` : `Spent ${rm(tb.spent)} of ${rm(tb.allowance)}`}
+            </p>
+            {over > 0 && (
+              <p className="mt-1 text-[11px] text-ink-soft">
+                {malay ? "Bajet hari ini sudah habis. Esok bermula semula." : "Today's budget is used up. Tomorrow starts fresh."}
+              </p>
+            )}
           </div>
         )}
 
@@ -186,14 +196,14 @@ export default function HomePage() {
         {/* ── Chips ── */}
         <div className="mx-4 mt-3 grid grid-cols-3 gap-2">
           <Link
-            href="/what-if"
+            href="/what-if?tab=past"
             className="flex h-[52px] items-center gap-2 rounded-2xl bg-butter px-2.5 text-[12.5px] font-bold text-ink"
           >
             <ClockIcon size={16} className="shrink-0" />
-            Rewind
+            <span className="truncate">↺ {malay ? "Undur" : "Rewind"}</span>
           </Link>
           <Link
-            href="/records"
+            href="/records?tab=confirm"
             className="flex h-[52px] items-center gap-2 rounded-2xl bg-peach px-2.5 text-[12.5px] font-bold text-ink"
           >
             <span className="relative shrink-0">
@@ -204,7 +214,7 @@ export default function HomePage() {
                 </span>
               )}
             </span>
-            <span className="truncate">To confirm</span>
+            <span className="truncate">{malay ? "Perlu sahkan" : "To confirm"}</span>
           </Link>
           <Link
             href="/planner"
@@ -214,10 +224,24 @@ export default function HomePage() {
             <span className="truncate">
               {firstUpcoming
                 ? `${firstUpcoming.name.split(" ")[0]} · ${fmtDay(firstUpcoming.date)}`
-                : "Planner"}
+                : malay
+                  ? "Perancang"
+                  : "Planner"}
             </span>
           </Link>
         </div>
+
+        {(state.receivables?.length ?? 0) > 0 && (
+          <div className="mx-4 mt-3 rounded-2xl bg-leaf px-4 py-3.5">
+            <p className="mb-1 text-[12.5px] font-bold text-ink">{malay ? "Hutang kepada anda" : "Owed to you"}</p>
+            {state.receivables.map((r) => (
+              <p key={r.id} className="text-[12.5px] text-ink">
+                {r.who} · {rm(r.amount - r.received)}
+                {r.expected_date ? ` · ${fmtDay(r.expected_date)}` : ""}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
       <BottomNav />
     </div>
