@@ -134,6 +134,38 @@ describe("project", () => {
     expect(at(r, 13)).toBe(at(r, 12) - 2500);
   });
 
+  it("stale (past) income date + range: treated like no date, monthly credit on the 1st", () => {
+    // the income date passed and was never updated — don't let it suppress the range
+    const r = project({
+      today: "2026-12-20",
+      balance_sen: 45000,
+      daily_essential_sen: 2500,
+      emergency_reserve_sen: 0,
+      next_income_date: "2026-12-10", // 10 days in the past
+      next_income_sen: null,
+      income_min_sen: 30000,
+      events: [],
+      receivables: [],
+    });
+    expect(r.horizon_days).toBe(14);
+    expect(r.horizon_estimated).toBe(true);
+    expect(at(r, 11)).toBe(45000 - 11 * 2500);
+    expect(at(r, 12)).toBe(45000 - 12 * 2500 + 30000); // 2027-01-01: + RM300
+    // identical to the no-date case above
+    const noDate = project({
+      today: "2026-12-20",
+      balance_sen: 45000,
+      daily_essential_sen: 2500,
+      emergency_reserve_sen: 0,
+      next_income_date: null,
+      next_income_sen: null,
+      income_min_sen: 30000,
+      events: [],
+      receivables: [],
+    });
+    expect(r).toEqual(noDate);
+  });
+
   it("no income date and no range: behaviour unchanged", () => {
     const noRange = project({ ...base(), next_income_date: null, next_income_sen: null });
     const withZeroRange = project({ ...base(), next_income_date: null, next_income_sen: null, income_min_sen: 0 });
