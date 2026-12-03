@@ -29,6 +29,7 @@ export default function Home() {
   const t = state.today_budget;
   const tone = TONE[t.status];
   const label = t.status === "ok" ? tr.onTrack : t.status === "tight" ? tr.tight : tr.overToday;
+  const over = Math.max(0, t.spent - t.allowance);
   const firstName = state.profile.display_name?.split(" ")[0] ?? "there";
   const hour = new Date().getHours();
   const greeting = hour < 12 ? tr.goodMorning : hour < 18 ? tr.goodAfternoon : tr.goodEvening;
@@ -72,11 +73,12 @@ export default function Home() {
             <Pill tone={tone}>{label}</Pill>
           </View>
           <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-            <Text style={{ fontSize: 30, fontWeight: "800", color: t.status === "over" ? C.risk : C.ink }}>{rm(t.left)}</Text>
+            <Text style={{ fontSize: 30, fontWeight: "800", color: t.status === "over" ? C.risk : C.ink }}>{over > 0 ? tr.overBy(rm(over)) : rm(t.left)}</Text>
             <Text style={{ fontSize: 12.5, color: C.inkSoft, marginBottom: 3 }}> / {rm(t.allowance)}</Text>
           </View>
-          <ProgressBar value={t.allowance ? t.left / t.allowance : 0} tone={tone} />
+          <ProgressBar value={over > 0 ? 1 : t.allowance ? t.left / t.allowance : 0} tone={over > 0 ? "risk" : tone} />
           <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.spentOf(rm(t.spent), rm(t.allowance))}</Text>
+          {over > 0 ? <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.overHint}</Text> : null}
         </View>
 
         <Pressable onPress={() => router.push("/what-if")} style={{ marginHorizontal: 16, marginTop: 14 }}>
