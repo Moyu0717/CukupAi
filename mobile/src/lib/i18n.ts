@@ -64,6 +64,14 @@ const en = {
   deleteItemBody: (name: string) => `${name} will be removed. This cannot be undone.`,
   badDate: "Please enter a real date, e.g. 2026-12-20 or 20/12/2026.",
   needNameBudget: "Please fill in the name and budget.",
+  tabMine: "My items",
+  itemTitle: "Title (e.g. Mum birthday, KL trip)",
+  repeatOnce: "One time", repeatYearly: "Every year",
+  itemDateYearly: "Day and month", itemDateYearlyHint: "e.g. 5/3 for 5 March",
+  everyYear: (dm: string) => `Every year · ${dm}`,
+  addItem: "+ Add item", editItem: "Edit item", saveItem: "Save", deleteItem: "Delete this item",
+  noItems: "Nothing here yet. Add a plan, a birthday or anything you want to save for.",
+  badDayMonth: "Please enter a real day and month, e.g. 5/3.",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -129,6 +137,14 @@ const ms: Strings = {
   deleteItemBody: (name) => `${name} akan dibuang. Tindakan ini tidak boleh dibatalkan.`,
   badDate: "Sila masukkan tarikh sebenar, cth. 2026-12-20 atau 20/12/2026.",
   needNameBudget: "Sila isi nama dan bajet.",
+  tabMine: "Item saya",
+  itemTitle: "Tajuk (cth. Hari jadi mak, trip KL)",
+  repeatOnce: "Sekali", repeatYearly: "Setiap tahun",
+  itemDateYearly: "Hari dan bulan", itemDateYearlyHint: "cth. 5/3 untuk 5 Mac",
+  everyYear: (dm) => `Setiap tahun · ${dm}`,
+  addItem: "+ Tambah item", editItem: "Ubah item", saveItem: "Simpan", deleteItem: "Padam item ini",
+  noItems: "Belum ada apa-apa. Tambah rancangan, hari jadi atau apa sahaja yang anda simpan duit untuknya.",
+  badDayMonth: "Sila masukkan hari dan bulan sebenar, cth. 5/3.",
 };
 
 export function useT(): Strings {

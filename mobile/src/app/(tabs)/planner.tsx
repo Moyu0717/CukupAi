@@ -12,8 +12,11 @@ import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
 import { C, fmtDay, rm, shadow } from "@/lib/theme";
 
-type Tab = "upcoming" | "calendar" | "people";
+type Tab = "upcoming" | "calendar" | "mine";
 type UpcomingRow = { kind: "plan" | "birthday" | "holiday"; id: string | null; name: string; date: string; budget: number; paid: number };
+type SheetKind = "once" | "yearly";
+type SheetMode = "new" | "edit";
+type MineRow = { key: string; kind: SheetKind; id: string; name: string; date: string; budget: number; paid: number; person?: Person };
 
 const dayNum = (d: string) => Number(new Date(`${d}T00:00:00Z`).getUTCDay());
 const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -36,6 +39,22 @@ function toIsoDate(input: string): string | null {
   return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+// Accepts "D/M", "D-M", "DD/MM" or any full date toIsoDate reads; returns padded "MM-DD", null if not a real day/month (Feb 29 allowed).
+function toMonthDay(input: string): string | null {
+  const s = input.trim().replace(/-/g, "/").replace(/\./g, "/");
+  const p = s.split("/").map((x) => x.trim());
+  if (p.length === 2) {
+    if (p.some((x) => !/^\d{1,2}$/.test(x))) return null;
+    const [d, m] = p.map(Number);
+    const utc = new Date(Date.UTC(2001, m - 1, d)); // non-leap year unless Feb 29, which Date.UTC(2000,...) would reject
+    if (m < 1 || m > 12 || d < 1) return null;
+    if (!(d <= 29 && m === 2) && (utc.getUTCMonth() !== m - 1 || utc.getUTCDate() !== d)) return null;
+    return `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  const iso = toIsoDate(input);
+  return iso ? iso.slice(5, 10) : null;
+}
+
 // Plans that cost money (events, birthdays) and the days that change spending (semester, holidays).
 export default function Planner() {
   const { refresh, state } = useSession();
@@ -47,15 +66,17 @@ export default function Planner() {
   const [people, setPeople] = useState<Person[]>([]);
   const [periods, setPeriods] = useState<CalendarPeriod[]>([]);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
-  const [bday, setBday] = useState({ name: "", date: "", budget: "" });
   const [calText, setCalText] = useState("");
   const [hol, setHol] = useState({ name: "", date: "" });
   const [parsed, setParsed] = useState<CalendarPeriod[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [editing, setEditing] = useState<LifeEvent | null>(null);
-  const [plan, setPlan] = useState({ name: "", date: "", budget: "", paid: "" });
-  const [savingPlan, setSavingPlan] = useState(false);
+  const [sheetMode, setSheetMode] = useState<SheetMode>("new");
+  const [sheetKind, setSheetKind] = useState<SheetKind>("once");
+  const [editingEvent, setEditingEvent] = useState<LifeEvent | null>(null);
+  const [editingPerson, setEditingPerson] = useState<Person | null>(null);
+  const [item, setItem] = useState({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
+  const [savingItem, setSavingItem] = useState(false);
   // shared wrapper: a failed save must tell the user, not die as an unhandled rejection
   async function run<T>(fn: () => Promise<T>): Promise<T | null> {
     try {
@@ -75,14 +96,6 @@ export default function Planner() {
   }, []);
   useFocusEffect(load);
 
-  async function addBirthday() {
-    const ok = await run(() => api.addPerson({ name: bday.name, birthday: bday.date, budget: Number(bday.budget) || 0 }));
-    if (!ok) return;
-    setBday({ name: "", date: "", budget: "" });
-    load();
-    void refresh();
-  }
-
   async function saveParsed() {
     if (!parsed) return;
     const ok = await run(() => api.addCalendar(parsed));
@@ -93,54 +106,99 @@ export default function Planner() {
     void refresh();
   }
 
-  function openAddPlan() {
-    setEditing(null);
-    setPlan({ name: "", date: "", budget: "", paid: "" });
+  function openNewItem(kind: SheetKind) {
+    setSheetMode("new");
+    setSheetKind(kind);
+    setEditingEvent(null);
+    setEditingPerson(null);
+    setItem({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
     setSheetOpen(true);
   }
 
-  function openEditPlan(e: LifeEvent) {
-    setEditing(e);
-    setPlan({ name: e.name, date: e.date, budget: String(e.budget), paid: e.paid ? String(e.paid) : "" });
+  function openEditItem(kind: SheetKind, event: LifeEvent | null, person: Person | null) {
+    setSheetMode("edit");
+    setSheetKind(kind);
+    setEditingEvent(event);
+    setEditingPerson(person);
+    if (event) setItem({ title: event.name, date: event.date, dayMonth: "", budget: String(event.budget), paid: event.paid ? String(event.paid) : "" });
+    else if (person) setItem({ title: person.name, date: "", dayMonth: `${person.birth_day}/${person.birth_month}`, budget: String(person.budget), paid: "" });
     setSheetOpen(true);
   }
 
-  async function savePlan() {
-    const name = plan.name.trim();
-    const budget = Number(plan.budget);
+  // People have no update endpoint, so editing a yearly item = create the new one, then delete the old.
+  async function saveItem() {
+    const name = item.title.trim();
+    const budget = Number(item.budget);
     if (!name || !(budget > 0)) {
       setErr(tr.needNameBudget);
       return;
     }
-    const date = toIsoDate(plan.date);
-    if (!date) {
-      setErr(tr.badDate);
-      return;
+    setSavingItem(true);
+    let ok: boolean;
+    if (sheetKind === "once") {
+      const date = toIsoDate(item.date);
+      if (!date) {
+        setSavingItem(false);
+        setErr(tr.badDate);
+        return;
+      }
+      const paid = Number(item.paid) || 0;
+      if (sheetMode === "edit" && editingEvent) {
+        ok = await run(() => api.updateEvent(editingEvent.id, { name, date, budget })).then((r) => r !== null);
+      } else if (sheetMode === "edit" && editingPerson) {
+        const added = await run(() => api.addEvent({ name, date, budget, paid }));
+        if (!added) { setSavingItem(false); return; }
+        ok = await run(() => api.deletePerson(editingPerson.id)).then((r) => r !== null);
+      } else {
+        ok = await run(() => api.addEvent({ name, date, budget, paid })).then((r) => r !== null);
+      }
+    } else {
+      const dm = toMonthDay(item.dayMonth);
+      if (!dm) {
+        setSavingItem(false);
+        setErr(tr.badDayMonth);
+        return;
+      }
+      if (sheetMode === "edit" && editingPerson) {
+        const added = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget }));
+        if (!added) {
+          setSavingItem(false);
+          return;
+        }
+        ok = await run(() => api.deletePerson(editingPerson.id)).then((r) => r !== null);
+      } else if (sheetMode === "edit" && editingEvent) {
+        // type change: create the yearly item first, then cancel the old event
+        const added = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget }));
+        if (!added) {
+          setSavingItem(false);
+          return;
+        }
+        ok = await run(() => api.updateEvent(editingEvent.id, { status: "cancelled" })).then((r) => r !== null);
+      } else {
+        ok = await run(() => api.addPerson({ name, relation: "custom", birthday: dm, budget })).then((r) => r !== null);
+      }
     }
-    setSavingPlan(true);
-    const paid = Number(plan.paid) || 0;
-    const ok = editing ? await run(() => api.updateEvent(editing.id, { name, date, budget })) : await run(() => api.addEvent({ name, date, budget, paid }));
-    setSavingPlan(false);
+    setSavingItem(false);
     if (!ok) return;
     setSheetOpen(false);
-    setEditing(null);
+    setEditingEvent(null);
+    setEditingPerson(null);
     load();
     void refresh();
   }
 
-  function cancelPlan() {
-    if (!editing) return;
-    const name = editing.name;
-    Alert.alert(tr.cancelPlanTitle, tr.cancelPlanBody(name), [
-      { text: tr.keepPlan, style: "cancel" },
+  function deleteItem(kind: SheetKind, id: string, label: string) {
+    Alert.alert(tr.deleteItemTitle, tr.deleteItemBody(label), [
+      { text: tr.cancelBtn, style: "cancel" },
       {
-        text: tr.cancelPlan,
+        text: tr.deleteBtn,
         style: "destructive",
         onPress: () => {
-          void run(() => api.updateEvent(editing.id, { status: "cancelled" })).then((ok) => {
+          void run<unknown>(() => (kind === "once" ? api.updateEvent(id, { status: "cancelled" }) : api.deletePerson(id))).then((ok) => {
             if (!ok) return;
             setSheetOpen(false);
-            setEditing(null);
+            setEditingEvent(null);
+            setEditingPerson(null);
             load();
             void refresh();
           });
@@ -157,23 +215,6 @@ export default function Planner() {
         style: "destructive",
         onPress: () => {
           void run(() => api.deleteCalendar(id)).then((ok) => {
-            if (!ok) return;
-            load();
-            void refresh();
-          });
-        },
-      },
-    ]);
-  }
-
-  function deletePersonRow(p: Person) {
-    Alert.alert(tr.deleteItemTitle, tr.deleteItemBody(p.name), [
-      { text: tr.cancelBtn, style: "cancel" },
-      {
-        text: tr.deleteBtn,
-        style: "destructive",
-        onPress: () => {
-          void run(() => api.deletePerson(p.id)).then((ok) => {
             if (!ok) return;
             load();
             void refresh();
@@ -219,7 +260,17 @@ export default function Planner() {
     return rows.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
   }, [events, people, holidays, today]);
 
+  // My items: every planned event and person, sorted by next occurrence.
+  const mine = useMemo<MineRow[]>(() => {
+    const rows: MineRow[] = [
+      ...events.map((e) => ({ key: `e-${e.id}`, kind: "once" as const, id: e.id, name: e.name, date: e.date, budget: e.budget, paid: e.paid })),
+      ...people.map((p) => ({ key: `p-${p.id}`, kind: "yearly" as const, id: p.id, name: p.name, date: p.next, budget: p.budget, paid: 0, person: p })),
+    ];
+    return rows.sort((a, b) => a.date.localeCompare(b.date));
+  }, [events, people]);
+
   const tileBg = { plan: C.butter, birthday: C.peach, holiday: C.leaf };
+  const inputStyle = { backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink } as const;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
@@ -234,7 +285,7 @@ export default function Planner() {
             tabs={[
               { key: "upcoming" as Tab, label: tr.tabUpcoming },
               { key: "calendar" as Tab, label: tr.tabCalendar },
-              { key: "people" as Tab, label: tr.tabPeople },
+              { key: "mine" as Tab, label: tr.tabMine },
             ]}
             value={tab}
             onChange={setTab}
@@ -274,9 +325,9 @@ export default function Planner() {
                     key={`${r.kind}-${r.name}-${r.date}-${i}`}
                     onPress={
                       r.kind === "plan" && r.id
-                        ? () => { const e = events.find((ev) => ev.id === r.id); if (e) openEditPlan(e); }
+                        ? () => { const e = events.find((ev) => ev.id === r.id); if (e) openEditItem("once", e, null); }
                         : r.kind === "birthday" && r.id
-                          ? () => { const p = people.find((per) => per.id === r.id); if (p) deletePersonRow(p); }
+                          ? () => { const p = people.find((per) => per.id === r.id); if (p) openEditItem("yearly", null, p); }
                           : undefined
                     }
                     style={({ pressed }) => ({ height: 62, borderRadius: 18, backgroundColor: C.card, ...shadow, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.85 : 1 })}
@@ -311,7 +362,7 @@ export default function Planner() {
               </View>
 
               <Pressable
-                onPress={openAddPlan}
+                onPress={() => openNewItem("once")}
                 style={({ pressed }) => ({ width: "100%", height: 52, borderRadius: 26, backgroundColor: C.night, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1, marginTop: 6 })}
               >
                 <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{tr.addPlanManual}</Text>
@@ -340,7 +391,7 @@ export default function Planner() {
                     )}
                   </View>
                 ))}
-                <TextInput style={{ ...{ minHeight: 80 }, ...{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink } }} multiline placeholder="Paste your university's academic calendar here" value={calText} onChangeText={setCalText} />
+                <TextInput style={{ ...{ minHeight: 80 }, ...inputStyle }} multiline placeholder="Paste your university's academic calendar here" value={calText} onChangeText={setCalText} />
                 <Button title={tr.readForMe} variant="ghost" onPress={() => void run(() => api.parseCalendar({ text: calText })).then((r) => r && setParsed(r.periods))} disabled={calText.length < 20} />
                 {parsed && (
                   <View style={{ gap: 4 }}>
@@ -366,8 +417,8 @@ export default function Planner() {
                 <Label>{tr.holidaysTitle}</Label>
                 {holidays.slice(0, 8).map((h) => <Text key={h.date + h.name} style={{ color: C.ink, fontSize: 15 }}>{fmtDay(h.date)}  {h.name}</Text>)}
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <TextInput style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink, flex: 1 }} placeholder="YYYY-MM-DD" value={hol.date} onChangeText={(v) => setHol({ ...hol, date: v })} />
-                  <TextInput style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink, flex: 1 }} placeholder="Name" value={hol.name} onChangeText={(v) => setHol({ ...hol, name: v })} />
+                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder="YYYY-MM-DD" value={hol.date} onChangeText={(v) => setHol({ ...hol, date: v })} />
+                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder="Name" value={hol.name} onChangeText={(v) => setHol({ ...hol, name: v })} />
                 </View>
                 <Button
                   title={tr.addHoliday}
@@ -391,29 +442,42 @@ export default function Planner() {
             </>
           )}
 
-          {tab === "people" && (
-            <Card style={{ borderRadius: 20 }}>
-              <Label>{tr.bdaysTitle}</Label>
-              {people.map((p) => (
-                <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text style={{ color: C.ink, fontSize: 15, flex: 1 }}>{fmtDay(p.next)}  🎂 {p.name} · {rm(p.budget)}</Text>
+          {tab === "mine" && (
+            <View style={{ gap: 8 }}>
+              <Pressable
+                onPress={() => openNewItem("once")}
+                style={({ pressed }) => ({ width: "100%", height: 52, borderRadius: 26, backgroundColor: C.night, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{tr.addItem}</Text>
+              </Pressable>
+              {mine.length === 0 && <Text style={{ fontSize: 13, color: C.inkSoft, lineHeight: 18 }}>{tr.noItems}</Text>}
+              {mine.map((r) => (
+                <Pressable
+                  key={r.key}
+                  onPress={() => (r.kind === "once" ? openEditItem("once", events.find((ev) => ev.id === r.id) ?? null, null) : openEditItem("yearly", null, r.person ?? null))}
+                  style={({ pressed }) => ({ height: 62, borderRadius: 18, backgroundColor: C.card, ...shadow, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.85 : 1 })}
+                >
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: r.kind === "once" ? C.butter : C.peach, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ fontSize: 9, fontWeight: "700", color: C.inkSoft }}>{WD[dayNum(r.date)]}</Text>
+                    <Text style={{ fontSize: 16, fontWeight: "800", color: C.ink }}>{Number(r.date.slice(8, 10))}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: "700", color: C.ink }} numberOfLines={1}>{r.name}</Text>
+                    <Text style={{ fontSize: 11, color: C.inkSoft }} numberOfLines={1}>
+                      {r.kind === "once" ? `${fmtDay(r.date)} · ${tr.budgetPaid(rm(r.budget), rm(r.paid))}` : `${tr.everyYear(fmtDay(r.date))} · ${tr.setAside(rm(r.budget))}`}
+                    </Text>
+                  </View>
                   <Pressable
-                    onPress={() => deletePersonRow(p)}
+                    onPress={() => deleteItem(r.kind, r.id, r.name)}
                     hitSlop={10}
-                    accessibilityLabel={`${tr.deleteBtn} ${p.name}`}
+                    accessibilityLabel={`${tr.deleteBtn} ${r.name}`}
                     style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
                   >
                     <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
                   </Pressable>
-                </View>
+                </Pressable>
               ))}
-              <TextInput style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }} placeholder="Name (e.g. Mum)" value={bday.name} onChangeText={(v) => setBday({ ...bday, name: v })} />
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <TextInput style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink, flex: 1 }} placeholder="MM-DD" value={bday.date} onChangeText={(v) => setBday({ ...bday, date: v })} />
-                <TextInput style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink, flex: 1 }} placeholder="Budget RM" keyboardType="decimal-pad" value={bday.budget} onChangeText={(v) => setBday({ ...bday, budget: v })} />
-              </View>
-              <Button title={tr.addBday} variant="ghost" onPress={addBirthday} disabled={!bday.name || !/^(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])$/.test(bday.date)} />
-            </Card>
+            </View>
           )}
         </View>
       </ScrollView>
@@ -423,7 +487,7 @@ export default function Planner() {
           <Pressable style={{ flex: 1 }} onPress={() => setSheetOpen(false)} accessibilityLabel={tr.cancelBtn} />
           <View style={{ backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 17, fontWeight: "800", color: C.ink }}>{editing ? tr.editPlan : tr.addPlanManual}</Text>
+              <Text style={{ fontSize: 17, fontWeight: "800", color: C.ink }}>{sheetMode === "edit" ? tr.editItem : tr.addItem}</Text>
               <Pressable
                 onPress={() => setSheetOpen(false)}
                 accessibilityLabel={tr.cancelBtn}
@@ -433,39 +497,68 @@ export default function Planner() {
                 <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
               </Pressable>
             </View>
-            <TextInput
-              style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
-              placeholder={tr.planName}
-              value={plan.name}
-              onChangeText={(v) => setPlan({ ...plan, name: v })}
+            <SegTabs
+              tabs={[
+                { key: "once" as SheetKind, label: tr.repeatOnce },
+                { key: "yearly" as SheetKind, label: tr.repeatYearly },
+              ]}
+              value={sheetKind}
+              onChange={setSheetKind}
             />
-            <View style={{ gap: 4 }}>
-              <TextInput
-                style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
-                placeholder={tr.planDate}
-                value={plan.date}
-                onChangeText={(v) => setPlan({ ...plan, date: v })}
-              />
-              <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.planDateHint}</Text>
-            </View>
             <TextInput
-              style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
+              style={inputStyle}
+              placeholder={tr.itemTitle}
+              value={item.title}
+              onChangeText={(v) => setItem({ ...item, title: v })}
+            />
+            {sheetKind === "once" ? (
+              <View style={{ gap: 4 }}>
+                <TextInput
+                  style={inputStyle}
+                  placeholder={tr.planDate}
+                  value={item.date}
+                  onChangeText={(v) => setItem({ ...item, date: v })}
+                />
+                <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.planDateHint}</Text>
+              </View>
+            ) : (
+              <View style={{ gap: 4 }}>
+                <TextInput
+                  style={inputStyle}
+                  placeholder={tr.itemDateYearly}
+                  value={item.dayMonth}
+                  onChangeText={(v) => setItem({ ...item, dayMonth: v })}
+                />
+                <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.itemDateYearlyHint}</Text>
+              </View>
+            )}
+            <TextInput
+              style={inputStyle}
               placeholder={tr.planBudget}
               keyboardType="decimal-pad"
-              value={plan.budget}
-              onChangeText={(v) => setPlan({ ...plan, budget: v })}
+              value={item.budget}
+              onChangeText={(v) => setItem({ ...item, budget: v })}
             />
-            <TextInput
-              style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
-              placeholder={tr.planPaid}
-              keyboardType="decimal-pad"
-              value={plan.paid}
-              onChangeText={(v) => setPlan({ ...plan, paid: v })}
-            />
-            <Button title={tr.savePlan} onPress={() => void savePlan()} disabled={savingPlan} />
-            {editing && (
-              <Pressable onPress={cancelPlan} hitSlop={10} style={{ alignItems: "center", paddingVertical: 6 }}>
-                <Text style={{ color: C.risk, fontWeight: "700", fontSize: 14 }}>{tr.cancelPlan}</Text>
+            {sheetKind === "once" && (
+              <TextInput
+                style={inputStyle}
+                placeholder={tr.planPaid}
+                keyboardType="decimal-pad"
+                value={item.paid}
+                onChangeText={(v) => setItem({ ...item, paid: v })}
+              />
+            )}
+            <Button title={tr.saveItem} onPress={() => void saveItem()} disabled={savingItem} />
+            {sheetMode === "edit" && (editingEvent || editingPerson) && (
+              <Pressable
+                onPress={() => {
+                  if (editingEvent) deleteItem("once", editingEvent.id, editingEvent.name);
+                  else if (editingPerson) deleteItem("yearly", editingPerson.id, editingPerson.name);
+                }}
+                hitSlop={10}
+                style={{ alignItems: "center", paddingVertical: 6 }}
+              >
+                <Text style={{ color: C.risk, fontWeight: "700", fontSize: 14 }}>{tr.deleteItem}</Text>
               </Pressable>
             )}
           </View>
