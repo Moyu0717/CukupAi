@@ -98,7 +98,7 @@ export default function Records() {
           ))}
         </View>
         {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title={saving ? "Saving…" : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
+        <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
       </Card>
       <Card>
         <Label>{tr.history}</Label>
