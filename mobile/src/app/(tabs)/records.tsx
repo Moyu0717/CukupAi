@@ -9,7 +9,7 @@ import { CATEGORIES, type PendingAction, type Transaction } from "@/lib/cukup-ap
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
-import { C, fmtDay, rm } from "@/lib/theme";
+import { C, fmtDay, glass, rm } from "@/lib/theme";
 
 type Tab = "all" | "confirm" | "owed";
 
@@ -22,6 +22,7 @@ export default function Records() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [category, setCategory] = useState<string>("food");
+  const [txType, setTxType] = useState<"expense" | "income">("expense");
   const [err, setErr] = useState<string | null>(null);
   // set only after a possible_duplicate 409, cleared when the user edits the form
   const [forceNext, setForceNext] = useState(false);
@@ -48,13 +49,22 @@ export default function Records() {
   const showBank = pending.length > 0 && (tab === "all" || tab === "confirm");
   const showOwed = tab === "owed" || (tab === "all" && (state?.receivables.length ?? 0) > 0);
 
+  const typeCategories = txType === "income" ? ["allowance", "salary", "other"] : CATEGORIES.filter((c) => !["salary", "allowance"].includes(c));
+  const switchType = (t: "expense" | "income") => {
+    if (t === txType) return;
+    setTxType(t);
+    setCategory(t === "income" ? "allowance" : "food");
+    setForceNext(false);
+    setErr(null);
+  };
+
   async function add() {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     try {
       setErr(null);
-      await api.addTransaction({ type: "expense", amount: Number(amount), category, note: note || undefined, force: forceNext });
+      await api.addTransaction({ type: txType, amount: Number(amount), category, note: note || undefined, force: forceNext });
       setAmount("");
       setNote("");
       setForceNext(false);
@@ -205,17 +215,38 @@ export default function Records() {
           {tab === "all" && (
             <>
               <View style={{ backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 8 }}>
-                <Text style={{ fontSize: 12, color: C.inkSoft, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 }}>{tr.addExpense}</Text>
+                <View style={{ flexDirection: "row", height: 38, padding: 4, gap: 4, borderRadius: 19, ...glass }}>
+                  {([["expense", tr.typeExpense], ["income", tr.typeIncome]] as const).map(([key, label]) => {
+                    const selected = txType === key;
+                    return (
+                      <Pressable
+                        key={key}
+                        onPress={() => switchType(key)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected }}
+                        style={{ flex: 1, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: selected ? C.night : "transparent" }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: selected ? "700" : "600", color: selected ? "#FFFBF5" : C.inkSoft }}>{label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
                 <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
                 <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={editNote} />
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {CATEGORIES.filter((c) => !["salary", "allowance"].includes(c)).map((c) => (
-                    <Pressable key={c} onPress={() => setCategory(c)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? C.forest : C.sand }}>
+                  {typeCategories.map((c) => (
+                    <Pressable key={c} onPress={() => { setCategory(c); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
                       <Text style={{ color: category === c ? "#fff" : C.ink, fontSize: 13 }}>{c}</Text>
                     </Pressable>
                   ))}
                 </View>
-                <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
+                {txType === "income" ? (
+                  <Pressable onPress={add} disabled={saving || !(Number(amount) > 0)} style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: saving || !(Number(amount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}>
+                    <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addIncome}</Text>
+                  </Pressable>
+                ) : (
+                  <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
+                )}
               </View>
 
               <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.recent}</Text>
