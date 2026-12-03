@@ -54,6 +54,15 @@ const en = {
   deleteRecordTitle: "Delete this record?",
   deleteRecordBody: (what: string, amount: string, day: string) => `${what} · ${amount} on ${day}. This cannot be undone.`,
   deleteBtn: "Delete", cancelBtn: "Cancel",
+  addPlanManual: "+ Add plan", askBuddy: "Ask your buddy",
+  planName: "What is it? (e.g. KL trip)", planDate: "Date", planDateHint: "e.g. 2026-12-20 or 20/12/2026",
+  planBudget: "Budget (RM)", planPaid: "Already paid (RM, optional)", savePlan: "Save plan", editPlan: "Edit plan",
+  cancelPlan: "Cancel this plan", cancelPlanTitle: "Cancel this plan?",
+  cancelPlanBody: (name: string) => `${name} will be removed from your lifeline. This cannot be undone.`,
+  keepPlan: "Keep it", deleteItemTitle: "Delete this?",
+  deleteItemBody: (name: string) => `${name} will be removed. This cannot be undone.`,
+  badDate: "Please enter a real date, e.g. 2026-12-20 or 20/12/2026.",
+  needNameBudget: "Please fill in the name and budget.",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -109,6 +118,15 @@ const ms: Strings = {
   deleteRecordTitle: "Padam rekod ini?",
   deleteRecordBody: (what, amount, day) => `${what} · ${amount} pada ${day}. Tindakan ini tidak boleh dibatalkan.`,
   deleteBtn: "Padam", cancelBtn: "Batal",
+  addPlanManual: "+ Tambah rancangan", askBuddy: "Tanya rakan anda",
+  planName: "Apa dia? (cth. trip ke KL)", planDate: "Tarikh", planDateHint: "cth. 2026-12-20 atau 20/12/2026",
+  planBudget: "Bajet (RM)", planPaid: "Sudah dibayar (RM, pilihan)", savePlan: "Simpan rancangan", editPlan: "Ubah rancangan",
+  cancelPlan: "Batalkan rancangan ini", cancelPlanTitle: "Batalkan rancangan ini?",
+  cancelPlanBody: (name) => `${name} akan dibuang dari talian hayat anda. Tindakan ini tidak boleh dibatalkan.`,
+  keepPlan: "Simpan", deleteItemTitle: "Padam ini?",
+  deleteItemBody: (name) => `${name} akan dibuang. Tindakan ini tidak boleh dibatalkan.`,
+  badDate: "Sila masukkan tarikh sebenar, cth. 2026-12-20 atau 20/12/2026.",
+  needNameBudget: "Sila isi nama dan bajet.",
 };
 
 export function useT(): Strings {

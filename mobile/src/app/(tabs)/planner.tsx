@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -13,12 +13,28 @@ import { api } from "@/lib/supabase";
 import { C, fmtDay, rm, shadow } from "@/lib/theme";
 
 type Tab = "upcoming" | "calendar" | "people";
-type UpcomingRow = { kind: "plan" | "birthday" | "holiday"; name: string; date: string; budget: number; paid: number };
+type UpcomingRow = { kind: "plan" | "birthday" | "holiday"; id: string | null; name: string; date: string; budget: number; paid: number };
 
 const dayNum = (d: string) => Number(new Date(`${d}T00:00:00Z`).getUTCDay());
 const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const toUTC = (d: string) => new Date(`${d}T00:00:00Z`).getTime();
 const daysBetween = (a: string, b: string) => Math.round((toUTC(b) - toUTC(a)) / 86400000);
+
+// Accepts "YYYY-M-D", "YYYY/M/D", "D/M/YYYY", "D-M-YYYY"; pads to ISO "YYYY-MM-DD", null if not a real date.
+function toIsoDate(input: string): string | null {
+  const s = input.trim().replace(/-/g, "/").replace(/\./g, "/");
+  const p = s.split("/").map((x) => x.trim());
+  if (p.length !== 3 || p.some((x) => !/^\d{1,4}$/.test(x))) return null;
+  const n = p.map(Number);
+  let y: number, m: number, d: number;
+  if (p[0].length === 4) [y, m, d] = n;
+  else if (p[2].length === 4) [d, m, y] = n;
+  else return null;
+  if (y < 1000 || m < 1 || m > 12 || d < 1) return null;
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== m - 1 || utc.getUTCDate() !== d) return null;
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
 
 // Plans that cost money (events, birthdays) and the days that change spending (semester, holidays).
 export default function Planner() {
@@ -36,6 +52,10 @@ export default function Planner() {
   const [hol, setHol] = useState({ name: "", date: "" });
   const [parsed, setParsed] = useState<CalendarPeriod[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<LifeEvent | null>(null);
+  const [plan, setPlan] = useState({ name: "", date: "", budget: "", paid: "" });
+  const [savingPlan, setSavingPlan] = useState(false);
   // shared wrapper: a failed save must tell the user, not die as an unhandled rejection
   async function run<T>(fn: () => Promise<T>): Promise<T | null> {
     try {
@@ -73,6 +93,96 @@ export default function Planner() {
     void refresh();
   }
 
+  function openAddPlan() {
+    setEditing(null);
+    setPlan({ name: "", date: "", budget: "", paid: "" });
+    setSheetOpen(true);
+  }
+
+  function openEditPlan(e: LifeEvent) {
+    setEditing(e);
+    setPlan({ name: e.name, date: e.date, budget: String(e.budget), paid: e.paid ? String(e.paid) : "" });
+    setSheetOpen(true);
+  }
+
+  async function savePlan() {
+    const name = plan.name.trim();
+    const budget = Number(plan.budget);
+    if (!name || !(budget > 0)) {
+      setErr(tr.needNameBudget);
+      return;
+    }
+    const date = toIsoDate(plan.date);
+    if (!date) {
+      setErr(tr.badDate);
+      return;
+    }
+    setSavingPlan(true);
+    const paid = Number(plan.paid) || 0;
+    const ok = editing ? await run(() => api.updateEvent(editing.id, { name, date, budget })) : await run(() => api.addEvent({ name, date, budget, paid }));
+    setSavingPlan(false);
+    if (!ok) return;
+    setSheetOpen(false);
+    setEditing(null);
+    load();
+    void refresh();
+  }
+
+  function cancelPlan() {
+    if (!editing) return;
+    const name = editing.name;
+    Alert.alert(tr.cancelPlanTitle, tr.cancelPlanBody(name), [
+      { text: tr.keepPlan, style: "cancel" },
+      {
+        text: tr.cancelPlan,
+        style: "destructive",
+        onPress: () => {
+          void run(() => api.updateEvent(editing.id, { status: "cancelled" })).then((ok) => {
+            if (!ok) return;
+            setSheetOpen(false);
+            setEditing(null);
+            load();
+            void refresh();
+          });
+        },
+      },
+    ]);
+  }
+
+  function deleteCalendarPeriod(id: string, label: string | null, kind: string) {
+    Alert.alert(tr.deleteItemTitle, tr.deleteItemBody(label ?? kind), [
+      { text: tr.cancelBtn, style: "cancel" },
+      {
+        text: tr.deleteBtn,
+        style: "destructive",
+        onPress: () => {
+          void run(() => api.deleteCalendar(id)).then((ok) => {
+            if (!ok) return;
+            load();
+            void refresh();
+          });
+        },
+      },
+    ]);
+  }
+
+  function deletePersonRow(p: Person) {
+    Alert.alert(tr.deleteItemTitle, tr.deleteItemBody(p.name), [
+      { text: tr.cancelBtn, style: "cancel" },
+      {
+        text: tr.deleteBtn,
+        style: "destructive",
+        onPress: () => {
+          void run(() => api.deletePerson(p.id)).then((ok) => {
+            if (!ok) return;
+            load();
+            void refresh();
+          });
+        },
+      },
+    ]);
+  }
+
   // Semester card: the period covering today, or the next one starting later.
   const current = useMemo(() => {
     const sorted = [...periods].sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -102,9 +212,9 @@ export default function Planner() {
 
   const upcoming = useMemo<UpcomingRow[]>(() => {
     const rows: UpcomingRow[] = [
-      ...events.map((e) => ({ kind: "plan" as const, name: e.name, date: e.date, budget: e.budget, paid: e.paid })),
-      ...people.map((p) => ({ kind: "birthday" as const, name: p.name, date: p.next, budget: p.budget, paid: 0 })),
-      ...holidays.map((h) => ({ kind: "holiday" as const, name: h.name, date: h.date, budget: 0, paid: 0 })),
+      ...events.map((e) => ({ kind: "plan" as const, id: e.id, name: e.name, date: e.date, budget: e.budget, paid: e.paid })),
+      ...people.map((p) => ({ kind: "birthday" as const, id: p.id, name: p.name, date: p.next, budget: p.budget, paid: 0 })),
+      ...holidays.map((h) => ({ kind: "holiday" as const, id: null, name: h.name, date: h.date, budget: 0, paid: 0 })),
     ];
     return rows.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12);
   }, [events, people, holidays, today]);
@@ -160,9 +270,10 @@ export default function Planner() {
                 <Label>{tr.comingUp}</Label>
                 {upcoming.length === 0 && <Text style={{ fontSize: 13, color: C.inkSoft, lineHeight: 18 }}>{tr.noUpcoming}</Text>}
                 {upcoming.map((r, i) => (
-                  <View
+                  <Pressable
                     key={`${r.kind}-${r.name}-${r.date}-${i}`}
-                    style={{ height: 62, borderRadius: 18, backgroundColor: C.card, ...shadow, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12 }}
+                    onPress={r.kind === "plan" && r.id ? () => { const e = events.find((ev) => ev.id === r.id); if (e) openEditPlan(e); } : undefined}
+                    style={({ pressed }) => ({ height: 62, borderRadius: 18, backgroundColor: C.card, ...shadow, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.85 : 1 })}
                   >
                     <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: tileBg[r.kind], alignItems: "center", justifyContent: "center" }}>
                       <Text style={{ fontSize: 9, fontWeight: "700", color: C.inkSoft }}>{WD[dayNum(r.date)]}</Text>
@@ -189,16 +300,24 @@ export default function Planner() {
                         <Text style={{ fontSize: 10.5, fontWeight: "700", color: C.ink }}>{tr.holidayTag}</Text>
                       </View>
                     )}
-                  </View>
+                  </Pressable>
                 ))}
               </View>
 
-              <Pressable
-                onPress={() => router.push("/milo")}
-                style={({ pressed }) => ({ height: 52, borderRadius: 26, backgroundColor: C.night, alignItems: "center", justifyContent: "center", marginTop: 6, opacity: pressed ? 0.85 : 1 })}
-              >
-                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{tr.addPlan}</Text>
-              </Pressable>
+              <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
+                <Pressable
+                  onPress={openAddPlan}
+                  style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 26, backgroundColor: C.night, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{tr.addPlanManual}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push("/milo")}
+                  style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: C.night, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
+                >
+                  <Text style={{ color: C.night, fontWeight: "700", fontSize: 15 }}>{tr.askBuddy}</Text>
+                </Pressable>
+              </View>
             </View>
           )}
 
@@ -206,7 +325,23 @@ export default function Planner() {
             <>
               <Card style={{ borderRadius: 20 }}>
                 <Label>{tr.calTitle}</Label>
-                {periods.map((p) => <Text key={p.id ?? p.start_date} style={{ color: C.ink, fontSize: 15 }}>{p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label ?? p.kind}: {fmtDay(p.start_date)} – {fmtDay(p.end_date)}</Text>)}
+                {periods.map((p) => (
+                  <View key={p.id ?? p.start_date} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Text style={{ color: C.ink, fontSize: 15, flex: 1 }}>
+                      {p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label ?? p.kind}: {fmtDay(p.start_date)} – {fmtDay(p.end_date)}
+                    </Text>
+                    {p.id && (
+                      <Pressable
+                        onPress={() => deleteCalendarPeriod(p.id!, p.label, p.kind)}
+                        hitSlop={10}
+                        accessibilityLabel={`${tr.deleteBtn} ${p.label ?? p.kind}`}
+                        style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
+                      >
+                        <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                ))}
                 <TextInput style={{ ...{ minHeight: 80 }, ...{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink } }} multiline placeholder="Paste your university's academic calendar here" value={calText} onChangeText={setCalText} />
                 <Button title={tr.readForMe} variant="ghost" onPress={() => void run(() => api.parseCalendar({ text: calText })).then((r) => r && setParsed(r.periods))} disabled={calText.length < 20} />
                 {parsed && (
@@ -239,15 +374,20 @@ export default function Planner() {
                 <Button
                   title={tr.addHoliday}
                   variant="ghost"
-                  disabled={!/^\d{4}-\d{2}-\d{2}$/.test(hol.date)}
-                  onPress={() =>
+                  disabled={!toIsoDate(hol.date)}
+                  onPress={() => {
+                    const date = toIsoDate(hol.date);
+                    if (!date) {
+                      setErr(tr.badDate);
+                      return;
+                    }
                     void run(async () => {
-                      await api.addCalendar([{ kind: "holiday", label: hol.name || "Holiday", start_date: hol.date, end_date: hol.date }]);
+                      await api.addCalendar([{ kind: "holiday", label: hol.name || "Holiday", start_date: date, end_date: date }]);
                       setHol({ name: "", date: "" });
                       load();
                       void refresh();
-                    })
-                  }
+                    });
+                  }}
                 />
               </Card>
             </>
@@ -257,9 +397,17 @@ export default function Planner() {
             <Card style={{ borderRadius: 20 }}>
               <Label>{tr.bdaysTitle}</Label>
               {people.map((p) => (
-                <Pressable key={p.id} onLongPress={() => void run(async () => { await api.deletePerson(p.id); load(); })}>
-                  <Text style={{ color: C.ink, fontSize: 15 }}>{fmtDay(p.next)}  🎂 {p.name} · {rm(p.budget)}</Text>
-                </Pressable>
+                <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={{ color: C.ink, fontSize: 15, flex: 1 }}>{fmtDay(p.next)}  🎂 {p.name} · {rm(p.budget)}</Text>
+                  <Pressable
+                    onPress={() => deletePersonRow(p)}
+                    hitSlop={10}
+                    accessibilityLabel={`${tr.deleteBtn} ${p.name}`}
+                    style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
+                  >
+                    <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+                  </Pressable>
+                </View>
               ))}
               <TextInput style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }} placeholder="Name (e.g. Mum)" value={bday.name} onChangeText={(v) => setBday({ ...bday, name: v })} />
               <View style={{ flexDirection: "row", gap: 8 }}>
@@ -271,6 +419,60 @@ export default function Planner() {
           )}
         </View>
       </ScrollView>
+
+      <Modal transparent animationType="slide" visible={sheetOpen} onRequestClose={() => setSheetOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setSheetOpen(false)} accessibilityLabel={tr.cancelBtn} />
+          <View style={{ backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 17, fontWeight: "800", color: C.ink }}>{editing ? tr.editPlan : tr.addPlanManual}</Text>
+              <Pressable
+                onPress={() => setSheetOpen(false)}
+                accessibilityLabel={tr.cancelBtn}
+                hitSlop={10}
+                style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.page }}
+              >
+                <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+              </Pressable>
+            </View>
+            <TextInput
+              style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
+              placeholder={tr.planName}
+              value={plan.name}
+              onChangeText={(v) => setPlan({ ...plan, name: v })}
+            />
+            <View style={{ gap: 4 }}>
+              <TextInput
+                style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
+                placeholder={tr.planDate}
+                value={plan.date}
+                onChangeText={(v) => setPlan({ ...plan, date: v })}
+              />
+              <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.planDateHint}</Text>
+            </View>
+            <TextInput
+              style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
+              placeholder={tr.planBudget}
+              keyboardType="decimal-pad"
+              value={plan.budget}
+              onChangeText={(v) => setPlan({ ...plan, budget: v })}
+            />
+            <TextInput
+              style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink }}
+              placeholder={tr.planPaid}
+              keyboardType="decimal-pad"
+              value={plan.paid}
+              onChangeText={(v) => setPlan({ ...plan, paid: v })}
+            />
+            <Button title={tr.savePlan} onPress={() => void savePlan()} disabled={savingPlan} />
+            {editing && (
+              <Pressable onPress={cancelPlan} hitSlop={10} style={{ alignItems: "center", paddingVertical: 6 }}>
+                <Text style={{ color: C.risk, fontWeight: "700", fontSize: 14 }}>{tr.cancelPlan}</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
