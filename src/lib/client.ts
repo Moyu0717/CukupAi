@@ -329,7 +329,9 @@ export const saveOnboarding = (p: {
   income_min?: number | null;
   income_max?: number | null;
 }) => post<StateResponse>("/api/onboarding", p);
-export const createTransaction = (t: {
+export const patchProfile = (p: Partial<{ display_name: string; language: string; state_code: string | null; daily_essential: number; next_income_date: string | null; next_income: number | null; income_cadence: "monthly" | "semester"; balance: number }>) => api<StateResponse>("/api/profile", { method: "PATCH", body: JSON.stringify(p) });
+export const deleteMyData = () => api<{ ok: true }>("/api/me", { method: "DELETE" });
+export const createTransaction =(t: {
   type: "expense" | "income";
   amount: number;
   category: string;
