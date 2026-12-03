@@ -24,6 +24,9 @@ const en = {
   personaLine: (p: string, left: string) => p === "gentle" ? `Take it slow. ${left} still gets you a proper meal today.` : p === "coach" ? `${left}. Essentials only today.` : `${left} left and you're eyeing boba again? Bold. I respect it.`,
   lowestPoint: "Lowest point", lifelineSub: "Your balance, day by day, until allowance", now: "now", allowanceWord: "allowance", today: "Today", rewind: "Rewind", toConfirm: "To confirm", daysToAllowance: (n: number) => `${n} days to your next allowance`,
   goodMorning: "Good morning", goodAfternoon: "Good afternoon", goodEvening: "Good evening",
+  deleteRecordTitle: "Delete this record?",
+  deleteRecordBody: (what: string, amount: string, day: string) => `${what} · ${amount} on ${day}. This cannot be undone.`,
+  deleteBtn: "Delete", cancelBtn: "Cancel",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -49,6 +52,9 @@ const ms: Strings = {
   personaLine: (p, left) => p === "gentle" ? `Perlahan-lahan. ${left} masih cukup untuk makan elok hari ini.` : p === "coach" ? `${left}. Keperluan sahaja hari ini.` : `Tinggal ${left} dan awak nak boba lagi? Berani. Saya hormat.`,
   lowestPoint: "Titik terendah", lifelineSub: "Baki anda, hari demi hari, sehingga elaun", now: "sekarang", allowanceWord: "elaun", today: "Hari ini", rewind: "Putar balik", toConfirm: "Untuk disahkan", daysToAllowance: (n) => `${n} hari lagi sehingga elaun`,
   goodMorning: "Selamat pagi", goodAfternoon: "Selamat petang", goodEvening: "Selamat malam",
+  deleteRecordTitle: "Padam rekod ini?",
+  deleteRecordBody: (what, amount, day) => `${what} · ${amount} pada ${day}. Tindakan ini tidak boleh dibatalkan.`,
+  deleteBtn: "Padam", cancelBtn: "Batal",
 };
 
 export function useT(): Strings {

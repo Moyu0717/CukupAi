@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Body, Button, Card, H1, Label, Pill, Screen, s } from "@/components/ui";
 import { CATEGORIES, type PendingAction, type Transaction } from "@/lib/cukup-api";
@@ -20,6 +20,7 @@ export default function Records() {
   // set only after a possible_duplicate 409, cleared when the user edits the form
   const [forceNext, setForceNext] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const savingRef = useRef(false);
 
   const load = useCallback(() => {
@@ -69,6 +70,20 @@ export default function Records() {
     }
   }
 
+  async function remove(id: string) {
+    if (deleting) return;
+    setDeleting(id);
+    try {
+      await api.deleteTransaction(id);
+      load();
+      setState(await api.state());
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setDeleting(null);
+    }
+  }
+
   return (
     <Screen>
       <H1>{tr.records}</H1>
@@ -103,11 +118,28 @@ export default function Records() {
       <Card>
         <Label>{tr.history}</Label>
         {txs.map((t) => (
-          <View key={t.id} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 }}>
+          <View key={t.id} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, opacity: deleting === t.id ? 0.4 : 1 }}>
             <Body>{fmtDay(t.occurred_on)}  {t.note ?? t.category}</Body>
             <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
               {t.source === "notification" && <Pill tone="muted">auto</Pill>}
               <Text style={{ color: t.type === "income" ? C.forest : C.ink, fontWeight: "600" }}>{t.type === "income" ? "+" : "-"}{rm(t.amount)}</Text>
+              <Pressable
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={`${tr.deleteBtn} ${t.note ?? t.category}`}
+                disabled={deleting === t.id}
+                onPress={() => Alert.alert(
+                  tr.deleteRecordTitle,
+                  tr.deleteRecordBody(t.note ?? t.category, rm(t.amount), fmtDay(t.occurred_on)),
+                  [
+                    { text: tr.cancelBtn, style: "cancel" },
+                    { text: tr.deleteBtn, style: "destructive", onPress: () => void remove(t.id) },
+                  ],
+                )}
+                style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+              >
+                <Text style={{ color: C.inkSoft, fontSize: 16 }}>✕</Text>
+              </Pressable>
             </View>
           </View>
         ))}
