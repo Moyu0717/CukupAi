@@ -720,9 +720,19 @@ function PlannerInner() {
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-            <h2 className="font-journal text-[18px] font-semibold text-ink">
-              {sheetMode === "edit" ? (malay ? "Edit Barang" : "Edit item") : malay ? "Tambah Barang" : "Add item"}
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="font-journal text-[18px] font-semibold text-ink">
+                {sheetMode === "edit" ? (malay ? "Edit Barang" : "Edit item") : malay ? "Tambah Barang" : "Add item"}
+              </h2>
+              <button
+                type="button"
+                onClick={closeSheet}
+                aria-label="Close"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-ink-soft transition-colors hover:bg-sand/60 hover:text-ink"
+              >
+                ✕
+              </button>
+            </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -774,7 +784,7 @@ function PlannerInner() {
                       inputMode="decimal"
                       value={item.budget}
                       onChange={(e) => setItem({ ...item, budget: e.target.value })}
-                      placeholder="150"
+                      placeholder={malay ? "cth. 150" : "e.g. 150"}
                       className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                     />
                   </div>
@@ -791,7 +801,7 @@ function PlannerInner() {
                         inputMode="decimal"
                         value={item.paid}
                         onChange={(e) => setItem({ ...item, paid: e.target.value })}
-                        placeholder="0"
+                        placeholder={malay ? "cth. 0" : "e.g. 0"}
                         className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                       />
                     </div>
@@ -829,6 +839,13 @@ function PlannerInner() {
                 className="w-full rounded-full bg-forest py-3 text-[14.5px] font-semibold text-white shadow-card transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
               >
                 {savingItem ? (malay ? "Menyimpan…" : "Saving…") : malay ? "Simpan" : "Save"}
+              </button>
+              <button
+                type="button"
+                onClick={closeSheet}
+                className="w-full rounded-xl py-2.5 text-[13.5px] font-medium text-ink-soft transition-opacity hover:opacity-75"
+              >
+                {malay ? "Batal" : "Cancel"}
               </button>
               {sheetMode === "edit" && (editingEvent || editingPerson) && (
                 <button

@@ -26,6 +26,7 @@ type Turn =
 const ARG_LABEL: Record<string, string> = {
   type: "Type", amount: "Amount", category: "Category", note: "Note", date: "Date",
   name: "Event", budget: "Budget", paid: "Payment", who: "From", expected_date: "Expected",
+  plan: "Plan",
 };
 
 const ACTION_TITLES: Record<string, string> = {

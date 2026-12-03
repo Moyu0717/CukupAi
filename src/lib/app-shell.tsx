@@ -73,8 +73,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void load();
     const unsub = onSessionChange(() => setSignedIn(Boolean(getSession())));
+    // a tab left open overnight would otherwise keep showing yesterday's budget:
+    // when it becomes visible again and the last load was over 60s ago, reload.
+    let lastLoadedAt = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastLoadedAt >= 60_000) {
+        lastLoadedAt = Date.now();
+        void load();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       unsub();
+      document.removeEventListener("visibilitychange", onVisible);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

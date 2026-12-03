@@ -26,6 +26,7 @@ import {
   type PendingAction,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
+import { todayMY } from "@/lib/time";
 
 type Tab = "all" | "confirm" | "owed";
 
@@ -273,6 +274,27 @@ function RecordsInner() {
         occurred_on = yesterday || undefined;
       } else {
         occurred_on = today || undefined;
+      }
+      if (previewMode) {
+        // no backend in preview mode: keep the record in the local list
+        // (showing "Supabase is not configured" here would be noise)
+        const local: Transaction = {
+          id: `preview-${Date.now()}`,
+          type,
+          amount: n,
+          category,
+          note: note.trim() || null,
+          occurred_on: occurred_on ?? todayMY(),
+          source: "manual",
+          event_id: planId ?? null,
+          created_at: new Date().toISOString(),
+        };
+        setTx((list) => [local, ...(list ?? [])]);
+        setDupPending(false);
+        setAmount(""); setNote("");
+        setDateMode("today"); setOtherDate("");
+        setPlanId(null);
+        return;
       }
       await createTransaction({
         type,

@@ -4,10 +4,17 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Button, ProgressBar } from "@/components/ui";
 
-import { saveOnboarding, supabaseConfigured, type StateResponse } from "@/lib/client";
+import { saveOnboarding, patchProfile, supabaseConfigured, type StateResponse } from "@/lib/client";
 import { useApp } from "@/lib/app-shell";
 
-const STEPS = ["Balance", "Daily essentials", "Emergency reserve", "Next income"] as const;
+// same list and look as the mobile onboarding / settings screens
+const STATES: [string, string][] = [
+  ["JHR", "Johor"], ["KDH", "Kedah"], ["KTN", "Kelantan"], ["KUL", "Kuala Lumpur"], ["LBN", "Labuan"], ["MLK", "Melaka"],
+  ["NSN", "Negeri Sembilan"], ["PHG", "Pahang"], ["PNG", "Penang"], ["PRK", "Perak"], ["PLS", "Perlis"], ["PJY", "Putrajaya"],
+  ["SBH", "Sabah"], ["SWK", "Sarawak"], ["SGR", "Selangor"], ["TRG", "Terengganu"],
+];
+
+const STEPS = ["Balance", "Daily essentials", "Emergency reserve", "Next income", "Cadence & state"] as const;
 
 export default function Onboarding() {
   const router = useRouter();
@@ -21,10 +28,13 @@ export default function Onboarding() {
   const [income, setIncome] = useState("");
   const [incomeMin, setIncomeMin] = useState("");
   const [incomeMax, setIncomeMax] = useState("");
+  const [cadence, setCadence] = useState<"monthly" | "semester">("monthly");
+  const [stateCode, setStateCode] = useState("MLK");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
+  // "1,000" and "1 000" must parse; strip spaces and commas first
+  const num = (s: string) => (s.trim() === "" ? NaN : Number(s.replace(/[\s,]/g, "")));
 
   const next = (e?: FormEvent) => {
     e?.preventDefault();
@@ -39,7 +49,7 @@ export default function Onboarding() {
       if (incomeMin.trim() !== "" && incomeMax.trim() !== "" && num(incomeMin) > num(incomeMax))
         return setError("Min can't be more than max.");
     }
-    if (step < 3) return setStep(step + 1);
+    if (step < STEPS.length - 1) return setStep(step + 1);
     void finish();
   };
 
@@ -48,7 +58,7 @@ export default function Onboarding() {
     setError("");
     try {
       if (supabaseConfigured) {
-        const s: StateResponse = await saveOnboarding({
+        const saved: StateResponse = await saveOnboarding({
           display_name: name.trim() || undefined,
           balance: num(balance),
           daily_essential: num(daily),
@@ -58,6 +68,13 @@ export default function Onboarding() {
           income_min: incomeMin.trim() === "" ? undefined : num(incomeMin),
           income_max: incomeMax.trim() === "" ? undefined : num(incomeMax),
         });
+        // like the mobile onboarding, keep the cadence and state on the profile
+        let s: StateResponse = saved;
+        try {
+          s = await patchProfile({ state_code: stateCode, income_cadence: cadence });
+        } catch {
+          // profile update is best-effort; onboarding data is already saved
+        }
         // put the returned state into the app context so /home renders it immediately
         setState(s);
         router.replace("/home");
@@ -82,10 +99,10 @@ export default function Onboarding() {
             className="h-28 w-auto object-contain"
           />
           <p className="mt-1 text-[12px] font-medium tracking-[0.18em] text-ink-soft">
-            STEP {step + 1} OF 4
+            STEP {step + 1} OF {STEPS.length}
           </p>
         </div>
-        <ProgressBar value={((step + 1) / 4) * 100} className="mt-4" />
+        <ProgressBar value={((step + 1) / STEPS.length) * 100} className="mt-4" />
 
         <Card className="mt-6 p-6" key={step}>
           <form onSubmit={next}>
@@ -183,6 +200,42 @@ export default function Onboarding() {
               </div>
             )}
 
+            {step === 4 && (
+              <div className="animate-fade">
+                <h1 className="font-journal text-[20px] font-semibold text-ink">Monthly or per semester?</h1>
+                <p className="mt-1.5 text-[13px] text-ink-soft">How your money usually arrives.</p>
+                <div className="mt-4 flex gap-2">
+                  {([["monthly", "Monthly"], ["semester", "Semester"]] as const).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setCadence(k)}
+                      className={`flex-1 rounded-xl px-3 py-3 text-[14px] font-medium transition-colors ${
+                        cadence === k ? "bg-forest text-white" : "bg-sand text-ink hover:bg-sand/70"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-5 text-[13px] font-medium text-ink">Which state are you in?</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {STATES.map(([code, stateName]) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setStateCode(code)}
+                      className={`rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
+                        stateCode === code ? "bg-forest text-white" : "bg-sand text-ink hover:bg-sand/70"
+                      }`}
+                    >
+                      {stateName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {error && <p className="mt-3 text-[12.5px] text-risk">{error}</p>}
 
             <div className="mt-6 flex gap-2">
@@ -192,7 +245,7 @@ export default function Onboarding() {
                 </Button>
               )}
               <Button type="submit" className="flex-1" disabled={busy}>
-                {step < 3 ? "Continue" : busy ? "Saving…" : "Start planning"}
+                {step < STEPS.length - 1 ? "Continue" : busy ? "Saving…" : "Start planning"}
               </Button>
             </div>
           </form>

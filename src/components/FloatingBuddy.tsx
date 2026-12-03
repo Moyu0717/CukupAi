@@ -16,6 +16,8 @@ type Side = "left" | "right";
 interface Pos {
   side: Side;
   y: number;
+  // explicit x for the computed default spot; dragged positions use side
+  x?: number;
 }
 
 interface DragState {
@@ -45,13 +47,28 @@ function xForSide(side: Side): number {
   return side === "left" ? bounds.left + MARGIN : bounds.right - SIZE - MARGIN;
 }
 
+// Default spot for first-time visitors (nothing saved yet): on wide screens the
+// buddy sits just outside the right edge of the centred content column so it
+// never covers row buttons; on narrow screens it tucks into the bottom-right
+// corner just above the bottom navigation bar.
+function defaultPos(): Pos {
+  if (window.innerWidth > 640) {
+    const bounds = columnBounds();
+    return { side: "right", y: clampY(window.innerHeight - 200), x: bounds.right + MARGIN };
+  }
+  return { side: "right", y: clampY(window.innerHeight - SIZE - 76) };
+}
+
 function loadPos(): Pos {
   try {
     const raw = JSON.parse(window.localStorage.getItem(POS_KEY) ?? "");
-    const side = raw?.side === "left" ? "left" : "right";
-    return { side, y: clampY(typeof raw?.y === "number" ? raw.y : window.innerHeight - 200) };
+    if (raw && typeof raw.y === "number") {
+      const side = raw?.side === "left" ? "left" : "right";
+      return { side, y: clampY(raw.y) };
+    }
+    return defaultPos();
   } catch {
-    return { side: "right", y: window.innerHeight - 200 };
+    return defaultPos();
   }
 }
 
@@ -112,7 +129,7 @@ export function FloatingBuddy() {
   if (!ready || HIDDEN_PATHS.includes(pathname)) return null;
 
   const dragging = drag !== null;
-  const x = dragging ? drag.dragX : xForSide(pos.side);
+  const x = dragging ? drag.dragX : pos.x ?? xForSide(pos.side);
   const y = dragging ? drag.dragY : pos.y;
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {

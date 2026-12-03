@@ -53,6 +53,9 @@ export default function SettingsPage() {
   const [langMsg, setLangMsg] = useState<string | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDemoReset, setConfirmDemoReset] = useState(false);
+  const [demoResetBusy, setDemoResetBusy] = useState(false);
+  const [demoResetErr, setDemoResetErr] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -112,6 +115,19 @@ export default function SettingsPage() {
       setState(await patchProfile({ language: v ? "ms" : "mixed" }));
     } catch (e) {
       setLangMsg(e instanceof Error ? e.message : null);
+    }
+  }
+
+  async function onDemoReset() {
+    setDemoResetBusy(true);
+    setDemoResetErr(null);
+    try {
+      await post("/api/demo/reset");
+      window.location.reload();
+    } catch (err) {
+      setDemoResetErr(err instanceof Error ? err.message : "Reset unavailable");
+      setConfirmDemoReset(false);
+      setDemoResetBusy(false);
     }
   }
 
@@ -208,7 +224,11 @@ export default function SettingsPage() {
                 </button>
               ))}
             </div>
-            {moneyMsg && <p className="mt-3 text-[12.5px] text-ink-soft">{moneyMsg}</p>}
+            {moneyMsg && (
+              <p className={`mt-3 text-[12.5px] ${moneyMsg === (malay ? "Disimpan" : "Saved") ? "text-forest" : "text-risk"}`}>
+                {moneyMsg}
+              </p>
+            )}
             <Button className="mt-3 w-full" disabled={savingMoney} onClick={() => void saveMoney()}>
               {savingMoney ? (malay ? "Menyimpan…" : "Saving…") : malay ? "Simpan perubahan" : "Save changes"}
             </Button>
@@ -272,24 +292,14 @@ export default function SettingsPage() {
         </Card>
 
         <Card className="divide-y divide-line/70 px-4">
-          {state && (
+          {state && process.env.NEXT_PUBLIC_ALLOW_DEMO_RESET === "1" && (
             <div className="py-3.5">
               <p className="text-[13.5px] font-medium text-ink">Demo reset</p>
               <p className="text-[12px] text-ink-soft">Restores demo numbers (only on demo deployments)</p>
-              <Button
-                variant="ghost"
-                className="mt-2.5"
-                onClick={async () => {
-                  try {
-                    await post("/api/demo/reset");
-                    window.location.reload();
-                  } catch (err) {
-                    alert(err instanceof Error ? err.message : "Reset unavailable");
-                  }
-                }}
-              >
+              <Button variant="ghost" className="mt-2.5" onClick={() => setConfirmDemoReset(true)}>
                 Reset demo data
               </Button>
+              {demoResetErr && <p className="mt-2 text-[12px] text-risk">{demoResetErr}</p>}
             </div>
           )}
           <div className="py-3.5">
@@ -336,6 +346,32 @@ export default function SettingsPage() {
           {supabaseConfigured ? "v0.1.0 · Supabase connected" : "v0.1.0 · no backend keys configured"}
         </p>
       </div>
+
+      {confirmDemoReset && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40"
+          onClick={() => setConfirmDemoReset(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-t-[24px] bg-card p-5 pb-8 shadow-lift"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line" />
+            <p className="text-center text-[16px] font-semibold text-ink">Reset to demo numbers?</p>
+            <p className="mt-1.5 text-center text-[13px] text-ink-soft">
+              All your records will be replaced with the demo data.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <Button variant="soft" className="flex-1" onClick={() => setConfirmDemoReset(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" className="flex-1" disabled={demoResetBusy} onClick={() => void onDemoReset()}>
+                Reset
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {confirmSignOut && (
         <div
