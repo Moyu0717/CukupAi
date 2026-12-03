@@ -64,7 +64,7 @@ function Future() {
   }, [extra, onTime]);
 
   const payday = r ? fmtDay(r.baseline.days[r.baseline.days.length - 1].date) : "";
-  const buyBalance = r?.simulated.end_balance ?? 0;
+  const buyBalance = r?.simulated.min_balance ?? 0;
   const hasReceivables = (state?.receivables.length ?? 0) > 0;
 
   return (
@@ -116,27 +116,27 @@ function Future() {
             <Text style={{ fontSize: 12, color: C.warn }}>{tr.wiAlreadyShort}</Text>
           )}
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1, borderRadius: 18, padding: 12, gap: 4, backgroundColor: C.leaf }}>
+            <View style={{ flex: 1, borderRadius: 18, padding: 12, gap: 4, backgroundColor: r.baseline.min_balance < 0 ? C.riskBg : C.leaf }}>
               <Text style={{ fontSize: 11.5, fontWeight: "700", color: C.forestDeep }}>{tr.wiSkip}</Text>
-              <Text style={{ fontSize: 22, fontWeight: "800", color: C.ink }}>{money(r.baseline.end_balance)}</Text>
-              <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.wiOnPayday(payday)}</Text>
+              <Text style={{ fontSize: 22, fontWeight: "800", color: r.baseline.min_balance < 0 ? C.risk : C.ink }}>{money(r.baseline.min_balance)}</Text>
+              <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.wiLowest(payday)}</Text>
             </View>
             <View style={{ flex: 1, borderRadius: 18, padding: 12, gap: 4, backgroundColor: buyBalance < 0 ? C.riskBg : C.butter }}>
               <Text style={{ fontSize: 11.5, fontWeight: "700", color: C.forestDeep }}>{tr.wiBuy}</Text>
               <Text style={{ fontSize: 22, fontWeight: "800", color: buyBalance < 0 ? C.risk : C.ink }}>{money(buyBalance)}</Text>
-              <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.wiOnPayday(payday)}</Text>
+              <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.wiLowest(payday)}</Text>
             </View>
           </View>
 
           {r.simulated.shortfall_date ? (
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: 15, fontWeight: "800", color: C.risk }}>{tr.wiShort(fmtDay(r.simulated.shortfall_date))}</Text>
-              <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiShortBody(money(Math.abs(r.simulated.end_balance)), payday)}</Text>
+              <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiShortBody(money(Math.abs(r.simulated.min_balance)), payday)}</Text>
             </View>
           ) : (
             <View style={{ gap: 2 }}>
               <Text style={{ fontSize: 15, fontWeight: "800", color: C.forestDeep }}>{tr.wiOk}</Text>
-              <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiOkBody(money(r.simulated.end_balance), payday)}</Text>
+              <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiOkBody(money(r.simulated.min_balance), payday)}</Text>
             </View>
           )}
 
