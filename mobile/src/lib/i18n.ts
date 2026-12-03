@@ -116,6 +116,12 @@ const en = {
   actNewTx: "New record", actNewEvent: "New plan", actNewOwed: "Money owed to you", actSettle: "Repayment received",
   actDeleteTx: "Delete record", actCancelEvent: "Cancel plan", actEveryYear: "New yearly item", actDeleteOwed: "Delete money owed",
   actOther: "Action", yesDelete: "Yes, delete", everyYearLabel: "Every year",
+  doneSaved: "Saved", doneCancelled: "Cancelled", possibleDup: "Possible duplicate",
+  btnSend: "Send", chatPh: "Lunch RM8 at mamak",
+  thinking: (n: string) => `${n} is thinking…`,
+  micOff: "Microphone permission is off. You can still type.",
+  safeToSpend: (a: string, b: string) => `Safe to spend: ${a} → ${b}`,
+  rewindLine: (n: number, a: string, d: number) => `Without those ${n} purchases: +${a}, ${d} more days covered`,
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -233,6 +239,12 @@ const ms: Strings = {
   actNewTx: "Rekod baru", actNewEvent: "Rancangan baru", actNewOwed: "Duit orang hutang", actSettle: "Bayaran balik diterima",
   actDeleteTx: "Padam rekod", actCancelEvent: "Batal rancangan", actEveryYear: "Item tahunan baru", actDeleteOwed: "Padam hutang",
   actOther: "Tindakan", yesDelete: "Ya, padam", everyYearLabel: "Setiap tahun",
+  doneSaved: "Disimpan", doneCancelled: "Dibatalkan", possibleDup: "Mungkin berulang",
+  btnSend: "Hantar", chatPh: "Makan tengah hari RM8 di mamak",
+  thinking: (n) => `${n} sedang berfikir…`,
+  micOff: "Kebenaran mikrofon dimatikan. Anda masih boleh menaip.",
+  safeToSpend: (a, b) => `Selamat dibelanja: ${a} → ${b}`,
+  rewindLine: (n, a, d) => `Tanpa ${n} pembelian itu: +${a}, ${d} hari lagi dilindungi`,
 };
 
 export function useT(): Strings {

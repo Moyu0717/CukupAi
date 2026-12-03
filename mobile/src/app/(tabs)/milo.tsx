@@ -1,6 +1,6 @@
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
@@ -37,6 +37,8 @@ export default function Milo() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Record<string, string>>({});
+  const [actingId, setActingId] = useState<string | null>(null);
+  const listRef = useRef<FlatList<Msg>>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [recording, setRecording] = useState(false);
 
@@ -45,7 +47,7 @@ export default function Milo() {
     try {
       if (!recording) {
         const p = await requestRecordingPermissionsAsync();
-        if (!p.granted) return setMsgs((m) => [...m, { role: "assistant", content: "Microphone permission is off. You can still type." }]);
+        if (!p.granted) return setMsgs((m) => [...m, { role: "assistant", content: tr.micOff }]);
         await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
         await recorder.prepareToRecordAsync();
         recorder.record();
@@ -87,12 +89,16 @@ export default function Milo() {
   }
 
   async function act(a: ProposedAction, ok: boolean) {
+    if (actingId) return;
+    setActingId(a.id);
     try {
       if (ok) setState(await api.confirm(a.id));
       else await api.reject(a.id);
-      setDone((d) => ({ ...d, [a.id]: ok ? "Saved" : "Cancelled" }));
+      setDone((d) => ({ ...d, [a.id]: ok ? tr.doneSaved : tr.doneCancelled }));
     } catch (e) {
       setDone((d) => ({ ...d, [a.id]: (e as Error).message }));
+    } finally {
+      setActingId(null);
     }
   }
 
@@ -118,19 +124,19 @@ export default function Milo() {
           : Object.entries(a.args).filter(([k, v]) => v != null && !k.endsWith("_id") && k !== "relation").map(([k, v]) => ({ k, text: `${k}: ${String(v)}` }));
         return (
           <Card key={a.id} style={{ width: "85%" }}>
-            <Pill tone={a.possible_duplicate ? "warn" : "sage"}>{a.possible_duplicate ? "Possible duplicate" : titleKey ? tr[titleKey] : tr.actOther}</Pill>
+            <Pill tone={a.possible_duplicate ? "warn" : "sage"}>{a.possible_duplicate ? tr.possibleDup : titleKey ? tr[titleKey] : tr.actOther}</Pill>
             {rows.map((r) => <Body key={r.k}>{r.text}</Body>)}
             {done[a.id] ? <Body soft>{done[a.id]}</Body> : (
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}><Button title={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? tr.yesDelete : "Confirm"} onPress={() => act(a, true)} /></View>
-                <View style={{ flex: 1 }}><Button title="Cancel" variant="ghost" onPress={() => act(a, false)} /></View>
+                <View style={{ flex: 1 }}><Button title={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? tr.yesDelete : tr.confirmBtn} onPress={() => act(a, true)} disabled={actingId === a.id} /></View>
+                <View style={{ flex: 1 }}><Button title={tr.cancelBtn} variant="ghost" onPress={() => act(a, false)} disabled={actingId === a.id} /></View>
               </View>
             )}
           </Card>
         );
       })}
-      {item.reply?.preview && <Body soft>Safe to spend: {rm(item.reply.preview.safe_to_spend_before)} → {rm(item.reply.preview.safe_to_spend_after)}</Body>}
-      {item.reply?.rewind && <Body soft>Without those {item.reply.rewind.count} purchases: +{rm(item.reply.rewind.amount)}, {item.reply.rewind.extra_days_covered} more days covered</Body>}
+      {item.reply?.preview && <Body soft>{tr.safeToSpend(rm(item.reply.preview.safe_to_spend_before), rm(item.reply.preview.safe_to_spend_after))}</Body>}
+      {item.reply?.rewind && <Body soft>{tr.rewindLine(item.reply.rewind.count, rm(item.reply.rewind.amount), item.reply.rewind.extra_days_covered)}</Body>}
     </View>
   );
 
@@ -158,11 +164,11 @@ export default function Milo() {
             <Text style={{ fontSize: 20, color: C.ink }}>✎</Text>
           </Pressable>
         </View>
-        <FlatList data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} />
+        <FlatList ref={listRef} data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })} />
         <View style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderColor: C.line }}>
-          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? `${buddy.name} is thinking…` : "Lunch RM8 at mamak"} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
+          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? tr.thinking(buddy.name) : tr.chatPh} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
           {text.trim() ? (
-            <Button title="Send" onPress={() => send()} disabled={busy} />
+            <Button title={tr.btnSend} onPress={() => send()} disabled={busy} />
           ) : (
             <Button title={recording ? "■ Stop" : "🎤"} variant={recording ? "danger" : "primary"} onPress={toggleMic} disabled={busy && !recording} />
           )}
