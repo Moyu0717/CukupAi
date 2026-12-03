@@ -32,6 +32,11 @@ export default function Records() {
   const [dateMode, setDateMode] = useState<"today" | "yesterday" | "other">("today");
   const [otherDate, setOtherDate] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [errAt, setErrAt] = useState<"add" | "owed" | "repay" | "list" | null>(null);
+  const fail = (msg: string, at: "add" | "owed" | "repay" | "list") => { setErr(msg); setErrAt(at); };
+  const clearErr = () => { setErr(null); setErrAt(null); };
+  const [settlingId, setSettlingId] = useState<string | null>(null);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
   // set only after a possible_duplicate 409, cleared when the user edits the form
   const [forceNext, setForceNext] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -107,7 +112,7 @@ export default function Records() {
     setCategory(t === "income" ? "allowance" : "food");
     setPlanId(null);
     setForceNext(false);
-    setErr(null);
+    clearErr();
   };
 
   async function add() {
@@ -115,16 +120,16 @@ export default function Records() {
     savingRef.current = true;
     setSaving(true);
     try {
-      setErr(null);
+      clearErr();
       let occurred_on: string | undefined;
       if (dateMode === "other") {
         const converted = normalizeAddDate(otherDate);
         if (!converted) {
-          setErr(tr.badDate);
+          fail(tr.badDate, "add");
           return;
         }
         if (today && converted > today) {
-          setErr(tr.futureDate);
+          fail(tr.futureDate, "add");
           return;
         }
         occurred_on = converted;
@@ -146,10 +151,10 @@ export default function Records() {
       const x = e as { code?: string; message: string };
       if (x.code === "possible_duplicate") {
         setForceNext(true);
-        setErr(tr.dupWarning);
-        setTimeout(() => setErr(null), 8000);
+        fail(tr.dupWarning, "add");
+        setTimeout(() => clearErr(), 8000);
       } else {
-        setErr(x.message);
+        fail(x.message, "add");
       }
     } finally {
       savingRef.current = false;
@@ -158,18 +163,22 @@ export default function Records() {
   }
 
   // editing the entry invalidates the duplicate warning — never force a changed form
-  const editAmount = (v: string) => { setAmount(v); setForceNext(false); setErr(null); };
-  const editNote = (v: string) => { setNote(v); setForceNext(false); setErr(null); };
-  const editDateMode = (m: "today" | "yesterday" | "other") => { setDateMode(m); setForceNext(false); setErr(null); };
-  const editOtherDate = (v: string) => { setOtherDate(v); setForceNext(false); setErr(null); };
+  const editAmount = (v: string) => { setAmount(v); setForceNext(false); clearErr(); };
+  const editNote = (v: string) => { setNote(v); setForceNext(false); clearErr(); };
+  const editDateMode = (m: "today" | "yesterday" | "other") => { setDateMode(m); setForceNext(false); clearErr(); };
+  const editOtherDate = (v: string) => { setOtherDate(v); setForceNext(false); clearErr(); };
 
   async function decide(id: string, ok: boolean) {
+    if (decidingId) return;
+    setDecidingId(id);
     try {
       if (ok) setState(await api.confirm(id));
       else await api.reject(id);
       load();
     } catch (e) {
-      setErr((e as Error).message || "Could not update the pending record.");
+      fail((e as Error).message || "Could not update the pending record.", "list");
+    } finally {
+      setDecidingId(null);
     }
   }
 
@@ -181,22 +190,26 @@ export default function Records() {
       load();
       setState(await api.state());
     } catch (e) {
-      setErr((e as Error).message);
+      fail((e as Error).message, "list");
     } finally {
       setDeleting(null);
     }
   }
 
   async function settle(id: string) {
+    if (settlingId) return;
+    setSettlingId(id);
     try {
-      setErr(null);
+      clearErr();
       await api.settleReceivable(id);
       setState(await api.state());
       setRepayId(null);
       setRepayMode("all");
       setRepayAmount("");
     } catch (e) {
-      setErr((e as Error).message);
+      fail((e as Error).message, "repay");
+    } finally {
+      setSettlingId(null);
     }
   }
 
@@ -209,11 +222,11 @@ export default function Records() {
         onPress: () => {
           void (async () => {
             try {
-              setErr(null);
+              clearErr();
               await api.deleteReceivable(id);
               setState(await api.state());
             } catch (e) {
-              setErr((e as Error).message);
+              fail((e as Error).message, "list");
             }
           })();
         },
@@ -224,20 +237,20 @@ export default function Records() {
   async function settleSome(id: string, remaining: number) {
     const v = num(repayAmount);
     if (!(v > 0) || v >= remaining) {
-      setErr(tr.badNumber);
+      fail(tr.badNumber, "repay");
       return;
     }
     if (repaying) return;
     setRepaying(true);
     try {
-      setErr(null);
+      clearErr();
       await api.settleReceivable(id, v);
       setState(await api.state());
       setRepayId(null);
       setRepayMode("all");
       setRepayAmount("");
     } catch (e) {
-      setErr((e as Error).message);
+      fail((e as Error).message, "repay");
     } finally {
       setRepaying(false);
     }
@@ -306,12 +319,12 @@ export default function Records() {
     if (savingOwed || !owedWho.trim() || !(num(owedAmount) > 0)) return;
     const expected = owedDate.trim() ? normalizeOwedDate(owedDate) : "";
     if (owedDate.trim() && !expected) {
-      setErr(tr.badDate);
+      fail(tr.badDate, "owed");
       return;
     }
     setSavingOwed(true);
     try {
-      setErr(null);
+      clearErr();
       await api.addReceivable({ who: owedWho.trim(), amount: num(owedAmount), expected_date: expected || undefined });
       setOwedWho("");
       setOwedAmount("");
@@ -319,7 +332,7 @@ export default function Records() {
       setOwedOpen(false);
       setState(await api.state());
     } catch (e) {
-      setErr((e as Error).message);
+      fail((e as Error).message, "owed");
     } finally {
       setSavingOwed(false);
     }
@@ -332,7 +345,7 @@ export default function Records() {
           <PageHeader title={tr.records} subtitle={tr.recordsSub(rm(weekSpent))} image={require("../../../assets/cukup/records-wallet.webp")} />
         </View>
         <View style={{ paddingHorizontal: 20, gap: 14 }}>
-          {err && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
+          {err && errAt === "list" && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
 
           <SegTabs
             tabs={[
@@ -368,7 +381,8 @@ export default function Records() {
                       accessibilityRole="button"
                       accessibilityLabel={`${tr.ignoreBtn} ${pLabel}`}
                       onPress={() => void decide(p.id, false)}
-                      style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, alignItems: "center", justifyContent: "center" }}
+                      disabled={decidingId === p.id}
+                      style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: decidingId === p.id ? 0.5 : 1 }}
                     >
                       <Text style={{ fontSize: 14, color: C.inkSoft }}>✕</Text>
                     </Pressable>
@@ -376,7 +390,8 @@ export default function Records() {
                       accessibilityRole="button"
                       accessibilityLabel={`${tr.confirmBtn} ${pLabel}`}
                       onPress={() => void decide(p.id, true)}
-                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.forestDeep, alignItems: "center", justifyContent: "center" }}
+                      disabled={decidingId === p.id}
+                      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.forestDeep, alignItems: "center", justifyContent: "center", opacity: decidingId === p.id ? 0.5 : 1 }}
                     >
                       <Text style={{ fontSize: 14, fontWeight: "700", color: "#fff" }}>✓</Text>
                     </Pressable>
@@ -403,6 +418,7 @@ export default function Records() {
                       <TextInput style={s.input} placeholder={tr.owedWho} value={owedWho} onChangeText={setOwedWho} />
                       <TextInput style={s.input} placeholder={tr.owedAmount} keyboardType="decimal-pad" value={owedAmount} onChangeText={setOwedAmount} />
                       <TextInput style={s.input} placeholder={tr.owedDate} value={owedDate} onChangeText={setOwedDate} autoCapitalize="none" />
+                      {err && errAt === "owed" && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={tr.saveOwed}
@@ -453,6 +469,7 @@ export default function Records() {
                 </View>
                 {repayId === r.id && (
                   <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 12, gap: 8, marginBottom: 8 }}>
+                    {err && errAt === "repay" && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                       {([["all", tr.payAll], ["some", tr.paySome]] as const).map(([key, label]) => (
                         <Pressable key={key} onPress={() => setRepayMode(key)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: repayMode === key ? C.forest : C.sand }}>
@@ -479,7 +496,8 @@ export default function Records() {
                         accessibilityRole="button"
                         accessibilityLabel={`${tr.gotIt} ${r.who}`}
                         onPress={() => void settle(r.id)}
-                        style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: pressed ? 0.85 : 1 }]}
+                        disabled={settlingId === r.id}
+                        style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: settlingId === r.id ? 0.5 : pressed ? 0.85 : 1 }]}
                       >
                         <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{tr.gotIt}</Text>
                       </Pressable>
@@ -548,6 +566,7 @@ export default function Records() {
                     <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.forPlanHint}</Text>
                   </View>
                 )}
+                {err && errAt === "add" && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
                 {txType === "income" ? (
                   <Pressable onPress={add} disabled={saving || !(num(amount) > 0)} style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: saving || !(num(amount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}>
                     <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addIncome}</Text>
