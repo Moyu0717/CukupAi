@@ -59,7 +59,7 @@ function Future() {
     }, []),
   );
   useEffect(() => {
-    const n = Number(extra);
+    const n = Number(extra.replace(/[\s,]/g, ""));
     if (!(n >= 0)) return;
     const id = ++reqId.current;
     const t = setTimeout(() => {
@@ -101,7 +101,7 @@ function Future() {
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {[10, 20, 50, 100].map((v) => {
-            const selected = Number(extra) === v;
+            const selected = Number(extra.replace(/[\s,]/g, "")) === v;
             return (
               <Pressable
                 key={v}

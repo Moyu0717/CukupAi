@@ -19,11 +19,16 @@ export default function SignIn() {
     setBusy(true);
     setMsg(null);
     const fn = mode === "signin" ? supabase.auth.signInWithPassword : supabase.auth.signUp;
-    const { data, error } = await fn.call(supabase.auth, { email: email.trim(), password });
-    setBusy(false);
-    if (error) return setMsg(error.message);
-    if (!data.session) return setMsg(t.siCreated);
-    router.replace("/");
+    try {
+      const { data, error } = await fn.call(supabase.auth, { email: email.trim(), password });
+      if (error) return setMsg(error.message);
+      if (!data.session) return setMsg(t.siCreated);
+      router.replace("/");
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : t.siSomethingWrong);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function forgotPassword() {

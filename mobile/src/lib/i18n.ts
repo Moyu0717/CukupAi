@@ -122,6 +122,18 @@ const en = {
   micOff: "Microphone permission is off. You can still type.",
   safeToSpend: (a: string, b: string) => `Safe to spend: ${a} → ${b}`,
   rewindLine: (n: number, a: string, d: number) => `Without those ${n} purchases: +${a}, ${d} more days covered`,
+  bankTitle: "Bank & e-wallet notifications (Android)",
+  autoRecord: "Record automatically",
+  autoRecordHint: "Off = each one waits for you to confirm",
+  accessOn: "On: payments from your bank and e-wallet apps are read automatically. Other apps are ignored.",
+  accessOff: "Let CukupAI read payment notifications from your bank and e-wallet apps (only those apps).",
+  allowAccess: "Allow notification access",
+  simulateBank: "Simulate a bank notification (demo)",
+  bankArrived: "A bank notification arrived. Check Records to confirm it.",
+  deleteAll: "Delete all my data",
+  deleteAllAgain: "Tap again to delete everything",
+  deletingAll: "Deleting…",
+  datePlaceholder: "D/M/YYYY",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -245,6 +257,18 @@ const ms: Strings = {
   micOff: "Kebenaran mikrofon dimatikan. Anda masih boleh menaip.",
   safeToSpend: (a, b) => `Selamat dibelanja: ${a} → ${b}`,
   rewindLine: (n, a, d) => `Tanpa ${n} pembelian itu: +${a}, ${d} hari lagi dilindungi`,
+  bankTitle: "Notifikasi bank & e-dompet (Android)",
+  autoRecord: "Rekod secara automatik",
+  autoRecordHint: "Tutup = setiap satu menunggu pengesahan anda",
+  accessOn: "Hidup: bayaran daripada aplikasi bank dan e-dompet dibaca secara automatik. Aplikasi lain diabaikan.",
+  accessOff: "Benarkan CukupAI membaca notifikasi bayaran daripada aplikasi bank dan e-dompet anda (aplikasi itu sahaja).",
+  allowAccess: "Benarkan akses notifikasi",
+  simulateBank: "Cuba notifikasi bank (demo)",
+  bankArrived: "Notifikasi bank diterima. Semak Rekod untuk mengesahkannya.",
+  deleteAll: "Padam semua data saya",
+  deleteAllAgain: "Tekan sekali lagi untuk padam semua",
+  deletingAll: "Sedang memadam…",
+  datePlaceholder: "H/B/TTTT",
 };
 
 export function useT(): Strings {

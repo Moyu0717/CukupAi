@@ -28,18 +28,18 @@ export default function Onboarding() {
   async function save() {
     try {
       setErr(null);
-      const min = f.incomeMin.trim() ? Number(f.incomeMin) : null;
-      const max = f.incomeMax.trim() ? Number(f.incomeMax) : null;
+      const min = f.incomeMin.trim() ? Number(f.incomeMin.replace(/[\s,]/g, "")) : null;
+      const max = f.incomeMax.trim() ? Number(f.incomeMax.replace(/[\s,]/g, "")) : null;
       if (min !== null && max !== null && min > max) {
         setErr(t.minMaxErr);
         return;
       }
       await api.onboarding({
         display_name: f.name || undefined,
-        balance: Number(f.balance),
-        daily_essential: Number(f.daily),
+        balance: Number(f.balance.replace(/[\s,]/g, "")),
+        daily_essential: Number(f.daily.replace(/[\s,]/g, "")),
         next_income_date: f.incomeDate.trim() || null,
-        next_income: f.income ? Number(f.income) : undefined,
+        next_income: f.income ? Number(f.income.replace(/[\s,]/g, "")) : undefined,
         income_min: min === null ? undefined : min,
         income_max: max === null ? undefined : max,
       });

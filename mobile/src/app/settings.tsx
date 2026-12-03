@@ -113,9 +113,9 @@ export default function Settings() {
 
   async function saveMoney() {
     if (!p) return;
-    const balance = money.balance.trim() ? Number(money.balance) : p.balance;
-    const daily = money.daily.trim() ? Number(money.daily) : p.daily_essential;
-    const income = money.income.trim() ? Number(money.income) : p.next_income ?? 0;
+    const balance = money.balance.trim() ? Number(money.balance.replace(/[\s,]/g, "")) : p.balance;
+    const daily = money.daily.trim() ? Number(money.daily.replace(/[\s,]/g, "")) : p.daily_essential;
+    const income = money.income.trim() ? Number(money.income.replace(/[\s,]/g, "")) : p.next_income ?? 0;
     if (![balance, daily, income].every((n) => Number.isFinite(n) && n >= 0)) {
       setMoneyMsg(tr.badNumber);
       return;
@@ -157,7 +157,7 @@ export default function Settings() {
 
   async function simulate() {
     const r = await api.simulateNotification(Math.floor(Math.random() * 4));
-    setMsg(r.status === "proposed" ? "A bank notification arrived. Check Records to confirm it." : `Notification ${r.status}`);
+    setMsg(r.status === "proposed" ? tr.bankArrived : `Notification ${r.status}`);
     setState(await api.state());
   }
 
@@ -185,7 +185,7 @@ export default function Settings() {
           <TextInput
             style={s.input}
             keyboardType="default"
-            placeholder="D/M/YYYY"
+            placeholder={tr.datePlaceholder}
             value={money.date}
             onChangeText={(v) => setMoney({ ...money, date: v })}
           />
@@ -233,24 +233,32 @@ export default function Settings() {
           label={tr.language}
           hint={tr.languageHint}
           value={state?.profile.language === "ms"}
-          onChange={async (v) => setState(await api.updateProfile({ language: v ? "ms" : "mixed" }))}
+          onChange={async (v) => {
+            try {
+              setState(await api.updateProfile({ language: v ? "ms" : "mixed" }));
+            } catch (e) {
+              setMsg((e as Error).message || tr.siSomethingWrong);
+            }
+          }}
         />
       </Card>
       <Card>
-        <Label>Bank & e-wallet notifications (Android)</Label>
+        <Label>{tr.bankTitle}</Label>
         <Row
-          label="Record automatically"
-          hint="Off = each one waits for you to confirm"
+          label={tr.autoRecord}
+          hint={tr.autoRecordHint}
           value={state?.profile.auto_record_notifications ?? false}
-          onChange={async (v) => setState(await api.updateProfile({ auto_record_notifications: v }))}
+          onChange={async (v) => {
+            try {
+              setState(await api.updateProfile({ auto_record_notifications: v }));
+            } catch (e) {
+              setMsg((e as Error).message || tr.siSomethingWrong);
+            }
+          }}
         />
-        <Body soft>
-          {access === "authorized"
-            ? "On: payments from your bank and e-wallet apps are read automatically. Other apps are ignored."
-            : "Let CukupAI read payment notifications from your bank and e-wallet apps (only those apps)."}
-        </Body>
-        {access !== "authorized" && <Button title="Allow notification access" onPress={openListenerSettings} />}
-        <Button title="Simulate a bank notification (demo)" variant="ghost" onPress={simulate} />
+        <Body soft>{access === "authorized" ? tr.accessOn : tr.accessOff}</Body>
+        {access !== "authorized" && <Button title={tr.allowAccess} onPress={openListenerSettings} />}
+        <Button title={tr.simulateBank} variant="ghost" onPress={simulate} />
         {msg && <Body soft>{msg}</Body>}
       </Card>
       <Card>
@@ -273,12 +281,12 @@ export default function Settings() {
           }
         />
         <Button
-          title={confirmDelete ? "Tap again to delete everything" : "Delete all my data"}
+          title={confirmDelete ? tr.deleteAllAgain : tr.deleteAll}
           variant="danger"
           disabled={deleting}
           onPress={onDelete}
         />
-        {deleting && <Body soft>Deleting…</Body>}
+        {deleting && <Body soft>{tr.deletingAll}</Body>}
       </Card>
     </Screen>
   );
