@@ -80,6 +80,7 @@ export default function Planner() {
   const [editingPerson, setEditingPerson] = useState<Person | null>(null);
   const [item, setItem] = useState({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
   const [savingItem, setSavingItem] = useState(false);
+  const [busyPastId, setBusyPastId] = useState<string | null>(null);
   // shared wrapper: a failed save must tell the user, not die as an unhandled rejection
   async function run<T>(fn: () => Promise<T>): Promise<T | null> {
     try {
@@ -190,6 +191,25 @@ export default function Planner() {
     void refresh();
   }
 
+  // Overdue plans: date passed but still "planned", so their unpaid budget is still reserved until the user answers.
+  const overduePlans = useMemo(() => events.filter((e) => e.date < today).sort((a, b) => a.date.localeCompare(b.date)), [events, today]);
+
+  async function resolvePast(id: string, status: "completed" | "cancelled") {
+    setBusyPastId(id);
+    const ok = await run(() => api.updateEvent(id, { status }));
+    setBusyPastId(null);
+    if (!ok) return;
+    load();
+    void refresh();
+  }
+
+  function cancelPastPlan(e: LifeEvent) {
+    Alert.alert(tr.deleteItemTitle, tr.deleteItemBody(e.name), [
+      { text: tr.cancelBtn, style: "cancel" },
+      { text: tr.planDidntHappen, style: "destructive", onPress: () => void resolvePast(e.id, "cancelled") },
+    ]);
+  }
+
   function deleteItem(kind: SheetKind, id: string, label: string) {
     Alert.alert(tr.deleteItemTitle, tr.deleteItemBody(label), [
       { text: tr.cancelBtn, style: "cancel" },
@@ -296,6 +316,35 @@ export default function Planner() {
 
           {tab === "upcoming" && (
             <View style={{ gap: 14 }}>
+              {overduePlans.length > 0 && (
+                <View style={{ backgroundColor: C.warnBg, borderRadius: 18, padding: 14, gap: 8 }}>
+                  <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.pastPlansTitle}</Text>
+                  <Text style={{ fontSize: 11.5, color: C.inkSoft }}>{tr.pastPlanHint}</Text>
+                  {overduePlans.map((e) => (
+                    <View key={e.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                      <Text style={{ fontSize: 13, color: C.ink, flex: 1 }} numberOfLines={1}>
+                        {tr.pastPlanBody(e.name, fmtDay(e.date))}
+                      </Text>
+                      <Pressable
+                        onPress={() => void resolvePast(e.id, "completed")}
+                        disabled={busyPastId === e.id}
+                        accessibilityRole="button"
+                        style={{ backgroundColor: C.card, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, opacity: busyPastId === e.id ? 0.5 : 1 }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: "700", color: C.forestDeep }}>{tr.planDone}</Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => cancelPastPlan(e)}
+                        disabled={busyPastId === e.id}
+                        accessibilityRole="button"
+                        style={{ backgroundColor: C.card, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, opacity: busyPastId === e.id ? 0.5 : 1 }}
+                      >
+                        <Text style={{ fontSize: 11.5, fontWeight: "700", color: C.risk }}>{tr.planDidntHappen}</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              )}
               <View style={{ backgroundColor: C.leaf, borderRadius: 20, padding: 14, gap: 10 }}>
                 {current ? (
                   <>
