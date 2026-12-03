@@ -122,7 +122,7 @@ export default function Records() {
       const x = e as { code?: string; message: string };
       if (x.code === "possible_duplicate") {
         setForceNext(true);
-        setErr("Looks like a duplicate. Tap Add again to save anyway.");
+        setErr(tr.dupWarning);
         setTimeout(() => setErr(null), 8000);
       } else {
         setErr(x.message);
@@ -226,13 +226,14 @@ export default function Records() {
             onChange={setTab}
           />
 
+          {tab === "confirm" && pending.length === 0 && <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.nothingToConfirm}</Text>}
+
           {showBank && (
             <View style={{ gap: 8 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.fromBank}</Text>
                 <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.savedAfterConfirm}</Text>
               </View>
-              {pending.length === 0 && tab === "confirm" && <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.nothingToConfirm}</Text>}
               {pending.map((p) => {
                 const pType = String(p.args.type);
                 const pAmount = Number(p.args.amount);
@@ -343,8 +344,9 @@ export default function Records() {
                     );
                   })}
                 </View>
-                <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
-                <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={editNote} />
+                <TextInput style={s.input} placeholder={tr.amountPh} keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
+                <TextInput style={s.input} placeholder={tr.notePh} value={note} onChangeText={editNote} />
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipDate}</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {([["today", tr.dateToday], ["yesterday", tr.dateYesterday], ["other", tr.dateOther]] as const).map(([key, label]) => (
                     <Pressable key={key} onPress={() => editDateMode(key)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: dateMode === key ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
@@ -355,6 +357,7 @@ export default function Records() {
                 {dateMode === "other" && (
                   <TextInput style={s.input} placeholder={tr.dateOtherHint} value={otherDate} onChangeText={editOtherDate} autoCapitalize="none" />
                 )}
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipCategory}</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {typeCategories.map((c) => (
                     <Pressable key={c} onPress={() => { setCategory(c); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>

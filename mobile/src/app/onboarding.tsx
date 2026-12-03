@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Body, Button, Card, H1, Label, Screen, s } from "@/components/ui";
 import { useSession } from "@/lib/session";
+import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
 import { C } from "@/lib/theme";
 
@@ -14,6 +15,7 @@ const STATES: [string, string][] = [
 
 export default function Onboarding() {
   const { setState } = useSession();
+  const t = useT();
   const [f, setF] = useState({ name: "", balance: "", daily: "", income: "", incomeDate: "", incomeMin: "", incomeMax: "", state: "MLK", cadence: "monthly" as "monthly" | "semester" });
   const [err, setErr] = useState<string | null>(null);
   const field = (key: keyof typeof f, label: string, placeholder: string, numeric = true) => (
@@ -29,7 +31,7 @@ export default function Onboarding() {
       const min = f.incomeMin.trim() ? Number(f.incomeMin) : null;
       const max = f.incomeMax.trim() ? Number(f.incomeMax) : null;
       if (min !== null && max !== null && min > max) {
-        setErr("Min can't be more than max.");
+        setErr(t.minMaxErr);
         return;
       }
       await api.onboarding({
@@ -50,29 +52,29 @@ export default function Onboarding() {
 
   return (
     <Screen>
-      <H1>Set up your lifeline</H1>
-      <Body soft>Four numbers. You can change them later.</Body>
+      <H1>{t.obTitle}</H1>
+      <Body soft>{t.obSubtitle}</Body>
       <Card>
-        {field("name", "Your name", "Ali", false)}
-        {field("balance", "Money you have now (RM)", "450")}
-        {field("daily", "Usual spending per day (RM)", "25")}
-        {field("incomeDate", "Next allowance / PTPTN date", "YYYY-MM-DD", false)}
-        <Text style={{ fontSize: 12, color: C.inkSoft }}>e.g. 2027-01-01 or 1/1/2027. Leave empty if you're not sure.</Text>
-        {field("income", "How much (RM, optional)", "500")}
-        <Label>Not sure? Give a range (optional)</Label>
+        {field("name", t.obYourName, t.namePh, false)}
+        {field("balance", t.balanceNow, t.balancePh)}
+        {field("daily", t.dailyUsual, t.dailyPh)}
+        {field("incomeDate", t.nextIncomeDate, t.datePh, false)}
+        <Text style={{ fontSize: 12, color: C.inkSoft }}>{t.incomeDateHint}</Text>
+        {field("income", t.nextIncomeAmount, t.incomePh)}
+        <Label>{t.rangeLabel}</Label>
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ flex: 1 }}>{field("incomeMin", "Min (RM)", "400")}</View>
-          <View style={{ flex: 1 }}>{field("incomeMax", "Max (RM)", "600")}</View>
+          <View style={{ flex: 1 }}>{field("incomeMin", t.minLabel, t.incomeMinPh)}</View>
+          <View style={{ flex: 1 }}>{field("incomeMax", t.maxLabel, t.incomeMaxPh)}</View>
         </View>
-        <Label>How does your money come?</Label>
+        <Label>{t.cadenceLabel}</Label>
         <View style={{ flexDirection: "row", gap: 6 }}>
-          {([["monthly", "Monthly (parents / JPA)"], ["semester", "Per semester (PTPTN)"]] as const).map(([k, name]) => (
+          {([["monthly", t.incomeMonthly], ["semester", t.incomeSemester]] as const).map(([k, name]) => (
             <Pressable key={k} onPress={() => setF({ ...f, cadence: k })} style={{ flex: 1, padding: 8, borderRadius: 12, alignItems: "center", backgroundColor: f.cadence === k ? C.forest : C.sand }}>
               <Text style={{ color: f.cadence === k ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
             </Pressable>
           ))}
         </View>
-        <Label>State (for public holidays)</Label>
+        <Label>{t.stateLabel}</Label>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
           {STATES.map(([code, name]) => (
             <Pressable key={code} onPress={() => setF({ ...f, state: code })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: f.state === code ? C.forest : C.sand }}>
@@ -81,7 +83,7 @@ export default function Onboarding() {
           ))}
         </View>
         {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title="Start" onPress={save} disabled={!f.balance.trim() || !f.daily.trim()} />
+        <Button title={t.startBtn} onPress={save} disabled={!f.balance.trim() || !f.daily.trim()} />
       </Card>
     </Screen>
   );

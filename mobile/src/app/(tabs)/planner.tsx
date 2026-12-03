@@ -396,7 +396,7 @@ export default function Planner() {
                     )}
                   </View>
                 ))}
-                <TextInput style={{ ...{ minHeight: 80 }, ...inputStyle }} multiline placeholder="Paste your university's academic calendar here" value={calText} onChangeText={setCalText} />
+                <TextInput style={{ ...{ minHeight: 80 }, ...inputStyle }} multiline placeholder={tr.calPastePh} value={calText} onChangeText={setCalText} />
                 <Button title={tr.readForMe} variant="ghost" onPress={() => void run(() => api.parseCalendar({ text: calText })).then((r) => r && setParsed(r.periods))} disabled={calText.length < 20} />
                 {parsed && (
                   <View style={{ gap: 4 }}>
@@ -422,8 +422,8 @@ export default function Planner() {
                 <Label>{tr.holidaysTitle}</Label>
                 {holidays.slice(0, 8).map((h) => <Text key={h.date + h.name} style={{ color: C.ink, fontSize: 15 }}>{fmtDay(h.date)}  {h.name}</Text>)}
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder="YYYY-MM-DD" value={hol.date} onChangeText={(v) => setHol({ ...hol, date: v })} />
-                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder="Name" value={hol.name} onChangeText={(v) => setHol({ ...hol, name: v })} />
+                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder={tr.calDatePh} value={hol.date} onChangeText={(v) => setHol({ ...hol, date: v })} />
+                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder={tr.calNamePh} value={hol.name} onChangeText={(v) => setHol({ ...hol, name: v })} />
                 </View>
                 <Button
                   title={tr.addHoliday}
