@@ -1,30 +1,46 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { LifelineChart } from "@/components/LifelineChart";
-import { Body, Card, H1, Label, Pill, Screen, s } from "@/components/ui";
+import { PageHeader } from "@/components/PageHeader";
+import { SegTabs } from "@/components/SegTabs";
 import type { Rewind, Transaction, WhatIf } from "@/lib/cukup-api";
+import { useSession } from "@/lib/session";
+import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
-import { C, fmtDay, rm } from "@/lib/theme";
+import { C, fmtDay, glass } from "@/lib/theme";
+
+const money = (v: number) => (v < 0 ? "−RM" : "RM") + Math.abs(v).toFixed(2);
 
 // Two modes on one screen: "What if I buy…" (future) and "Time rewind" (past purchases).
 export default function WhatIfScreen() {
+  const tr = useT();
   const [mode, setMode] = useState<"future" | "past">("future");
   return (
-    <Screen>
-      <H1>{mode === "future" ? "What if…" : "Time rewind"}</H1>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {(["future", "past"] as const).map((m) => (
-          <Pressable key={m} onPress={() => setMode(m)} style={{ flex: 1, padding: 10, borderRadius: 12, alignItems: "center", backgroundColor: mode === m ? C.forest : C.sand }}>
-            <Text style={{ color: mode === m ? "#fff" : C.ink, fontWeight: "600" }}>{m === "future" ? "If I buy" : "If I hadn't bought"}</Text>
-          </Pressable>
-        ))}
-      </View>
-      {mode === "future" ? <Future /> : <Past />}
-    </Screen>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+        <View style={{ paddingHorizontal: 20 }}>
+          <PageHeader title={tr.whatIf} subtitle={tr.wiSub} image={require("../../../assets/cukup/whatif-paths.webp")} />
+        </View>
+        <View style={{ paddingHorizontal: 20, gap: 14 }}>
+          <SegTabs
+            tabs={[
+              { key: "future" as const, label: tr.wiTabBuy },
+              { key: "past" as const, label: tr.wiTabPast },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
+          {mode === "future" ? <Future /> : <Past />}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 function Future() {
+  const tr = useT();
+  const { state } = useSession();
   const [extra, setExtra] = useState("100");
   const [onTime, setOnTime] = useState(false);
   const [r, setR] = useState<WhatIf | null>(null);
@@ -46,59 +62,157 @@ function Future() {
     }, 400);
     return () => clearTimeout(t);
   }, [extra, onTime]);
+
+  const payday = r ? fmtDay(r.baseline.days[r.baseline.days.length - 1].date) : "";
+  const buyBalance = r?.simulated.end_balance ?? 0;
+  const hasReceivables = (state?.receivables.length ?? 0) > 0;
+
   return (
-    <Card>
-      <Label>Extra purchase (RM)</Label>
-      <TextInput style={s.input} keyboardType="decimal-pad" value={extra} onChangeText={setExtra} />
-      <Pressable onPress={() => setOnTime(!onTime)}><Body>{onTime ? "☑" : "☐"} Friends pay me back on time</Body></Pressable>
+    <>
+      <View style={[glass, { borderRadius: 22, padding: 14, gap: 10 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: C.butter, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ fontSize: 18 }}>🛍</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.wiAsk}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Text style={{ fontSize: 16, fontWeight: "700", color: C.ink, marginRight: 6 }}>RM</Text>
+              <TextInput
+                style={{ fontSize: 26, fontWeight: "800", color: C.ink, flex: 1, paddingVertical: 2 }}
+                keyboardType="decimal-pad"
+                value={extra}
+                onChangeText={setExtra}
+              />
+            </View>
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {[10, 20, 50, 100].map((v) => {
+            const selected = Number(extra) === v;
+            return (
+              <Pressable
+                key={v}
+                onPress={() => setExtra(String(v))}
+                style={{ height: 32, borderRadius: 16, paddingHorizontal: 14, alignItems: "center", justifyContent: "center", backgroundColor: selected ? C.night : C.card }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "600", color: selected ? "#fff" : C.ink }}>RM{v}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {hasReceivables && (
+        <Pressable onPress={() => setOnTime(!onTime)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={{ fontSize: 16, color: C.forestDeep }}>{onTime ? "☑" : "☐"}</Text>
+          <Text style={{ fontSize: 13, color: C.ink, flex: 1 }}>{tr.wiFriends}</Text>
+        </Pressable>
+      )}
+
       {r && (
         <>
-          <LifelineChart days={r.baseline.days} compare={r.simulated.days} />
-          <Body>Now: {rm(r.baseline.end_balance)} left on payday · After: {rm(r.simulated.end_balance)}</Body>
-          {r.simulated.shortfall_date ? <Pill tone="risk">Short from {fmtDay(r.simulated.shortfall_date)}</Pill> : <Pill>Still OK</Pill>}
+          {r.baseline.shortfall_date && (
+            <Text style={{ fontSize: 12, color: C.warn }}>{tr.wiAlreadyShort}</Text>
+          )}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flex: 1, borderRadius: 18, padding: 12, gap: 4, backgroundColor: C.leaf }}>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: C.forestDeep }}>{tr.wiSkip}</Text>
+              <Text style={{ fontSize: 22, fontWeight: "800", color: C.ink }}>{money(r.baseline.end_balance)}</Text>
+              <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.wiOnPayday(payday)}</Text>
+            </View>
+            <View style={{ flex: 1, borderRadius: 18, padding: 12, gap: 4, backgroundColor: buyBalance < 0 ? C.riskBg : C.butter }}>
+              <Text style={{ fontSize: 11.5, fontWeight: "700", color: C.forestDeep }}>{tr.wiBuy}</Text>
+              <Text style={{ fontSize: 22, fontWeight: "800", color: buyBalance < 0 ? C.risk : C.ink }}>{money(buyBalance)}</Text>
+              <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.wiOnPayday(payday)}</Text>
+            </View>
+          </View>
+
+          {r.simulated.shortfall_date ? (
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: C.risk }}>{tr.wiShort(fmtDay(r.simulated.shortfall_date))}</Text>
+              <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiShortBody(money(Math.abs(r.simulated.end_balance)), payday)}</Text>
+            </View>
+          ) : (
+            <View style={{ gap: 2 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: C.forestDeep }}>{tr.wiOk}</Text>
+              <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiOkBody(money(r.simulated.end_balance), payday)}</Text>
+            </View>
+          )}
+
+          <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 12, gap: 8 }}>
+            <LifelineChart days={r.baseline.days} compare={r.simulated.days} />
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+              <LegendBar color={C.forest} label={tr.wiSkip} />
+              <LegendBar color={C.warn} label={tr.wiBuy} />
+              <LegendBar color={C.risk} label={tr.wiLegendZero} />
+            </View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 10.5, color: C.inkSoft }}>{tr.wiToday}</Text>
+              <Text style={{ fontSize: 10.5, color: C.inkSoft }}>{payday}</Text>
+            </View>
+          </View>
         </>
       )}
-    </Card>
+
+      <Text style={{ fontSize: 11.5, color: C.inkSoft }}>ⓘ {tr.wiSimOnly}</Text>
+    </>
+  );
+}
+
+function LegendBar({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+      <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />
+      <Text style={{ fontSize: 11, color: C.inkSoft }}>{label}</Text>
+    </View>
   );
 }
 
 function Past() {
+  const tr = useT();
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [r, setR] = useState<Rewind | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     api.transactions(30).then((x) => setTxs(x.transactions.filter((t) => t.type === "expense"))).catch(() => undefined);
   }, []);
   return (
     <>
+      <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiRewindIntro}</Text>
+
       {r && (
-        <Card>
-          <Label>Without {r.count === 1 ? "that purchase" : `${r.count} purchases`}</Label>
-          <Text style={{ fontSize: 28, fontWeight: "800", color: C.forest }}>+{rm(r.amount)}</Text>
-          <Body>Safe to spend: {rm(r.actual.safe_to_spend)} → {rm(r.rewound.safe_to_spend)}</Body>
-          <Body>Today's budget: {rm(r.actual.allowance_today)} → {rm(r.rewound.allowance_today)}</Body>
-          <Body>That's {r.extra_days_covered} more days of normal spending.</Body>
-          {r.actual.shortfall_date && <Body>Shortfall: {fmtDay(r.actual.shortfall_date)} → {r.rewound.shortfall_date ? fmtDay(r.rewound.shortfall_date) : "none"}</Body>}
-        </Card>
+        <View style={{ backgroundColor: C.butter, borderRadius: 20, padding: 14, gap: 6 }}>
+          <Text style={{ fontSize: 18, fontWeight: "800", color: C.ink }}>{tr.wiRewindHeadline(money(r.amount))}</Text>
+          <Text style={{ fontSize: 13, color: C.ink }}>{tr.wiRewindSafe(money(r.actual.safe_to_spend), money(r.rewound.safe_to_spend))}</Text>
+          {r.extra_days_covered > 0 && <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiRewindDays(r.extra_days_covered)}</Text>}
+        </View>
       )}
-      <Card>
-        <Label>Tap a past purchase</Label>
-        {err && <Body soft>{err}</Body>}
-        {txs.length === 0 && <Body soft>No expenses yet.</Body>}
+
+      <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 12, gap: 4 }}>
+        <Text style={{ fontSize: 12, color: C.inkSoft, fontWeight: "600" }}>{tr.wiPickPast}</Text>
+        {err && <Text style={{ fontSize: 13, color: C.risk }}>{err}</Text>}
+        {txs.length === 0 && <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.wiNoExpenses}</Text>}
         {txs.map((t) => (
           <Pressable
             key={t.id}
-            onPress={() =>
+            onPress={() => {
+              setPicked(t.id);
               api
                 .rewind({ transaction_id: t.id })
                 .then(setR)
-                .catch((e) => setErr((e as Error).message || "Could not rewind. Try again."))
-            }
+                .catch((e) => setErr((e as Error).message || "Could not rewind. Try again."));
+            }}
+            style={{ minHeight: 48, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: picked === t.id ? C.sageSoft : "transparent" }}
           >
-            <Body>{fmtDay(t.occurred_on)}  {t.note ?? t.category} · {rm(t.amount)}</Body>
+            <Text style={{ fontSize: 13.5, color: C.ink, flex: 1 }} numberOfLines={1}>{fmtDay(t.occurred_on)}  {t.note ?? t.category}</Text>
+            <Text style={{ fontSize: 13.5, fontWeight: "700", color: C.risk }}>{money(-t.amount)}</Text>
           </Pressable>
         ))}
-      </Card>
+      </View>
+
+      <Text style={{ fontSize: 11.5, color: C.inkSoft }}>ⓘ {tr.wiSimOnly}</Text>
     </>
   );
 }
