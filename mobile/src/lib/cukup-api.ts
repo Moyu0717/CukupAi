@@ -102,7 +102,7 @@ export interface WhatIf {
   alternative?: Lifeline | null; // chat only: same purchase with the opposite repayment assumption
   delta_end_balance: number;
 }
-export type ToolName = "record_transaction" | "create_event" | "create_receivable" | "settle_receivable";
+export type ToolName = "record_transaction" | "create_event" | "create_receivable" | "settle_receivable" | "delete_transaction" | "cancel_event" | "add_yearly_item" | "delete_receivable";
 export interface ProposedAction {
   id: string;
   tool_name: ToolName;
@@ -159,7 +159,7 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
     },
 
     // Milo
-    chat: (message: string, history: ChatTurn[] = []) => req<ChatReply>("POST", "/api/chat", { message, history }),
+    chat: (message: string, history: ChatTurn[] = [], persona?: "gentle" | "sassy" | "coach") => req<ChatReply>("POST", "/api/chat", persona ? { message, history, persona } : { message, history }),
     confirm: (actionId: string) => req<AppState>("POST", `/api/actions/${actionId}/confirm`),
     reject: (actionId: string) => req<{ ok: true }>("POST", `/api/actions/${actionId}/reject`),
     transcribe: (audio: Blob, filename = "speech.webm") => {

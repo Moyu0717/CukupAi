@@ -107,6 +107,9 @@ const en = {
   siTagline: "Your money lifeline until the next allowance.",
   calPastePh: "Paste your university's academic calendar here",
   calDatePh: "e.g. 25/12/2026", calNamePh: "Name",
+  actNewTx: "New record", actNewEvent: "New plan", actNewOwed: "Money owed to you", actSettle: "Repayment received",
+  actDeleteTx: "Delete record", actCancelEvent: "Cancel plan", actEveryYear: "New yearly item", actDeleteOwed: "Delete money owed",
+  actOther: "Action", yesDelete: "Yes, delete", everyYearLabel: "Every year",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -215,6 +218,9 @@ const ms: Strings = {
   siTagline: "Talian hayat duit anda sehingga elaun seterusnya.",
   calPastePh: "Tampal kalendar akademik universiti anda di sini",
   calDatePh: "cth. 25/12/2026", calNamePh: "Nama",
+  actNewTx: "Rekod baru", actNewEvent: "Rancangan baru", actNewOwed: "Duit orang hutang", actSettle: "Bayaran balik diterima",
+  actDeleteTx: "Padam rekod", actCancelEvent: "Batal rancangan", actEveryYear: "Item tahunan baru", actDeleteOwed: "Padam hutang",
+  actOther: "Tindakan", yesDelete: "Ya, padam", everyYearLabel: "Setiap tahun",
 };
 
 export function useT(): Strings {

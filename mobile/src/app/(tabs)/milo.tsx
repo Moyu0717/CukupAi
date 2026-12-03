@@ -15,6 +15,19 @@ import { transcribeFile } from "@/lib/voice";
 
 interface Msg extends ChatTurn { reply?: ChatReply }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const ACT_TITLES: Record<string, "actNewTx" | "actNewEvent" | "actNewOwed" | "actSettle" | "actDeleteTx" | "actCancelEvent" | "actEveryYear" | "actDeleteOwed"> = {
+  record_transaction: "actNewTx",
+  create_event: "actNewEvent",
+  create_receivable: "actNewOwed",
+  settle_receivable: "actSettle",
+  delete_transaction: "actDeleteTx",
+  cancel_event: "actCancelEvent",
+  add_yearly_item: "actEveryYear",
+  delete_receivable: "actDeleteOwed",
+};
+
 export default function Milo() {
   const { setState, state } = useSession();
   const { buddy } = useBuddy();
@@ -63,7 +76,8 @@ export default function Milo() {
     setMsgs((m) => [...m, { role: "user", content: message }]);
     setBusy(true);
     try {
-      const reply = await api.chat(message, history);
+      const persona = buddy.persona === "cheeky" ? "sassy" : buddy.persona;
+      const reply = await api.chat(message, history, persona);
       setMsgs((m) => [...m, { role: "assistant", content: reply.reply, reply }]);
     } catch (e) {
       setMsgs((m) => [...m, { role: "assistant", content: (e as Error).message }]);
@@ -90,18 +104,31 @@ export default function Milo() {
       <View style={{ maxWidth: "85%", padding: 12, borderRadius: 16, backgroundColor: item.role === "user" ? C.forest : C.card }}>
         <Text style={{ color: item.role === "user" ? "#fff" : C.ink, fontSize: 15 }}>{index === 0 ? firstLine : item.content}</Text>
       </View>
-      {item.reply?.actions.map((a) => (
-        <Card key={a.id} style={{ width: "85%" }}>
-          <Pill tone={a.possible_duplicate ? "warn" : "sage"}>{a.possible_duplicate ? "Possible duplicate" : a.tool_name.replace("_", " ")}</Pill>
-          {Object.entries(a.args).filter(([, v]) => v != null).map(([k, v]) => <Body key={k}>{k}: {String(v)}</Body>)}
-          {done[a.id] ? <Body soft>{done[a.id]}</Body> : (
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <View style={{ flex: 1 }}><Button title="Confirm" onPress={() => act(a, true)} /></View>
-              <View style={{ flex: 1 }}><Button title="Cancel" variant="ghost" onPress={() => act(a, false)} /></View>
-            </View>
-          )}
-        </Card>
-      ))}
+      {item.reply?.actions.map((a) => {
+        const titleKey = ACT_TITLES[a.tool_name];
+        const rows = a.tool_name === "add_yearly_item"
+          ? (() => {
+              const birthDay = String(a.args.birth_day ?? "");
+              const mon = MONTHS[Number(a.args.birth_month) - 1] ?? "";
+              const name = a.args.name != null ? `${a.args.name}` : null;
+              const yearly = birthDay && mon ? `${tr.everyYearLabel}: ${birthDay} ${mon}` : null;
+              const budget = a.args.budget_sen != null ? `RM ${(Number(a.args.budget_sen) / 100).toFixed(2)}` : null;
+              return [name, yearly, budget].filter((r): r is string => r != null).map((text, i) => ({ k: ["name", "yearly", "budget"][i], text }));
+            })()
+          : Object.entries(a.args).filter(([k, v]) => v != null && !k.endsWith("_id") && k !== "relation").map(([k, v]) => ({ k, text: `${k}: ${String(v)}` }));
+        return (
+          <Card key={a.id} style={{ width: "85%" }}>
+            <Pill tone={a.possible_duplicate ? "warn" : "sage"}>{a.possible_duplicate ? "Possible duplicate" : titleKey ? tr[titleKey] : tr.actOther}</Pill>
+            {rows.map((r) => <Body key={r.k}>{r.text}</Body>)}
+            {done[a.id] ? <Body soft>{done[a.id]}</Body> : (
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <View style={{ flex: 1 }}><Button title={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? tr.yesDelete : "Confirm"} onPress={() => act(a, true)} /></View>
+                <View style={{ flex: 1 }}><Button title="Cancel" variant="ghost" onPress={() => act(a, false)} /></View>
+              </View>
+            )}
+          </Card>
+        );
+      })}
       {item.reply?.preview && <Body soft>Safe to spend: {rm(item.reply.preview.safe_to_spend_before)} → {rm(item.reply.preview.safe_to_spend_after)}</Body>}
       {item.reply?.rewind && <Body soft>Without those {item.reply.rewind.count} purchases: +{rm(item.reply.rewind.amount)}, {item.reply.rewind.extra_days_covered} more days covered</Body>}
     </View>
