@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, s } from "@/components/ui";
@@ -46,6 +46,18 @@ export default function Records() {
   const [repayAmount, setRepayAmount] = useState("");
   const [repaying, setRepaying] = useState(false);
   const savingRef = useRef(false);
+
+  // edit-record sheet
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editType, setEditType] = useState<"expense" | "income">("expense");
+  const [editAmountStr, setEditAmountStr] = useState("");
+  const [editNoteStr, setEditNoteStr] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editCategory, setEditCategory] = useState("food");
+  const [editErr, setEditErr] = useState<string | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+  const editSavingRef = useRef(false);
+  const editCategories = editType === "income" ? ["allowance", "salary", "other"] : CATEGORIES.filter((c) => !["salary", "allowance"].includes(c));
 
   // strip spaces and thousands separators before parsing typed amounts ("1,000" -> 1000)
   const num = (raw: string) => Number(raw.replace(/[\s,]/g, ""));
@@ -231,9 +243,57 @@ export default function Records() {
     }
   }
 
+  function openEdit(t: Transaction) {
+    setEditingTx(t);
+    setEditType(t.type);
+    setEditAmountStr(String(t.amount));
+    setEditNoteStr(t.note ?? "");
+    setEditDate(`${new Date(`${t.occurred_on}T00:00:00Z`).getUTCDate()}/${new Date(`${t.occurred_on}T00:00:00Z`).getUTCMonth() + 1}/${new Date(`${t.occurred_on}T00:00:00Z`).getUTCFullYear()}`);
+    setEditCategory(t.category);
+    setEditErr(null);
+  }
+
+  async function saveEdit() {
+    const t = editingTx;
+    if (!t || editSavingRef.current) return;
+    editSavingRef.current = true;
+    setEditSaving(true);
+    try {
+      setEditErr(null);
+      const patch: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income" } = {};
+      if (editType !== t.type) patch.type = editType;
+      const amt = num(editAmountStr);
+      if (amt !== t.amount) patch.amount = amt;
+      if (editCategory !== t.category) patch.category = editCategory;
+      if ((editNoteStr || null) !== t.note) patch.note = editNoteStr || null;
+      const converted = normalizeAddDate(editDate);
+      if (!converted) {
+        setEditErr(tr.badDate);
+        return;
+      }
+      if (today && converted > today) {
+        setEditErr(tr.futureDate);
+        return;
+      }
+      if (converted !== t.occurred_on) patch.occurred_on = converted;
+      if (Object.keys(patch).length === 0) {
+        setEditingTx(null);
+        return;
+      }
+      await api.updateTransaction(t.id, patch);
+      setEditingTx(null);
+      load();
+      setState(await api.state());
+    } catch {
+      setEditErr(tr.editFailed);
+    } finally {
+      editSavingRef.current = false;
+      setEditSaving(false);
+    }
+  }
+
   // accepts "YYYY-M-D", "D/M/YYYY", "D-M-YYYY"; returns "YYYY-MM-DD" or null
-  function normalizeOwedDate(raw: string): string | null {
-    const m = raw.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$|^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  function normalizeOwedDate(raw: string): string | null {    const m = raw.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$|^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
     if (!m) return null;
     const [y, mo, d] = m[1] ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number(m[6]), Number(m[5]), Number(m[4])];
     if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
@@ -499,7 +559,13 @@ export default function Records() {
 
               <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.recent}</Text>
               {txs.map((t) => (
-                <View key={t.id} style={{ height: 52, borderRadius: 16, backgroundColor: C.card, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6, opacity: deleting === t.id ? 0.4 : 1 }}>
+                <Pressable
+                  key={t.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${tr.editRecord} ${t.note ?? t.category}`}
+                  onPress={() => openEdit(t)}
+                  style={{ height: 52, borderRadius: 16, backgroundColor: C.card, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6, opacity: deleting === t.id ? 0.4 : 1 }}
+                >
                   <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: t.type === "income" ? C.leaf : C.peach, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink }}>{(t.category[0] ?? "").toUpperCase()}</Text>
                   </View>
@@ -527,12 +593,94 @@ export default function Records() {
                   >
                     <Text style={{ color: C.inkSoft, fontSize: 16 }}>✕</Text>
                   </Pressable>
-                </View>
+                </Pressable>
               ))}
             </>
           )}
         </View>
       </ScrollView>
+
+      <Modal transparent animationType="slide" visible={editingTx !== null} onRequestClose={() => setEditingTx(null)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setEditingTx(null)} accessibilityLabel={tr.cancelBtn} />
+          <View style={{ backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 17, fontWeight: "800", color: C.ink }}>{tr.editRecord}</Text>
+              <Pressable
+                onPress={() => setEditingTx(null)}
+                accessibilityLabel={tr.cancelBtn}
+                hitSlop={10}
+                style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.page }}
+              >
+                <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+              </Pressable>
+            </View>
+            {editingTx && (
+              <>
+                <View style={{ flexDirection: "row", height: 38, padding: 4, gap: 4, borderRadius: 19, ...glass }}>
+                  {([["expense", tr.typeExpense], ["income", tr.typeIncome]] as const).map(([key, label]) => {
+                    const selected = editType === key;
+                    return (
+                      <Pressable
+                        key={key}
+                        onPress={() => { setEditType(key); setEditCategory(key === "income" ? "allowance" : "food"); }}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected }}
+                        style={{ flex: 1, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: selected ? C.night : "transparent" }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: selected ? "700" : "600", color: selected ? "#FFFBF5" : C.inkSoft }}>{label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <TextInput style={s.input} placeholder={tr.amountPh} keyboardType="decimal-pad" value={editAmountStr} onChangeText={setEditAmountStr} />
+                <TextInput style={s.input} placeholder={tr.notePh} value={editNoteStr} onChangeText={setEditNoteStr} />
+                <TextInput style={s.input} placeholder={tr.dateOtherHint} value={editDate} onChangeText={setEditDate} autoCapitalize="none" />
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipCategory}</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {editCategories.map((c) => (
+                    <Pressable key={c} onPress={() => setEditCategory(c)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: editCategory === c ? (editType === "income" ? C.forestDeep : C.forest) : C.sand }}>
+                      <Text style={{ color: editCategory === c ? "#fff" : C.ink, fontSize: 13 }}>{c}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {editErr && <Text style={{ color: C.risk, fontSize: 13 }}>{editErr}</Text>}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={tr.saveChanges}
+                  onPress={() => void saveEdit()}
+                  disabled={editSaving || !(num(editAmountStr) > 0)}
+                  style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: editSaving || !(num(editAmountStr) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{editSaving ? tr.savingBtn : tr.saveChanges}</Text>
+                </Pressable>
+                <Pressable onPress={() => setEditingTx(null)} hitSlop={10} style={{ alignItems: "center", paddingVertical: 6 }} accessibilityLabel={tr.cancelBtn}>
+                  <Text style={{ color: C.inkSoft, fontWeight: "700", fontSize: 14 }}>{tr.cancelBtn}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    const t = editingTx;
+                    if (!t) return;
+                    Alert.alert(
+                      tr.deleteRecordTitle,
+                      tr.deleteRecordBody(t.note ?? t.category, rm(t.amount), fmtDay(t.occurred_on)),
+                      [
+                        { text: tr.cancelBtn, style: "cancel" },
+                        { text: tr.deleteBtn, style: "destructive", onPress: () => { setEditingTx(null); void remove(t.id); } },
+                      ],
+                    );
+                  }}
+                  hitSlop={10}
+                  style={{ alignItems: "center", paddingVertical: 6 }}
+                  accessibilityLabel={`${tr.deleteBtn} ${editingTx.note ?? editingTx.category}`}
+                >
+                  <Text style={{ color: C.risk, fontWeight: "700", fontSize: 14 }}>{tr.deleteBtn}</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
