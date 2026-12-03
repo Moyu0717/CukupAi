@@ -1,57 +1,134 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Card, BottomNav, PreviewBanner, Hero, rm, Loading, ErrorNote } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
-import { PlusIcon, AlertIcon, EditIcon, CalendarIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   fetchEvents,
   createEvent,
   patchEvent,
+  fetchPeople,
+  addPerson,
+  updatePerson,
+  deletePerson,
   type EventItem,
-  type BirthdayItem,
-  type Holiday,
+  type Person,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
 import { todayMY } from "@/lib/time";
 import SemesterCard from "@/components/SemesterCard";
 
-const fmtDay = (d: string) =>
-  new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" });
+// useSearchParams needs a Suspense boundary during prerendering
+export default function PlannerPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <PlannerInner />
+    </Suspense>
+  );
+}
 
+const WD = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const dayNum = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+const fmtShort = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });
+const fmtDay = (d: string) =>
+  new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });
+const num = (raw: string) => Number(raw.replace(/[\s,]/g, ""));
+
+// Accepts "YYYY-M-D", "D/M/YYYY", "D-M-YYYY"; pads to ISO "YYYY-MM-DD", null if not a real date.
+function toIsoDate(input: string): string | null {
+  const s = input.trim().replace(/-/g, "/").replace(/\./g, "/");
+  const p = s.split("/").map((x) => x.trim());
+  if (p.length !== 3 || p.some((x) => !/^\d{1,4}$/.test(x))) return null;
+  const n = p.map(Number);
+  let y: number, m: number, d: number;
+  if (p[0].length === 4) [y, m, d] = n;
+  else if (p[2].length === 4) [d, m, y] = n;
+  else return null;
+  if (y < 1000 || m < 1 || m > 12 || d < 1) return null;
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== m - 1 || utc.getUTCDate() !== d) return null;
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+// Accepts "D/M", "D-M" or any full date toIsoDate reads; returns padded "MM-DD", null if not a real day/month (Feb 29 allowed).
+function toMonthDay(input: string): string | null {
+  const s = input.trim().replace(/-/g, "/").replace(/\./g, "/");
+  const p = s.split("/").map((x) => x.trim());
+  if (p.length === 2) {
+    if (p.some((x) => !/^\d{1,2}$/.test(x))) return null;
+    const [d, m] = p.map(Number);
+    if (m < 1 || m > 12 || d < 1) return null;
+    const utc = new Date(Date.UTC(2001, m - 1, d));
+    if (!(d <= 29 && m === 2) && (utc.getUTCMonth() !== m - 1 || utc.getUTCDate() !== d)) return null;
+    return `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  const iso = toIsoDate(input);
+  return iso ? iso.slice(5, 10) : null;
+}
+
+type Tab = "upcoming" | "calendar" | "mine";
+type ItemKind = "once" | "yearly";
 type UpcomingRow =
   | { kind: "plan"; id: string; name: string; date: string; budget: number; paid: number; event: EventItem }
-  | { kind: "birthday"; id: string; name: string; date: string; budget: number; event: BirthdayItem }
-  | { kind: "holiday"; id: string; name: string; date: string; event: Holiday };
+  | { kind: "birthday"; id: string; name: string; date: string; budget: number; person: Person }
+  | { kind: "holiday"; id: string; name: string; date: string };
+type MineRow =
+  | { kind: "once"; id: string; name: string; date: string; budget: number; paid: number; event: EventItem }
+  | { kind: "yearly"; id: string; name: string; date: string; budget: number; person: Person };
 
-export default function PlannerPage() {
+function PlannerInner() {
   const { state, previewMode, refresh, loading: appLoading, malay } = useApp();
   const router = useRouter();
+  const tabParam = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>("upcoming");
+  useEffect(() => {
+    if (tabParam === "upcoming" || tabParam === "calendar" || tabParam === "mine") setTab(tabParam);
+  }, [tabParam]);
   const [events, setEvents] = useState<EventItem[] | null>(null);
-  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<EventItem | null>(null);
-  const [rescheduling, setRescheduling] = useState<EventItem | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [cancelling, setCancelling] = useState<EventItem | null>(null);
+  const [busyPastId, setBusyPastId] = useState<string | null>(null);
 
-  const [name, setName] = useState("");
-  const [date, setDate] = useState("");
-  const [budget, setBudget] = useState("");
-  const [paid, setPaid] = useState("0");
+  // item sheet
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheetMode, setSheetMode] = useState<"new" | "edit">("new");
+  const [sheetKind, setSheetKind] = useState<ItemKind>("once");
+  const [editingEvent, setEditingEvent] = useState<EventItem | null>(null);
+  const [editingPerson, setEditingPerson] = useState<Person | null>(null);
+  const [item, setItem] = useState({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
+  const [sheetErr, setSheetErr] = useState("");
+  const [savingItem, setSavingItem] = useState(false);
+
+  // delete confirm sheet
+  const [deleting, setDeleting] = useState<{ kind: ItemKind; id: string; name: string } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  // "Didn't happen" confirm for an overdue plan
+  const [cancellingPast, setCancellingPast] = useState<EventItem | null>(null);
 
   const load = async () => {
     try {
       setError("");
       if (previewMode) {
         setEvents(previewState().events);
+        setPeople([
+          {
+            id: "bday1",
+            name: previewState().birthdays[0]?.name ?? "Mum",
+            relation: null,
+            birth_month: 5,
+            birth_day: 9,
+            budget: 50,
+            next: previewState().birthdays[0]?.date ?? todayMY(),
+          },
+        ]);
         return;
       }
-      const r = await fetchEvents();
-      setEvents(r.events);
+      const [ev, pe] = await Promise.all([fetchEvents(), fetchPeople()]);
+      setEvents(ev.events);
+      setPeople(pe.people);
     } catch (err) {
       const e = err as Error & { status?: number };
       if (e.status === 401) {
@@ -59,7 +136,7 @@ export default function PlannerPage() {
         router.replace("/welcome");
         return;
       }
-      setError(e.message || "Could not load events.");
+      setError(e.message || "Could not load your plans.");
     }
   };
 
@@ -69,89 +146,187 @@ export default function PlannerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appLoading, previewMode]);
 
-  if (events === null)
+  // the backend's "today" is the Malaysian calendar date, not the server's UTC date
+  const today = state?.today ?? todayMY();
+  const planned = (events ?? []).filter((e) => e.status === "planned");
+
+  // Overdue plans: date passed but still "planned", so their unpaid budget is still reserved until the user answers.
+  // Kept above the loading early-return: hooks must not come after a conditional return.
+  const overduePlans = useMemo(
+    () => planned.filter((e) => e.date < today).sort((a, b) => a.date.localeCompare(b.date)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [events, today],
+  );
+
+  if (events === null || people === null)
     return error ? (
       <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void load()} /></div>
     ) : (
       <Loading />
     );
 
-  // the backend's "today" is the Malaysian calendar date, not the server's UTC date
-  const today = state?.today ?? todayMY();
   const upcomingRows: UpcomingRow[] = [
-    ...events
-      .filter((e) => e.status === "planned")
+    ...planned
+      .filter((e) => e.date >= today)
       .map((e): UpcomingRow => ({ kind: "plan", id: e.id, name: e.name, date: e.date, budget: e.budget, paid: e.paid, event: e })),
-    ...(state?.birthdays ?? [])
-      .map((b): UpcomingRow => ({ kind: "birthday", id: b.id, name: b.name, date: b.date, budget: b.budget, event: b })),
+    ...people
+      .filter((p) => p.next >= today)
+      .map((p): UpcomingRow => ({ kind: "birthday", id: p.id, name: p.name, date: p.next, budget: p.budget, person: p })),
     ...(state?.holidays ?? [])
-      .map((h): UpcomingRow => ({ kind: "holiday", id: `holiday-${h.date}-${h.name}`, name: h.name, date: h.date, event: h })),
+      .filter((h) => h.date >= today)
+      .map((h): UpcomingRow => ({ kind: "holiday", id: `holiday-${h.date}-${h.name}`, name: h.name, date: h.date })),
   ]
-    .filter((r) => r.date >= today)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const upcoming = upcomingRows.filter((r): r is Extract<UpcomingRow, { kind: "plan" }> => r.kind === "plan");
-  const past = events
-    .filter((e) => e.status !== "planned" || e.date < today)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const unpaidReserved = upcoming.reduce((s, e) => s + Math.max(e.budget - e.paid, 0), 0);
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 12);
 
-  const openAdd = () => {
-    setName(""); setDate(""); setBudget(""); setPaid("0");
-    setAdding(true);
+  const mineRows: MineRow[] = [
+    ...planned.map((e): MineRow => ({ kind: "once", id: e.id, name: e.name, date: e.date, budget: e.budget, paid: e.paid, event: e })),
+    ...people.map((p): MineRow => ({ kind: "yearly", id: p.id, name: p.name, date: p.next, budget: p.budget, person: p })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+
+  const openNewItem = (kind: ItemKind) => {
+    setSheetMode("new");
+    setSheetKind(kind);
+    setEditingEvent(null);
+    setEditingPerson(null);
+    setItem({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
+    setSheetErr("");
+    setSheetOpen(true);
   };
 
-  const openEdit = (e: EventItem) => {
-    setEditing(e); setRescheduling(null);
-    setName(e.name); setDate(e.date); setBudget(String(e.budget)); setPaid(String(e.paid));
+  const openEditEvent = (e: EventItem) => {
+    setSheetMode("edit");
+    setSheetKind("once");
+    setEditingEvent(e);
+    setEditingPerson(null);
+    setItem({ title: e.name, date: e.date, dayMonth: "", budget: String(e.budget), paid: e.paid ? String(e.paid) : "" });
+    setSheetErr("");
+    setSheetOpen(true);
   };
 
-  const openReschedule = (e: EventItem) => {
-    setRescheduling(e); setEditing(null);
-    setDate(e.date);
+  const openEditPerson = (p: Person) => {
+    setSheetMode("edit");
+    setSheetKind("yearly");
+    setEditingEvent(null);
+    setEditingPerson(p);
+    setItem({ title: p.name, date: "", dayMonth: `${p.birth_day}/${p.birth_month}`, budget: String(p.budget), paid: "" });
+    setSheetErr("");
+    setSheetOpen(true);
   };
 
-  const closeForm = () => { setAdding(false); setEditing(null); setRescheduling(null); setError(""); };
+  const closeSheet = () => {
+    setSheetOpen(false);
+    setEditingEvent(null);
+    setEditingPerson(null);
+    setSheetErr("");
+  };
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    const n = Number(budget);
-    if ((adding || editing) && !name.trim()) return setError("Please give the event a name.");
-    if (!date) return setError("Please pick a date.");
-    if ((adding || editing) && (isNaN(n) || n < 0)) return setError("Please enter a valid budget.");
-    setBusy(true);
-    setError("");
+  // A type change (once ↔ every year) can't edit in place, so create the new item first, then remove the old.
+  const saveItem = async () => {
+    const name = item.title.trim();
+    const budget = num(item.budget);
+    if (!name || !(budget > 0)) return setSheetErr(malay ? "Sila isi nama dan bajet." : "Please fill in the name and budget.");
+    setSavingItem(true);
     try {
-      if (rescheduling) {
-        await patchEvent(rescheduling.id, { date });
-      } else if (editing) {
-        await patchEvent(editing.id, { name: name.trim(), date, budget: n });
+      if (sheetKind === "once") {
+        const date = toIsoDate(item.date);
+        if (!date) {
+          setSheetErr(malay ? "Sila masukkan tarikh sebenar, cth 20/12/2026." : "Please enter a real date, e.g. 20/12/2026.");
+          return;
+        }
+        const paid = num(item.paid) || 0;
+        if (sheetMode === "edit" && editingEvent) {
+          await patchEvent(editingEvent.id, { name, date, budget });
+        } else if (sheetMode === "edit" && editingPerson) {
+          await createEvent({ name, date, budget, paid });
+          await deletePerson(editingPerson.id);
+        } else {
+          await createEvent({ name, date, budget, paid });
+        }
       } else {
-        await createEvent({ name: name.trim(), date, budget: n, paid: Number(paid) || 0 });
+        const dm = toMonthDay(item.dayMonth);
+        if (!dm) {
+          setSheetErr(malay ? "Sila masukkan hari dan bulan sebenar, cth 5/3." : "Please enter a real day and month, e.g. 5/3.");
+          return;
+        }
+        if (sheetMode === "edit" && editingPerson) {
+          await updatePerson(editingPerson.id, { name, birthday: dm, budget });
+        } else if (sheetMode === "edit" && editingEvent) {
+          // type change: create the yearly item first, then cancel the old event
+          await addPerson({ name, relation: "custom", birthday: dm, budget });
+          await patchEvent(editingEvent.id, { status: "cancelled" });
+        } else {
+          await addPerson({ name, relation: "custom", birthday: dm, budget });
+        }
       }
-      closeForm();
+      closeSheet();
       await load();
       if (!previewMode) void refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the event.");
+      setSheetErr(err instanceof Error ? err.message : "Could not save this item.");
     } finally {
-      setBusy(false);
+      setSavingItem(false);
     }
   };
 
-  const cancelEvent = async (ev: EventItem) => {
-    setBusy(true);
+  const runAfterChange = async () => {
+    await load();
+    if (!previewMode) void refresh();
+  };
+
+  const resolvePast = async (e: EventItem, status: "completed" | "cancelled") => {
+    setBusyPastId(e.id);
     try {
-      await patchEvent(ev.id, { status: "cancelled" });
-      await load();
-      setCancelling(null);
-      closeForm();
-      if (!previewMode) void refresh();
+      await patchEvent(e.id, { status });
+      setCancellingPast(null);
+      await runAfterChange();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not cancel the event.");
+      setError(err instanceof Error ? err.message : "Could not update the plan.");
     } finally {
-      setBusy(false);
+      setBusyPastId(null);
     }
   };
+
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteBusy(true);
+    try {
+      if (deleting.kind === "once") await patchEvent(deleting.id, { status: "cancelled" });
+      else await deletePerson(deleting.id);
+      setDeleting(null);
+      closeSheet();
+      await runAfterChange();
+    } catch (err) {
+      setSheetErr(err instanceof Error ? err.message : "Could not delete this item.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const askDelete = (kind: ItemKind, id: string, label: string) => {
+    setSheetErr("");
+    setDeleting({ kind, id, name: label });
+  };
+
+  const tileBg = { plan: "bg-butter", birthday: "bg-peach", holiday: "bg-leaf" };
+
+  const rowShell = (children: ReactNode, onClick?: () => void, key?: string) =>
+    onClick ? (
+      <div
+        role="button"
+        tabIndex={0}
+        key={key}
+        onClick={onClick}
+        onKeyDown={(ev) => ev.key === "Enter" && onClick()}
+        className="h-[62px] rounded-2xl bg-card px-3 shadow-card flex items-center gap-3 cursor-pointer transition-opacity hover:opacity-90"
+      >
+        {children}
+      </div>
+    ) : (
+      <div key={key} className="h-[62px] rounded-2xl bg-card px-3 shadow-card flex items-center gap-3">
+        {children}
+      </div>
+    );
 
   return (
     <div className="paper-texture min-h-dvh pb-28">
@@ -159,7 +334,7 @@ export default function PlannerPage() {
         <div className="flex items-start justify-between">
           <div>
             <h1 className="text-[26px] font-semibold text-ink">{malay ? "Perancang" : "Planner"}</h1>
-            <p className="mt-0.5 text-[13px] text-ink-soft">Plan your upcoming expenses.</p>
+            <p className="mt-0.5 text-[13px] text-ink-soft">{malay ? "Rancang perbelanjaan yang akan datang." : "Plan your upcoming expenses."}</p>
           </div>
         </div>
 
@@ -173,210 +348,389 @@ export default function PlannerPage() {
         />
         {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
 
-        {/* Upcoming / Past toggle */}
+        {/* Upcoming / Calendar / My items toggle */}
         <div className="relative z-10 -mt-5 flex rounded-full bg-card p-1 shadow-lift">
-          {(["upcoming", "past"] as const).map((t) => (
+          {(["upcoming", "calendar", "mine"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`flex-1 rounded-full py-2.5 text-[13.5px] font-semibold capitalize transition-all duration-200 ${
+              className={`flex-1 rounded-full py-2.5 text-[13px] font-semibold transition-all duration-200 ${
                 tab === t ? "bg-forest text-cream" : "text-ink-soft hover:text-ink"
               }`}
             >
-              {t}
+              {t === "upcoming" ? (malay ? "Akan Datang" : "Upcoming") : t === "calendar" ? (malay ? "Kalendar" : "Calendar") : malay ? "Barang Saya" : "My items"}
             </button>
           ))}
         </div>
 
-        {/* Semester card */}
-        <div className="relative z-10 mt-4">
-          <SemesterCard previewMode={previewMode} today={today} />
-        </div>
-
-        {error && !adding && !editing && !rescheduling && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
+        {error && <p className="mt-2 text-[12.5px] text-risk">{error}</p>}
 
         <div className="mt-4 space-y-3">
-          {tab === "upcoming" && upcoming.length === 0 && (
-            <Card className="px-4 py-8 text-center">
-              <EmptyLeaves className="mx-auto w-36" />
-              <p className="mt-1 text-[13px] text-ink-soft">Nothing planned yet. Add one with the + button.</p>
-            </Card>
-          )}
-          {tab === "upcoming" && upcomingRows.map((r, i) => {
-            const d = new Date(`${r.date}T00:00:00`);
-            const weekday = d.toLocaleDateString("en-MY", { weekday: "short" }).toUpperCase();
-            const tileBg = r.kind === "plan" ? "bg-butter" : r.kind === "birthday" ? "bg-peach" : "bg-leaf";
-            const sub =
-              r.kind === "plan"
-                ? `Budget ${rm(r.budget)} · paid ${rm(r.paid)}`
-                : r.kind === "birthday"
-                  ? `${rm(r.budget)} set aside`
-                  : "Public holiday";
-            const unpaid = r.kind === "plan" ? Math.max(r.budget - r.paid, 0) : 0;
-            const pill =
-              r.kind === "plan" && unpaid > 0 ? (
-                <span className="rounded-full bg-risk-bg px-2.5 py-1 text-[10.5px] font-semibold text-risk">Unpaid</span>
-              ) : r.kind === "birthday" ? (
-                <span className="rounded-full bg-peach/60 px-2.5 py-1 text-[10.5px] font-semibold text-ink">Birthday</span>
-              ) : r.kind === "holiday" ? (
-                <span className="rounded-full bg-leaf/50 px-2.5 py-1 text-[10.5px] font-semibold text-ink">Holiday</span>
-              ) : null;
-            const body = (
-              <>
-                <div className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl ${tileBg}`}>
-                  <span className="text-[9px] font-bold uppercase leading-none text-ink-soft">{weekday}</span>
-                  <span className="text-[16px] font-extrabold leading-tight text-ink">{d.getDate()}</span>
+          {tab === "upcoming" && (
+            <>
+              {overduePlans.length > 0 && (
+                <div className="rounded-[20px] bg-warn-bg p-4">
+                  <p className="text-[14px] font-bold text-ink">{malay ? "Adakah ini sudah berlaku?" : "Did these happen?"}</p>
+                  <p className="mt-0.5 text-[11.5px] text-ink-soft">
+                    {malay ? "Sebelum anda jawab, bahagian belum dibayar masih diletakkan tepi." : "Until you answer, the unpaid part is still kept aside."}
+                  </p>
+                  <div className="mt-2 space-y-2">
+                    {overduePlans.map((e) => (
+                      <div key={e.id} className="flex items-center gap-2">
+                        <p className="min-w-0 flex-1 truncate text-[13px] text-ink">
+                          {malay ? `${e.name} adalah pada ${fmtDay(e.date)}.` : `${e.name} was on ${fmtDay(e.date)}.`}
+                        </p>
+                        <button
+                          onClick={() => void resolvePast(e, "completed")}
+                          disabled={busyPastId === e.id}
+                          className="shrink-0 rounded-full bg-card px-3 py-1.5 text-[11.5px] font-bold text-forest-deep transition-opacity hover:opacity-80 disabled:opacity-50"
+                        >
+                          {malay ? "Ya, selesai" : "Yes, done"}
+                        </button>
+                        <button
+                          onClick={() => { setSheetErr(""); setCancellingPast(e); }}
+                          disabled={busyPastId === e.id}
+                          className="shrink-0 rounded-full bg-card px-3 py-1.5 text-[11.5px] font-bold text-risk transition-opacity hover:opacity-80 disabled:opacity-50"
+                        >
+                          {malay ? "Tidak jadi" : "Didn't happen"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-bold text-ink">{r.name}</p>
-                  <p className="mt-0.5 text-[12px] text-ink-soft">{sub}</p>
-                </div>
-                {pill}
-              </>
-            );
-            return r.kind === "plan" ? (
-              <div
-                key={r.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => openEdit(r.event)}
-                onKeyDown={(ev) => ev.key === "Enter" && openEdit(r.event)}
-                className="h-[62px] rounded-2xl bg-card px-3 shadow-card flex items-center gap-3 cursor-pointer transition-opacity hover:opacity-90"
+              )}
+
+              <div className="relative z-10">
+                <SemesterCard previewMode={previewMode} today={today} />
+              </div>
+
+              <p className="pt-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">{malay ? "Akan Datang" : "Coming up"}</p>
+
+              {upcomingRows.length === 0 && (
+                <Card className="px-4 py-8 text-center">
+                  <EmptyLeaves className="mx-auto w-36" />
+                  <p className="mt-1 text-[13px] text-ink-soft">
+                    {malay ? "Belum ada rancangan. Tambah satu dengan butang +." : "Nothing planned yet. Add one with the + button."}
+                  </p>
+                </Card>
+              )}
+
+              {upcomingRows.map((r) => {
+                const sub =
+                  r.kind === "plan"
+                    ? malay
+                      ? `Bajet ${rm(r.budget)} · dibayar ${rm(r.paid)}`
+                      : `Budget ${rm(r.budget)} · paid ${rm(r.paid)}`
+                    : r.kind === "birthday"
+                      ? malay
+                        ? `${rm(r.budget)} diletakkan tepi`
+                        : `${rm(r.budget)} set aside`
+                      : malay
+                        ? "Cuti umum"
+                        : "Public holiday";
+                const unpaid = r.kind === "plan" ? Math.max(r.budget - r.paid, 0) : 0;
+                const pill =
+                  r.kind === "plan" && unpaid > 0 ? (
+                    <span className="rounded-full bg-risk-bg px-2.5 py-1 text-[10.5px] font-semibold text-risk">{malay ? "Belum Bayar" : "Unpaid"}</span>
+                  ) : r.kind === "birthday" ? (
+                    <span className="rounded-full bg-peach/60 px-2.5 py-1 text-[10.5px] font-semibold text-ink">{malay ? "Hari Jadi" : "Birthday"}</span>
+                  ) : (
+                    <span className="rounded-full bg-leaf/50 px-2.5 py-1 text-[10.5px] font-semibold text-ink">{malay ? "Cuti" : "Holiday"}</span>
+                  );
+                return rowShell(
+                  <>
+                    <div className={`${tileBg[r.kind]} flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl`}>
+                      <span className="text-[9px] font-bold uppercase leading-none text-ink-soft">{WD[dayNum(r.date)]}</span>
+                      <span className="text-[16px] font-extrabold leading-tight text-ink">{Number(r.date.slice(8, 10))}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-bold text-ink">{r.name}</p>
+                      <p className="mt-0.5 text-[12px] text-ink-soft">{sub}</p>
+                    </div>
+                    {pill}
+                  </>,
+                  r.kind === "plan" ? () => openEditEvent(r.event) : r.kind === "birthday" ? () => openEditPerson(r.person) : undefined,
+                  r.id,
+                );
+              })}
+
+              <button
+                onClick={() => openNewItem("once")}
+                className="mt-2 h-[52px] w-full rounded-full bg-ink text-[15px] font-bold text-cream transition-transform active:scale-[0.98]"
               >
-                {body}
-              </div>
-            ) : (
-              <div key={r.id} className="h-[62px] rounded-2xl bg-card px-3 shadow-card flex items-center gap-3">
-                {body}
-              </div>
-            );
-          })}
-
-          {tab === "upcoming" && upcoming.length > 0 && (
-            <Button className="w-full" onClick={openAdd}>
-              <PlusIcon size={16} /> Add Event
-            </Button>
+                {malay ? "+ Tambah Rancangan" : "+ Add plan"}
+              </button>
+            </>
           )}
 
-          {tab === "past" && past.length === 0 && (
-            <Card className="px-4 py-8 text-center text-[13px] text-ink-soft">No past events.</Card>
+          {tab === "calendar" && (
+            <div className="relative z-10">
+              <SemesterCard previewMode={previewMode} today={today} />
+            </div>
           )}
-          {tab === "past" && past.map((e, i) => (
-            <Card key={e.id} className="flex items-center justify-between px-4 py-3.5 opacity-75" delay={i * 40}>
-              <div>
-                <p className="text-[14px] font-medium text-ink-soft">{e.name}</p>
-                <p className="text-[11.5px] text-ink-soft/80">{fmtDay(e.date)} · {rm(e.budget)}</p>
-              </div>
-              <Pill tone="muted">{e.status}</Pill>
-            </Card>
-          ))}
+
+          {tab === "mine" && (
+            <>
+              <button
+                onClick={() => openNewItem("once")}
+                className="h-[52px] w-full rounded-full bg-ink text-[15px] font-bold text-cream transition-transform active:scale-[0.98]"
+              >
+                {malay ? "+ Tambah Barang" : "+ Add item"}
+              </button>
+
+              {mineRows.length === 0 && (
+                <p className="px-1 py-6 text-[13px] leading-relaxed text-ink-soft">
+                  {malay
+                    ? "Belum ada apa-apa di sini. Tambah rancangan, hari jadi atau apa-apa yang anda nak simpan untuknya."
+                    : "Nothing here yet. Add a plan, a birthday or anything you want to save for."}
+                </p>
+              )}
+
+              {mineRows.map((r) => (
+                <div
+                  key={`${r.kind}-${r.id}`}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => (r.kind === "once" ? openEditEvent(r.event) : openEditPerson(r.person))}
+                  onKeyDown={(ev) => ev.key === "Enter" && (r.kind === "once" ? openEditEvent(r.event) : openEditPerson(r.person))}
+                  className="h-[62px] rounded-2xl bg-card px-3 shadow-card flex items-center gap-3 cursor-pointer transition-opacity hover:opacity-90"
+                >
+                  <div className={`${r.kind === "once" ? "bg-butter" : "bg-peach"} flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl`}>
+                    <span className="text-[9px] font-bold uppercase leading-none text-ink-soft">{WD[dayNum(r.date)]}</span>
+                    <span className="text-[16px] font-extrabold leading-tight text-ink">{Number(r.date.slice(8, 10))}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-bold text-ink">{r.name}</p>
+                    <p className="mt-0.5 truncate text-[12px] text-ink-soft">
+                      {r.kind === "once"
+                        ? malay
+                          ? `${fmtShort(r.date)} · Bajet ${rm(r.budget)} · dibayar ${rm(r.paid)}`
+                          : `${fmtShort(r.date)} · Budget ${rm(r.budget)} · paid ${rm(r.paid)}`
+                        : malay
+                          ? `Setiap tahun · ${fmtShort(r.date)} · ${rm(r.budget)} diletakkan tepi`
+                          : `Every year · ${fmtShort(r.date)} · ${rm(r.budget)} set aside`}
+                    </p>
+                  </div>
+                  <button
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      askDelete(r.kind, r.id, r.name);
+                    }}
+                    aria-label={malay ? `Buang ${r.name}` : `Delete ${r.name}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-ink-soft transition-colors hover:bg-sand/60 hover:text-risk"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>
 
-      {/* floating add */}
-      <button
-        onClick={openAdd}
-        aria-label="Add event"
-        className="fixed bottom-24 z-30 flex items-center justify-center rounded-full bg-forest text-cream shadow-lift transition-transform active:scale-95"
-        style={{ width: 52, height: 52, left: "calc(50% + 140px)" }}
-      >
-        <PlusIcon size={22} />
-      </button>
-
-      {/* sheets */}
-      {(adding || editing || rescheduling) && (
-        <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={closeForm}>
+      {/* item sheet */}
+      {sheetOpen && (
+        <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={closeSheet}>
           <div
             className="mx-auto w-full max-w-md rounded-t-3xl bg-card p-5 pb-28 animate-rise"
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
             <h2 className="font-journal text-[18px] font-semibold text-ink">
-              {adding ? "New Event" : rescheduling ? "Reschedule" : "Edit Budget"}
+              {sheetMode === "edit" ? (malay ? "Edit Barang" : "Edit item") : malay ? "Tambah Barang" : "Add item"}
             </h2>
-            {editing && (
-              <p className="mt-1 flex items-center gap-1 text-[11.5px] text-warn">
-                <AlertIcon size={12} /> Cancelling releases only the unpaid part of the budget.
-              </p>
-            )}
-            <form onSubmit={submit} className="mt-4 space-y-3.5">
-              {(adding || editing) && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void saveItem();
+              }}
+              className="mt-4 space-y-3.5"
+            >
+              {/* One time / Every year switch */}
+              <div className="flex rounded-full bg-cream/70 p-1">
+                {(["once", "yearly"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => { setSheetKind(k); setSheetErr(""); }}
+                    className={`flex-1 rounded-full py-2 text-[13px] font-semibold transition-all duration-200 ${
+                      sheetKind === k ? "bg-forest text-cream" : "text-ink-soft hover:text-ink"
+                    }`}
+                  >
+                    {k === "once" ? (malay ? "Sekali" : "One time") : malay ? "Setiap Tahun" : "Every year"}
+                  </button>
+                ))}
+              </div>
+
+              <input
+                autoFocus
+                value={item.title}
+                onChange={(e) => setItem({ ...item, title: e.target.value })}
+                placeholder={malay ? "Contoh: Hari jadi Mak, Trip KL" : "Title (e.g. Mum birthday, KL trip)"}
+                className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+              />
+
+              {sheetKind === "once" ? (
                 <>
-                  <input
-                    autoFocus
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Event name, e.g. KL Competition"
-                    className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-                  />
-                  <div className="flex gap-3">
-                    <div className="flex-1">
-                      <label className="mb-1 block text-[12px] text-ink-soft">Budget (RM)</label>
+                  <div>
+                    <input
+                      inputMode="text"
+                      value={item.date}
+                      onChange={(e) => setItem({ ...item, date: e.target.value })}
+                      placeholder={malay ? "Tarikh, cth 2026-12-20" : "Date"}
+                      className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                    />
+                    <p className="mt-1 text-[11.5px] text-ink-soft">
+                      {malay ? "cth 2026-12-20 atau 20/12/2026" : "e.g. 2026-12-20 or 20/12/2026"}
+                    </p>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] text-ink-soft">{malay ? "Bajet (RM)" : "Budget (RM)"}</label>
+                    <input
+                      inputMode="decimal"
+                      value={item.budget}
+                      onChange={(e) => setItem({ ...item, budget: e.target.value })}
+                      placeholder="150"
+                      className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                    />
+                  </div>
+                  {sheetMode === "edit" && editingEvent ? (
+                    <p className="text-[12px] text-ink-soft">
+                      {malay
+                        ? `Dibayar setakat ini: ${rm(editingEvent.paid)}. Untuk tambah bayaran, rekodkan dalam Rekod dan pilih rancangan ini.`
+                        : `Paid so far: ${rm(editingEvent.paid)}. To add a payment, record it in Records and pick this plan.`}
+                    </p>
+                  ) : (
+                    <div>
+                      <label className="mb-1 block text-[12px] text-ink-soft">{malay ? "Sudah dibayar (RM, pilihan)" : "Already paid (RM, optional)"}</label>
                       <input
                         inputMode="decimal"
-                        value={budget}
-                        onChange={(e) => setBudget(e.target.value)}
-                        placeholder="150"
+                        value={item.paid}
+                        onChange={(e) => setItem({ ...item, paid: e.target.value })}
+                        placeholder="0"
                         className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
                       />
                     </div>
-                    {adding && (
-                      <div className="flex-1">
-                        <label className="mb-1 block text-[12px] text-ink-soft">Already paid (RM)</label>
-                        <input
-                          inputMode="decimal"
-                          value={paid}
-                          onChange={(e) => setPaid(e.target.value)}
-                          className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-                        />
-                      </div>
-                    )}
+                  )}
+                </>
+              ) : (
+                <>
+                  <div>
+                    <input
+                      inputMode="text"
+                      value={item.dayMonth}
+                      onChange={(e) => setItem({ ...item, dayMonth: e.target.value })}
+                      placeholder={malay ? "Hari dan bulan" : "Day and month"}
+                      className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                    />
+                    <p className="mt-1 text-[11.5px] text-ink-soft">{malay ? "cth 5/3 untuk 5 Mac" : "e.g. 5/3 for 5 March"}</p>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] text-ink-soft">{malay ? "Bajet (RM)" : "Budget (RM)"}</label>
+                    <input
+                      inputMode="decimal"
+                      value={item.budget}
+                      onChange={(e) => setItem({ ...item, budget: e.target.value })}
+                      placeholder="150"
+                      className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] font-semibold focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                    />
                   </div>
                 </>
               )}
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] text-ink focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
-              />
-              {error && <p className="text-[12.5px] text-risk">{error}</p>}
-              <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Saving…" : adding ? "Add Event" : rescheduling ? "Save new date" : "Save changes"}
-              </Button>
-              {editing && (
+
+              {sheetErr && <p className="text-[12.5px] text-risk">{sheetErr}</p>}
+              <button
+                type="submit"
+                disabled={savingItem}
+                className="w-full rounded-full bg-forest py-3 text-[14.5px] font-semibold text-white shadow-card transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100"
+              >
+                {savingItem ? (malay ? "Menyimpan…" : "Saving…") : malay ? "Simpan" : "Save"}
+              </button>
+              {sheetMode === "edit" && (editingEvent || editingPerson) && (
                 <button
                   type="button"
-                  onClick={() => editing && setCancelling(editing)}
-                  disabled={busy}
-                  className="w-full rounded-xl py-2.5 text-[13.5px] font-medium text-risk transition-opacity hover:opacity-75 disabled:opacity-50"
+                  onClick={() =>
+                    editingEvent
+                      ? askDelete("once", editingEvent.id, editingEvent.name)
+                      : editingPerson
+                        ? askDelete("yearly", editingPerson.id, editingPerson.name)
+                        : undefined
+                  }
+                  disabled={savingItem}
+                  className="w-full rounded-xl py-2.5 text-[13.5px] font-bold text-risk transition-opacity hover:opacity-75 disabled:opacity-50"
                 >
-                  Cancel Event
+                  {malay ? "Buang barang ini" : "Delete this item"}
                 </button>
               )}
             </form>
           </div>
         </div>
       )}
-      {cancelling && (
-        <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={() => setCancelling(null)}>
+
+      {/* delete confirm sheet */}
+      {deleting && (
+        <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={() => setDeleting(null)}>
           <div
             className="mx-auto w-full max-w-md rounded-t-3xl bg-card p-5 pb-10 animate-rise"
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
-            <h2 className="font-journal text-[18px] font-semibold text-ink">Cancel this event?</h2>
+            <h2 className="font-journal text-[18px] font-semibold text-ink">{malay ? "Buang ini?" : "Delete this?"}</h2>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
-              {cancelling.name} on {fmtDay(cancelling.date)}. The unpaid part of the budget (
-              {rm(Math.max(cancelling.budget - cancelling.paid, 0))}) goes back into your safe-to-spend. Events cannot be
-              restored after cancelling.
+              {malay
+                ? `${deleting.name} akan dibuang. Ini tidak boleh dibatalkan.`
+                : `${deleting.name} will be removed. This cannot be undone.`}
             </p>
-            <Button variant="danger" className="mt-4 w-full" disabled={busy} onClick={() => void cancelEvent(cancelling)}>
-              {busy ? "Cancelling…" : "Cancel Event"}
-            </Button>
+            <button
+              onClick={() => void confirmDelete()}
+              disabled={deleteBusy}
+              className="mt-4 w-full rounded-full bg-risk py-3 text-[14.5px] font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+            >
+              {deleteBusy ? (malay ? "Membuang…" : "Deleting…") : malay ? "Buang" : "Delete"}
+            </button>
+            <button
+              onClick={() => setDeleting(null)}
+              disabled={deleteBusy}
+              className="mt-2 w-full rounded-xl py-2.5 text-[13.5px] font-medium text-ink-soft transition-opacity hover:opacity-75 disabled:opacity-50"
+            >
+              {malay ? "Batal" : "Cancel"}
+            </button>
           </div>
         </div>
       )}
+
+      {/* "Didn't happen" confirm sheet for overdue plans */}
+      {cancellingPast && (
+        <div className="fixed inset-0 z-50 flex items-end bg-ink/30 backdrop-blur-[2px]" onClick={() => setCancellingPast(null)}>
+          <div
+            className="mx-auto w-full max-w-md rounded-t-3xl bg-card p-5 pb-10 animate-rise"
+            onClick={(ev) => ev.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" />
+            <h2 className="font-journal text-[18px] font-semibold text-ink">{malay ? "Buang ini?" : "Delete this?"}</h2>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+              {malay
+                ? `${cancellingPast.name} akan dibuang. Ini tidak boleh dibatalkan.`
+                : `${cancellingPast.name} will be removed. This cannot be undone.`}
+            </p>
+            <button
+              onClick={() => void resolvePast(cancellingPast, "cancelled")}
+              disabled={busyPastId === cancellingPast.id}
+              className="mt-4 w-full rounded-full bg-risk py-3 text-[14.5px] font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+            >
+              {busyPastId === cancellingPast.id ? (malay ? "Membuang…" : "Deleting…") : malay ? "Buang" : "Delete"}
+            </button>
+            <button
+              onClick={() => setCancellingPast(null)}
+              disabled={busyPastId === cancellingPast.id}
+              className="mt-2 w-full rounded-xl py-2.5 text-[13.5px] font-medium text-ink-soft transition-opacity hover:opacity-75 disabled:opacity-50"
+            >
+              {malay ? "Batal" : "Cancel"}
+            </button>
+          </div>
+        </div>
+      )}
+
       <BottomNav />
     </div>
   );

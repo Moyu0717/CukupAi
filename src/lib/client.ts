@@ -352,6 +352,11 @@ export const createReceivable = (r: { who: string; amount: number; expected_date
 export const deleteReceivable = (id: string) => api(`/api/receivables/${id}`, { method: "DELETE" });
 export const settleReceivable = (id: string, amount?: number) =>
   post<{ receivable: Receivable }>(`/api/receivables/${id}/settle`, amount == null ? {} : { amount });
+export interface Person { id: string; name: string; relation: string | null; birth_month: number; birth_day: number; budget: number; next: string }
+export const fetchPeople = () => get<{ people: Person[] }>("/api/people");
+export const addPerson = (p: { name: string; relation?: string; birthday: string /* "MM-DD" */; budget: number }) => post<{ person: Person }>("/api/people", p);
+export const updatePerson = (id: string, p: { name?: string; relation?: string; birthday?: string; budget?: number }) => api<{ person: Person }>(`/api/people/${id}`, { method: "PATCH", body: JSON.stringify(p) });
+export const deletePerson = (id: string) => api(`/api/people/${id}`, { method: "DELETE" });
 export interface PendingAction { id: string; tool_name: string; args: Record<string, unknown>; source: string; created_at: string }
 export const fetchPendingActions = () => get<{ actions: PendingAction[] }>("/api/actions");
 
