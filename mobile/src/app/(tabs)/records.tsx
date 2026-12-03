@@ -23,6 +23,8 @@ export default function Records() {
   const [note, setNote] = useState("");
   const [category, setCategory] = useState<string>("food");
   const [txType, setTxType] = useState<"expense" | "income">("expense");
+  const [dateMode, setDateMode] = useState<"today" | "yesterday" | "other">("today");
+  const [otherDate, setOtherDate] = useState("");
   const [err, setErr] = useState<string | null>(null);
   // set only after a possible_duplicate 409, cleared when the user edits the form
   const [forceNext, setForceNext] = useState(false);
@@ -52,6 +54,24 @@ export default function Records() {
   }, [state]);
 
   const showBank = pending.length > 0 && (tab === "all" || tab === "confirm");
+  const today = state?.today ?? "";
+  const yesterday = useMemo(() => {
+    if (!today) return "";
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    return d.toISOString().slice(0, 10);
+  }, [today]);
+
+  // accepts "YYYY-M-D", "D/M/YYYY", "D-M-YYYY"; returns "YYYY-MM-DD" or null
+  function normalizeAddDate(raw: string): string | null {
+    const m = raw.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$|^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (!m) return null;
+    const [y, mo, d] = m[1] ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number(m[6]), Number(m[5]), Number(m[4])];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+    return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
   const showOwed = tab === "owed" || (tab === "all" && (state?.receivables.length ?? 0) > 0);
 
   const typeCategories = txType === "income" ? ["allowance", "salary", "other"] : CATEGORIES.filter((c) => !["salary", "allowance"].includes(c));
@@ -69,10 +89,29 @@ export default function Records() {
     setSaving(true);
     try {
       setErr(null);
-      await api.addTransaction({ type: txType, amount: Number(amount), category, note: note || undefined, force: forceNext });
+      let occurred_on: string | undefined;
+      if (dateMode === "other") {
+        const converted = normalizeAddDate(otherDate);
+        if (!converted) {
+          setErr(tr.badDate);
+          return;
+        }
+        if (today && converted > today) {
+          setErr(tr.futureDate);
+          return;
+        }
+        occurred_on = converted;
+      } else if (dateMode === "yesterday") {
+        occurred_on = yesterday || undefined;
+      } else {
+        occurred_on = today || undefined;
+      }
+      await api.addTransaction({ type: txType, amount: Number(amount), category, note: note || undefined, force: forceNext, occurred_on });
       setAmount("");
       setNote("");
       setForceNext(false);
+      setDateMode("today");
+      setOtherDate("");
       const [s] = await Promise.all([api.state(), Promise.resolve(load())]);
       setState(s);
     } catch (e) {
@@ -93,6 +132,8 @@ export default function Records() {
   // editing the entry invalidates the duplicate warning — never force a changed form
   const editAmount = (v: string) => { setAmount(v); setForceNext(false); setErr(null); };
   const editNote = (v: string) => { setNote(v); setForceNext(false); setErr(null); };
+  const editDateMode = (m: "today" | "yesterday" | "other") => { setDateMode(m); setForceNext(false); setErr(null); };
+  const editOtherDate = (v: string) => { setOtherDate(v); setForceNext(false); setErr(null); };
 
   async function decide(id: string, ok: boolean) {
     try {
@@ -300,6 +341,16 @@ export default function Records() {
                 </View>
                 <TextInput style={s.input} placeholder="Amount (RM)" keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
                 <TextInput style={s.input} placeholder="Note (optional)" value={note} onChangeText={editNote} />
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  {([["today", tr.dateToday], ["yesterday", tr.dateYesterday], ["other", tr.dateOther]] as const).map(([key, label]) => (
+                    <Pressable key={key} onPress={() => editDateMode(key)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: dateMode === key ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
+                      <Text style={{ color: dateMode === key ? "#fff" : C.ink, fontSize: 13 }}>{label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {dateMode === "other" && (
+                  <TextInput style={s.input} placeholder={tr.dateOtherHint} value={otherDate} onChangeText={editOtherDate} autoCapitalize="none" />
+                )}
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {typeCategories.map((c) => (
                     <Pressable key={c} onPress={() => { setCategory(c); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
