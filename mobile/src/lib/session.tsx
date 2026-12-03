@@ -28,6 +28,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   // remembers who was signed in, so sign-out can wipe their cached widget data
   const prevUserId = useRef<string | null>(null);
+  const refreshRef = useRef<() => Promise<void> | undefined>(undefined);
+  const lastRefreshAt = useRef(0);
 
   useEffect(() => {
     void removeLegacyKey();
@@ -45,7 +47,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSession(s);
     });
     // Supabase recommends refreshing tokens only while the app is in the foreground
-    const sub = RNAppState.addEventListener("change", (s) => (s === "active" ? supabase.auth.startAutoRefresh() : supabase.auth.stopAutoRefresh()));
+    // if the app sat in the background overnight, the cached
+    // budget is from yesterday — re-fetch on return, throttled to once a minute
+    const sub = RNAppState.addEventListener("change", (s) => {
+      if (s === "active") {
+        supabase.auth.startAutoRefresh();
+        if (Date.now() - lastRefreshAt.current >= 60_000) void refreshRef.current?.();
+      } else {
+        supabase.auth.stopAutoRefresh();
+      }
+    });
     return () => {
       data.subscription.unsubscribe();
       sub.remove();
@@ -65,12 +76,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       setError(null);
       setState(await api.state());
+      lastRefreshAt.current = Date.now();
     } catch (e) {
       const err = e as { status?: number; code?: string; message: string };
       if (err.code === "needs_onboarding") setNeedsOnboarding(true);
       else setError(err.message);
     }
   }, [session, setState]);
+
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   useEffect(() => {
     if (session) void refresh();

@@ -1,6 +1,6 @@
 import { FadedImage } from "@/components/FadedImage";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LifelineCard } from "@/components/LifelineCard";
@@ -22,9 +22,11 @@ export default function Home() {
   const { state, error, refresh } = useSession();
   const tr = useT();
   const [pending, setPending] = useState(0);
-  useEffect(() => {
-    api.pendingActions().then((r) => setPending(r.actions.length)).catch(() => setPending(0));
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      api.pendingActions().then((r) => setPending(r.actions.length)).catch(() => setPending(0));
+    }, [])
+  );
   if (!state) return error ? <SafeAreaView style={{ flex: 1, padding: 20, backgroundColor: C.cream }}><ErrorNote message={error} onRetry={refresh} /></SafeAreaView> : <Loading label="Reading your lifeline…" />;
   const t = state.today_budget;
   const tone = TONE[t.status];
