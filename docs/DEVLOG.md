@@ -68,3 +68,13 @@
 - (E9) POST /api/chat accepts optional persona in ["gentle","sassy","coach"]: PERSONAS + personaLine() add one tone line to the system prompt; unknown values are ignored.
 - loadSnapshot now also fetches the 20 most recent transactions (recentTxs) for the prompt and delete_transaction.
 - Tests: 21 new (milo.test.ts D7/7a/E9, validate.test.ts transactionPatch/personPatch/personArgs/balance, habits.test.ts custom-name) — suite 81, all pass; npx tsc --noEmit clean. README API table + setup instructions updated; needs 007 run in Supabase. Nothing committed yet, waiting for celine's review.
+
+## 3 Dec (evening, review fixes)
+- Live-tested the new backend on production (throwaway users + DELETE /api/me): PATCH /api/transactions (balance delta and event paid_sen both correct), DELETE /api/receivables, PATCH /api/people, PATCH /api/profile balance, and the five new chat flows with confirms. 007 has been run in Supabase; smoke 30/30, suite 81/81 at that point.
+- Four fixes from that review (milo.ts / tools.ts / lang.ts only):
+  1. describeAction(record_transaction) now takes the snapshot and adds `plan: "<event name>"` (plus event_id) so the confirm card shows "RM150 -> KL trip"; null when unlinked.
+  2. add_yearly_item: tool description tells the model to give the person's/item's name only ("Mum", not "Mum's birthday"), and propose() strips a trailing "(’s) birthday" (case-insensitive) as a belt-and-braces fix — no more "Mum's birthday birthday" on the Lifeline.
+  3. record_transaction tool description: always pick the closest category (trip/plan spending -> transport or entertainment, not other).
+  4. destructiveFallback(): when the model's reply to delete_transaction / cancel_event / delete_receivable is generic (doesn't name the note, RM amount, event or person), it's replaced by a fixed reply that does ("Delete this entry? expense RM12.5 food "lunch" on 2026-12-01"), in zh/ms/en (new lang.ts strings). The delete proposal now also carries note + amount_sen for that match.
+- Mobile-card compatibility (celine's two details, backend only): describeAction(add_yearly_item) returns birth_month / birth_day / budget_sen (sen) alongside the web's month/day/budget, so the mobile card stops showing blanks; the mobile card hides *_id keys, hence the plain `plan` key above.
+- Tests: 6 new/updated (plan key, mobile yearly-item keys, birthday stripping, destructive fallbacks) — suite 87/87, tsc clean. Not committed, waiting for review.

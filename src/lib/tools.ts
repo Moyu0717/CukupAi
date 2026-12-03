@@ -16,7 +16,8 @@ export const TOOLS: ToolDef[] = [
     type: "function",
     function: {
       name: "record_transaction",
-      description: "Record money the user has ALREADY spent or received. Not for plans or hypotheticals.",
+      description:
+        "Record money the user has ALREADY spent or received. Not for plans or hypotheticals. Always pick the closest category from the list — spending on a trip or plan is transport or entertainment, not other.",
       parameters: {
         type: "object",
         properties: {
@@ -63,7 +64,8 @@ export const TOOLS: ToolDef[] = [
     type: "function",
     function: {
       name: "add_yearly_item",
-      description: "Add a cost that comes every year on the same date: a birthday gift, an anniversary, a yearly subscription.",
+      description:
+        "Add a cost that comes every year on the same date: a birthday gift, an anniversary, a yearly subscription. Give the person's or item's name only (e.g. 'Mum' or 'Netflix') — never include the word 'birthday'.",
       parameters: {
         type: "object",
         properties: {

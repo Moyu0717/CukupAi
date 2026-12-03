@@ -26,6 +26,9 @@ type Strings = {
   noEvent: (q: string) => string;
   manyEvents: (list: string) => string;
   noReceivableToDelete: (who: string) => string;
+  deletingTransaction: (label: string) => string;
+  cancellingEvent: (name: string) => string;
+  deletingReceivable: (who: string) => string;
 };
 
 export const T: Record<Lang, Strings> = {
@@ -45,6 +48,9 @@ export const T: Record<Lang, Strings> = {
     noEvent: (q) => `我找不到计划「${q}」。你想取消哪一个？`,
     manyEvents: (l) => `有好几个：${l}。是哪一个？`,
     noReceivableToDelete: (w) => `我找不到「${w}」的待收款。要删除哪一笔？`,
+    deletingTransaction: (l) => `要删除这一笔吗？${l}`,
+    cancellingEvent: (n) => `要取消「${n}」这个计划吗？`,
+    deletingReceivable: (w) => `要删除「${w}」的待收款吗？`,
   },
   ms: {
     noReceivable: (w) => `Saya tak jumpa hutang daripada "${w}". Siapa yang bayar balik?`,
@@ -62,6 +68,9 @@ export const T: Record<Lang, Strings> = {
     noEvent: (q) => `Saya tak jumpa pelan "${q}". Nak batalkan yang mana?`,
     manyEvents: (l) => `Ada beberapa: ${l}. Yang mana satu?`,
     noReceivableToDelete: (w) => `Saya tak jumpa hutang daripada "${w}". Nak padam yang mana?`,
+    deletingTransaction: (l) => `Padam transaksi ini? ${l}`,
+    cancellingEvent: (n) => `Batalkan pelan "${n}"?`,
+    deletingReceivable: (w) => `Padam hutang daripada "${w}"?`,
   },
   en: {
     noReceivable: (w) => `I can't find money owed by "${w}". Who paid you back?`,
@@ -79,5 +88,8 @@ export const T: Record<Lang, Strings> = {
     noEvent: (q) => `I can't find a plan "${q}". Which one should I cancel?`,
     manyEvents: (l) => `There are a few: ${l}. Which one?`,
     noReceivableToDelete: (w) => `I can't find money owed by "${w}". Which reminder should I delete?`,
+    deletingTransaction: (l) => `Delete this entry? ${l}`,
+    cancellingEvent: (n) => `Cancel the plan "${n}"?`,
+    deletingReceivable: (w) => `Delete the pending money from "${w}"?`,
   },
 };
