@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Switch, View, Pressable, Text, TextInput } from "react-native";
+import { Switch, View, Pressable, Text, TextInput, Alert } from "react-native";
 import { Body, Button, Card, Label, Screen, s } from "@/components/ui";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
 import { useBuddy } from "@/lib/buddy";
@@ -262,7 +262,24 @@ export default function Settings() {
         {msg && <Body soft>{msg}</Body>}
       </Card>
       <Card>
-        <Button title="Sign out" variant="ghost" onPress={async () => { await clearTodayNotification(); await supabase.auth.signOut(); router.replace("/signin"); }} />
+        <Button
+          title={tr.signOut}
+          variant="ghost"
+          onPress={() =>
+            Alert.alert(tr.signOutTitle, tr.signOutBody, [
+              { text: tr.cancelBtn, style: "cancel" },
+              {
+                text: tr.signOut,
+                style: "destructive",
+                onPress: async () => {
+                  await clearTodayNotification();
+                  await supabase.auth.signOut();
+                  router.replace("/signin");
+                },
+              },
+            ])
+          }
+        />
         <Button
           title={confirmDelete ? "Tap again to delete everything" : "Delete all my data"}
           variant="danger"
