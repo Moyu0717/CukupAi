@@ -72,20 +72,30 @@ export interface TransactionPatch {
   amount_sen?: number;
   category?: string;
   note?: string | null;
+  /** note was sent as null or "" — the RPC must null the column, not coalesce it away. */
+  clear_note?: boolean;
   occurred_on?: string;
   event_id?: string | null;
+  /** event_id was sent as null — unlink the transaction from its event. */
+  clear_event?: boolean;
 }
 export function transactionPatch(b: Record<string, unknown>): TransactionPatch {
   if (Object.keys(b).length === 0) throw new ApiError(400, "Nothing to update");
   if (b.type !== undefined && b.type !== "expense" && b.type !== "income") throw new ApiError(400, "type must be expense or income");
   const category = b.category === undefined ? undefined : (text(b.category, "category", 30) ?? "other").toLowerCase();
-  const patch: { type?: "expense" | "income"; amount_sen?: number; category?: string; note?: string | null; occurred_on?: string; event_id?: string | null } = {};
+  const patch: TransactionPatch = {};
   if (b.type !== undefined) patch.type = b.type;
   if (b.amount !== undefined) patch.amount_sen = toSen(b.amount, "amount");
   if (b.category !== undefined) patch.category = (CATEGORIES as readonly string[]).includes(category!) ? category : "other";
-  if (b.note !== undefined) patch.note = text(b.note, "note", 200);
+  if (b.note !== undefined) {
+    patch.note = text(b.note, "note", 200);
+    if (patch.note === null) patch.clear_note = true;
+  }
   if (b.occurred_on !== undefined || b.date !== undefined) patch.occurred_on = date(b.occurred_on ?? b.date, "occurred_on", true)!;
-  if (b.event_id !== undefined) patch.event_id = text(b.event_id, "event_id", 64);
+  if (b.event_id !== undefined) {
+    patch.event_id = text(b.event_id, "event_id", 64);
+    if (patch.event_id === null) patch.clear_event = true;
+  }
   return patch;
 }
 

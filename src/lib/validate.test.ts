@@ -36,9 +36,10 @@ describe("transactionPatch (C6b)", () => {
     expect(() => transactionPatch({ amount: -1 })).toThrow();
     expect(() => transactionPatch({ occurred_on: "2026-02-30" })).toThrow();
   });
-  it("explicit null clears the note or event_id", () => {
-    expect(transactionPatch({ note: null })).toEqual({ note: null });
-    expect(transactionPatch({ event_id: null })).toEqual({ event_id: null });
+  it("explicit null (or empty) clears the note or event_id via the clear flags", () => {
+    expect(transactionPatch({ note: null })).toEqual({ note: null, clear_note: true });
+    expect(transactionPatch({ note: "" })).toEqual({ note: null, clear_note: true });
+    expect(transactionPatch({ event_id: null })).toEqual({ event_id: null, clear_event: true });
   });
 });
 

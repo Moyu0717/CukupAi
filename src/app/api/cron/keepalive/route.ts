@@ -8,6 +8,8 @@ export const dynamic = "force-dynamic";
 // free Supabase project never counts as inactive and gets paused.
 export const GET = handle(async (req: Request) => {
   const secret = process.env.CRON_SECRET;
+  // in production an unset secret must not leave the route open to anyone
+  if (!secret && process.env.VERCEL_ENV === "production") throw new ApiError(401, "CRON_SECRET is not configured");
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) throw new ApiError(401, "Unauthorized");
   const url = supabaseUrl(), anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) throw new ApiError(500, "Supabase is not configured");
