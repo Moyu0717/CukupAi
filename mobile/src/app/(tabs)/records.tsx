@@ -41,7 +41,14 @@ export default function Records() {
   const [owedAmount, setOwedAmount] = useState("");
   const [owedDate, setOwedDate] = useState("");
   const [savingOwed, setSavingOwed] = useState(false);
+  const [repayId, setRepayId] = useState<string | null>(null);
+  const [repayMode, setRepayMode] = useState<"all" | "some">("all");
+  const [repayAmount, setRepayAmount] = useState("");
+  const [repaying, setRepaying] = useState(false);
   const savingRef = useRef(false);
+
+  // strip spaces and thousands separators before parsing typed amounts ("1,000" -> 1000)
+  const num = (raw: string) => Number(raw.replace(/[\s,]/g, ""));
 
   const load = useCallback(() => {
     api.transactions(50).then((x) => setTxs(x.transactions)).catch(() => undefined);
@@ -114,7 +121,7 @@ export default function Records() {
       } else {
         occurred_on = today || undefined;
       }
-      await api.addTransaction({ type: txType, amount: Number(amount), category, note: note || undefined, force: forceNext, occurred_on, event_id: planId ?? undefined });
+      await api.addTransaction({ type: txType, amount: num(amount), category, note: note || undefined, force: forceNext, occurred_on, event_id: planId ?? undefined });
       setAmount("");
       setNote("");
       setForceNext(false);
@@ -173,8 +180,33 @@ export default function Records() {
       setErr(null);
       await api.settleReceivable(id);
       setState(await api.state());
+      setRepayId(null);
+      setRepayMode("all");
+      setRepayAmount("");
     } catch (e) {
       setErr((e as Error).message);
+    }
+  }
+
+  async function settleSome(id: string, remaining: number) {
+    const v = num(repayAmount);
+    if (!(v > 0) || v >= remaining) {
+      setErr(tr.badNumber);
+      return;
+    }
+    if (repaying) return;
+    setRepaying(true);
+    try {
+      setErr(null);
+      await api.settleReceivable(id, v);
+      setState(await api.state());
+      setRepayId(null);
+      setRepayMode("all");
+      setRepayAmount("");
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setRepaying(false);
     }
   }
 
@@ -190,7 +222,7 @@ export default function Records() {
   }
 
   async function saveOwed() {
-    if (savingOwed || !owedWho.trim() || !(Number(owedAmount) > 0)) return;
+    if (savingOwed || !owedWho.trim() || !(num(owedAmount) > 0)) return;
     const expected = owedDate.trim() ? normalizeOwedDate(owedDate) : "";
     if (owedDate.trim() && !expected) {
       setErr(tr.badDate);
@@ -199,7 +231,7 @@ export default function Records() {
     setSavingOwed(true);
     try {
       setErr(null);
-      await api.addReceivable({ who: owedWho.trim(), amount: Number(owedAmount), expected_date: expected || undefined });
+      await api.addReceivable({ who: owedWho.trim(), amount: num(owedAmount), expected_date: expected || undefined });
       setOwedWho("");
       setOwedAmount("");
       setOwedDate("");
@@ -294,8 +326,8 @@ export default function Records() {
                         accessibilityRole="button"
                         accessibilityLabel={tr.saveOwed}
                         onPress={() => void saveOwed()}
-                        disabled={savingOwed || !owedWho.trim() || !(Number(owedAmount) > 0)}
-                        style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: savingOwed || !owedWho.trim() || !(Number(owedAmount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}
+                        disabled={savingOwed || !owedWho.trim() || !(num(owedAmount) > 0)}
+                        style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: savingOwed || !owedWho.trim() || !(num(owedAmount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}
                       >
                         <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{savingOwed ? tr.savingBtn : tr.saveOwed}</Text>
                       </Pressable>
@@ -306,13 +338,16 @@ export default function Records() {
               {tab === "owed" && (state?.receivables.length ?? 0) === 0 && !owedOpen && (
                 <Text style={{ fontSize: 13, color: C.inkSoft }}>{tr.noOwed}</Text>
               )}
-              {(state?.receivables ?? []).map((r) => (
-                <View key={r.id} style={{ backgroundColor: C.leaf, borderRadius: 18, padding: 12, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
+              {(state?.receivables ?? []).map((r) => {
+                const remaining = r.amount - r.received;
+                return (
+                <View key={r.id}>
+                <View style={{ backgroundColor: C.leaf, borderRadius: 18, padding: 12, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 }}>
                   <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}>
                     <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink }}>{r.who.slice(0, 2).toUpperCase()}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: "700", color: C.ink }} numberOfLines={1}>{r.who} · {rm(r.amount - r.received)}</Text>
+                    <Text style={{ fontSize: 13.5, fontWeight: "700", color: C.ink }} numberOfLines={1}>{r.who} · {rm(remaining)}</Text>
                     <Text style={{ fontSize: 11, color: C.forestDeep }} numberOfLines={1}>
                       {tr.notCashYet}{r.expected_date ? ` · ${tr.dueOn(fmtDay(r.expected_date))}` : ""}
                     </Text>
@@ -320,13 +355,50 @@ export default function Records() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${tr.gotIt} ${r.who}`}
-                    onPress={() => void settle(r.id)}
+                    onPress={() => { setRepayId(repayId === r.id ? null : r.id); setRepayMode("all"); setRepayAmount(""); }}
                     style={{ borderRadius: 999, backgroundColor: C.night, paddingHorizontal: 12, paddingVertical: 7 }}
                   >
                     <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#FFFBF5" }}>{tr.gotIt}</Text>
                   </Pressable>
                 </View>
-              ))}
+                {repayId === r.id && (
+                  <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 12, gap: 8, marginBottom: 8 }}>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {([["all", tr.payAll], ["some", tr.paySome]] as const).map(([key, label]) => (
+                        <Pressable key={key} onPress={() => setRepayMode(key)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: repayMode === key ? C.forest : C.sand }}>
+                          <Text style={{ color: repayMode === key ? "#fff" : C.ink, fontSize: 13 }}>{label}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                    {repayMode === "some" && (
+                      <>
+                        <TextInput style={s.input} placeholder={tr.howMuchBack} keyboardType="decimal-pad" value={repayAmount} onChangeText={setRepayAmount} />
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={tr.saveRepay}
+                          onPress={() => void settleSome(r.id, remaining)}
+                          disabled={repaying}
+                          style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: repaying ? 0.5 : pressed ? 0.85 : 1 }]}
+                        >
+                          <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{repaying ? tr.savingBtn : tr.saveRepay}</Text>
+                        </Pressable>
+                      </>
+                    )}
+                    {repayMode === "all" && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${tr.gotIt} ${r.who}`}
+                        onPress={() => void settle(r.id)}
+                        style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: pressed ? 0.85 : 1 }]}
+                      >
+                        <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{tr.gotIt}</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+                </View>
+                );
+              })}
             </View>
           )}
 
@@ -387,11 +459,11 @@ export default function Records() {
                   </View>
                 )}
                 {txType === "income" ? (
-                  <Pressable onPress={add} disabled={saving || !(Number(amount) > 0)} style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: saving || !(Number(amount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}>
+                  <Pressable onPress={add} disabled={saving || !(num(amount) > 0)} style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: saving || !(num(amount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}>
                     <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addIncome}</Text>
                   </Pressable>
                 ) : (
-                  <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(Number(amount) > 0)} />
+                  <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(num(amount) > 0)} />
                 )}
               </View>
 
