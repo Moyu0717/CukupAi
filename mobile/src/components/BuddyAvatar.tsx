@@ -1,4 +1,3 @@
-import React from "react";
 import { Circle, Ellipse, G, Path, Svg } from "react-native-svg";
 
 export type BuddyLook = "cat" | "sprout" | "bird";

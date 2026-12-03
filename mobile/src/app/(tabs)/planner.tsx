@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Button, Card, Label } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
@@ -59,7 +59,6 @@ function toMonthDay(input: string): string | null {
 export default function Planner() {
   const { refresh, state } = useSession();
   const tr = useT();
-  const router = useRouter();
   const today = state?.today ?? new Date().toISOString().slice(0, 10);
   const [tab, setTab] = useState<Tab>("upcoming");
   const [events, setEvents] = useState<LifeEvent[]>([]);
