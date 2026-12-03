@@ -272,7 +272,13 @@ export default function Planner() {
                 {upcoming.map((r, i) => (
                   <Pressable
                     key={`${r.kind}-${r.name}-${r.date}-${i}`}
-                    onPress={r.kind === "plan" && r.id ? () => { const e = events.find((ev) => ev.id === r.id); if (e) openEditPlan(e); } : undefined}
+                    onPress={
+                      r.kind === "plan" && r.id
+                        ? () => { const e = events.find((ev) => ev.id === r.id); if (e) openEditPlan(e); }
+                        : r.kind === "birthday" && r.id
+                          ? () => { const p = people.find((per) => per.id === r.id); if (p) deletePersonRow(p); }
+                          : undefined
+                    }
                     style={({ pressed }) => ({ height: 62, borderRadius: 18, backgroundColor: C.card, ...shadow, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.85 : 1 })}
                   >
                     <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: tileBg[r.kind], alignItems: "center", justifyContent: "center" }}>
@@ -304,20 +310,12 @@ export default function Planner() {
                 ))}
               </View>
 
-              <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
-                <Pressable
-                  onPress={openAddPlan}
-                  style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 26, backgroundColor: C.night, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
-                >
-                  <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{tr.addPlanManual}</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => router.push("/milo")}
-                  style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: C.night, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1 })}
-                >
-                  <Text style={{ color: C.night, fontWeight: "700", fontSize: 15 }}>{tr.askBuddy}</Text>
-                </Pressable>
-              </View>
+              <Pressable
+                onPress={openAddPlan}
+                style={({ pressed }) => ({ width: "100%", height: 52, borderRadius: 26, backgroundColor: C.night, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.85 : 1, marginTop: 6 })}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>{tr.addPlanManual}</Text>
+              </Pressable>
             </View>
           )}
 
