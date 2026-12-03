@@ -1,4 +1,4 @@
-import { Image } from "expo-image";
+import { FadedImage } from "@/components/FadedImage";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
@@ -60,10 +60,10 @@ export default function Home() {
           )}
         </View>
 
-        <Image
+        <FadedImage
           source={require("../../../assets/cukup/home-balcony.webp")}
-          style={{ width: "94%", alignSelf: "center", aspectRatio: 4 / 3, marginTop: 4 }}
-          contentFit="contain"
+          style={{ width: "94%", aspectRatio: 4 / 3, alignSelf: "center", marginTop: 4 }}
+          fade={0.5}
         />
 
         <View style={{ ...glass, marginHorizontal: 16, marginTop: -86, borderRadius: 24, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 16, gap: 6 }}>
