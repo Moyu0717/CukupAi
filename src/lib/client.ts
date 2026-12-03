@@ -315,8 +315,12 @@ export async function upload(path: string, form: FormData): Promise<Response> {
 export const fetchState = () => get<StateResponse>("/api/state");
 export const fetchWhatIf = (extra: number, onTime: boolean) =>
   get<WhatIfResponse>(`/api/lifeline?extra=${extra}&onTime=${onTime ? 1 : 0}`);
-export const sendChat = (message: string, history: { role: "user" | "assistant"; content: string }[]) =>
-  post<ChatResponse>("/api/chat", { message, history });
+export const sendChat = (
+  message: string,
+  history: { role: "user" | "assistant"; content: string }[],
+  persona?: "gentle" | "sassy" | "coach",
+) =>
+  post<ChatResponse>("/api/chat", persona ? { message, history, persona } : { message, history });
 export const confirmAction = (id: string) => post<StateResponse>(`/api/actions/${id}/confirm`);
 export const rejectAction = (id: string) => post<StateResponse>(`/api/actions/${id}/reject`);
 export const saveOnboarding = (p: {

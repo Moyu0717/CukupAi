@@ -28,6 +28,19 @@ const ARG_LABEL: Record<string, string> = {
   name: "Event", budget: "Budget", paid: "Payment", who: "From", expected_date: "Expected",
 };
 
+const ACTION_TITLES: Record<string, string> = {
+  create_event: "New Event",
+  record_transaction: "New Transaction",
+  create_receivable: "Money Owed to You",
+  settle_receivable: "Repayment Received",
+  delete_transaction: "Delete Record",
+  cancel_event: "Cancel Event",
+  add_yearly_item: "New Yearly Item",
+  delete_receivable: "Delete Money Owed",
+};
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 const nowTime = () =>
   new Date().toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit" });
 
@@ -44,7 +57,47 @@ function ActionCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const isEvent = action.tool_name === "create_event";
+  const isDestructive =
+    action.tool_name === "delete_transaction" ||
+    action.tool_name === "cancel_event" ||
+    action.tool_name === "delete_receivable";
+
+  const icon =
+    action.tool_name === "create_event" ||
+    action.tool_name === "cancel_event" ||
+    action.tool_name === "add_yearly_item" ? (
+      <CalendarIcon size={15} />
+    ) : action.tool_name === "settle_receivable" ? (
+      <ArrowDownIcon size={15} />
+    ) : action.tool_name === "delete_transaction" || action.tool_name === "delete_receivable" ? (
+      <CloseIcon size={15} />
+    ) : (
+      <WalletIcon size={15} />
+    );
+
+  const rows =
+    action.tool_name === "add_yearly_item"
+      ? (() => {
+          const name = action.args.name != null ? String(action.args.name) : null;
+          const mon = MONTHS[Number(action.args.birth_month) - 1] ?? "";
+          const yearly =
+            action.args.birth_day != null && mon ? `${action.args.birth_day} ${mon}` : null;
+          const budget =
+            action.args.budget_sen != null
+              ? `RM ${(Number(action.args.budget_sen) / 100).toFixed(2)}`
+              : null;
+          return [
+            { label: "Item", value: name },
+            { label: "Every year", value: yearly },
+            { label: "Budget", value: budget },
+          ].filter((r): r is { label: string; value: string } => r.value != null);
+        })()
+      : Object.entries(action.args)
+          .filter(([k, v]) => v !== null && v !== undefined && v !== "" && !k.endsWith("_id") && k !== "relation")
+          .map(([k, v]) => ({
+            label: k === "label" || k === "description" ? "" : ARG_LABEL[k] ?? k,
+            value: k === "label" || k === "description" ? String(v) : String(v),
+          }));
 
   const act = async (kind: "confirm" | "reject") => {
     setBusy(true);
@@ -70,16 +123,10 @@ function ActionCard({
     <Card className="mt-2.5 overflow-hidden" delay={60}>
       <div className="flex items-center gap-2.5 border-b border-line/70 bg-sage-soft/40 px-4 py-2.5">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-card text-forest shadow-card">
-          {isEvent ? <CalendarIcon size={15} /> : action.tool_name === "settle_receivable" ? <ArrowDownIcon size={15} /> : <WalletIcon size={15} />}
+          {icon}
         </span>
         <p className="flex-1 text-[13px] font-semibold text-ink">
-          {action.tool_name === "create_event"
-            ? "New Event"
-            : action.tool_name === "record_transaction"
-              ? "New Transaction"
-              : action.tool_name === "create_receivable"
-                ? "Money Owed to You"
-                : "Repayment Received"}
+          {ACTION_TITLES[action.tool_name] ?? "Action"}
         </p>
         {action.possible_duplicate && (
           <Pill tone="warn">
@@ -88,16 +135,20 @@ function ActionCard({
         )}
       </div>
       <div className="space-y-1.5 px-4 py-3">
-        {Object.entries(action.args)
-          .filter(([, v]) => v !== null && v !== undefined && v !== "")
-          .map(([k, v]) => (
-            <div key={k} className="flex justify-between text-[13.5px]">
-              <span className="text-ink-soft">{ARG_LABEL[k] ?? k}</span>
-              <span className="font-medium text-ink">
-                {k === "paid" && String(v) === "0" ? <Pill tone="sand">Unpaid</Pill> : String(v)}
-              </span>
-            </div>
-          ))}
+        {rows.map((r, i) => (
+          <div key={i} className="flex justify-between text-[13.5px]">
+            {r.label ? (
+              <>
+                <span className="text-ink-soft">{r.label}</span>
+                <span className="font-medium text-ink">
+                  {r.value === "0" && r.label === "Payment" ? <Pill tone="sand">Unpaid</Pill> : r.value}
+                </span>
+              </>
+            ) : (
+              <span className="font-medium text-ink">{r.value}</span>
+            )}
+          </div>
+        ))}
         {preview && (
           <div className="mt-2.5 rounded-xl bg-sand/60 px-3.5 py-2.5">
             <p className="text-[12px] font-semibold text-ink">Safe-to-spend preview</p>
@@ -123,9 +174,11 @@ function ActionCard({
             <button
               onClick={() => void act("confirm")}
               disabled={busy}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-forest py-2.5 text-[13.5px] font-semibold text-cream transition-all active:scale-[0.98] disabled:opacity-50"
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[13.5px] font-semibold text-cream transition-all active:scale-[0.98] disabled:opacity-50 ${
+                isDestructive ? "bg-risk" : "bg-forest"
+              }`}
             >
-              <CheckIcon size={15} /> Confirm
+              <CheckIcon size={15} /> {isDestructive ? "Yes, delete" : "Confirm"}
             </button>
           </div>
         ) : (
@@ -192,9 +245,15 @@ export default function MiloPage() {
     setThinking(true);
     (async () => {
       try {
+        const persona =
+          settings.persona === "cheeky"
+            ? "sassy"
+            : settings.persona === "gentle"
+              ? "gentle"
+              : "coach";
         const res = previewMode
           ? previewChat(message.trim())
-          : await sendChat(message.trim(), historyRef.current.slice(-10));
+          : await sendChat(message.trim(), historyRef.current.slice(-10), persona);
         setTurns((t) => [...t, { role: "assistant", content: res.reply, data: res }]);
         historyRef.current.push({ role: "user", content: message.trim() });
         historyRef.current.push({ role: "assistant", content: res.reply });
