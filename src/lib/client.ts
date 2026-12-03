@@ -375,3 +375,4 @@ export const fetchCalendar = () => get<{ periods: CalendarPeriod[] }>("/api/cale
 export const parseCalendar = (input: { text?: string; image?: string }) => post<{ periods: CalendarPeriod[] }>("/api/calendar/parse", input);
 export const saveCalendarPeriod = (p: CalendarPeriod) => post<{ periods: CalendarPeriod[] }>("/api/calendar", p);
 export const saveCalendarPeriods = (periods: CalendarPeriod[]) => post<{ periods: CalendarPeriod[] }>("/api/calendar", { periods });
+export const deleteCalendarPeriod = (id: string) => api(`/api/calendar/${id}`, { method: "DELETE" });

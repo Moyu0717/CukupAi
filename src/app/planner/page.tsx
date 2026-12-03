@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Card, BottomNav, PreviewBanner, Hero, rm, Loading, ErrorNote } from "@/components/ui";
+import { Card, BottomNav, PreviewBanner, Hero, rm, Loading, ErrorNote, Button } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
 import { useApp } from "@/lib/app-shell";
 import {
@@ -13,8 +13,13 @@ import {
   addPerson,
   updatePerson,
   deletePerson,
+  fetchCalendar,
+  parseCalendar,
+  saveCalendarPeriods,
+  deleteCalendarPeriod,
   type EventItem,
   type Person,
+  type CalendarPeriod,
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
 import { todayMY } from "@/lib/time";
@@ -89,6 +94,14 @@ function PlannerInner() {
   }, [tabParam]);
   const [events, setEvents] = useState<EventItem[] | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
+  const [periods, setPeriods] = useState<CalendarPeriod[] | null>(null);
+  const [calText, setCalText] = useState("");
+  const [calParsed, setCalParsed] = useState<CalendarPeriod[] | null>(null);
+  const [calBusy, setCalBusy] = useState(false);
+  const [hol, setHol] = useState({ name: "", date: "" });
+  const [holErr, setHolErr] = useState("");
+  const [holBusy, setHolBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [busyPastId, setBusyPastId] = useState<string | null>(null);
 
@@ -102,8 +115,8 @@ function PlannerInner() {
   const [sheetErr, setSheetErr] = useState("");
   const [savingItem, setSavingItem] = useState(false);
 
-  // delete confirm sheet
-  const [deleting, setDeleting] = useState<{ kind: ItemKind; id: string; name: string } | null>(null);
+  // delete confirm sheet — covers my-items and calendar periods
+  const [deleting, setDeleting] = useState<{ kind: ItemKind | "period"; id: string; name: string } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   // "Didn't happen" confirm for an overdue plan
   const [cancellingPast, setCancellingPast] = useState<EventItem | null>(null);
@@ -124,11 +137,15 @@ function PlannerInner() {
             next: previewState().birthdays[0]?.date ?? todayMY(),
           },
         ]);
+        setPeriods(
+          previewState().holidays.map((h): CalendarPeriod => ({ kind: "holiday", label: h.name, start_date: h.date, end_date: h.date })),
+        );
         return;
       }
-      const [ev, pe] = await Promise.all([fetchEvents(), fetchPeople()]);
+      const [ev, pe, cal] = await Promise.all([fetchEvents(), fetchPeople(), fetchCalendar()]);
       setEvents(ev.events);
       setPeople(pe.people);
+      setPeriods(cal.periods);
     } catch (err) {
       const e = err as Error & { status?: number };
       if (e.status === 401) {
@@ -292,7 +309,8 @@ function PlannerInner() {
     setDeleteBusy(true);
     try {
       if (deleting.kind === "once") await patchEvent(deleting.id, { status: "cancelled" });
-      else await deletePerson(deleting.id);
+      else if (deleting.kind === "yearly") await deletePerson(deleting.id);
+      else await deleteCalendarPeriod(deleting.id);
       setDeleting(null);
       closeSheet();
       await runAfterChange();
@@ -306,6 +324,87 @@ function PlannerInner() {
   const askDelete = (kind: ItemKind, id: string, label: string) => {
     setSheetErr("");
     setDeleting({ kind, id, name: label });
+  };
+
+  // ── Calendar tab actions ─────────────────────────────────────────
+  const readCalText = async () => {
+    setCalBusy(true);
+    setError("");
+    try {
+      const r = await parseCalendar({ text: calText });
+      setCalParsed(r.periods);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read the calendar.");
+    } finally {
+      setCalBusy(false);
+    }
+  };
+
+  const onCalPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setCalBusy(true);
+    setError("");
+    try {
+      const image = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Could not read the photo."));
+        reader.readAsDataURL(file);
+      });
+      const r = await parseCalendar({ image });
+      setCalParsed(r.periods);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read the calendar.");
+    } finally {
+      setCalBusy(false);
+    }
+  };
+
+  const saveParsed = async () => {
+    if (!calParsed) return;
+    setCalBusy(true);
+    setError("");
+    try {
+      if (previewMode) {
+        setPeriods((prev) => [...(prev ?? []), ...calParsed]);
+      } else {
+        await saveCalendarPeriods(calParsed);
+      }
+      setCalParsed(null);
+      setCalText("");
+      await runAfterChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the dates.");
+    } finally {
+      setCalBusy(false);
+    }
+  };
+
+  const addHoliday = async () => {
+    const date = toIsoDate(hol.date);
+    if (!date) {
+      setHolErr(malay ? "Sila masukkan tarikh sebenar, cth 25/12/2026." : "Please enter a real date, e.g. 25/12/2026.");
+      return;
+    }
+    setHolBusy(true);
+    setHolErr("");
+    setError("");
+    const entry: CalendarPeriod = { kind: "holiday", label: hol.name.trim() || "Holiday", start_date: date, end_date: date };
+    try {
+      if (previewMode) {
+        setPeriods((prev) => [...(prev ?? []), entry]);
+      } else {
+        await saveCalendarPeriods([entry]);
+      }
+      setHol({ name: "", date: "" });
+      await runAfterChange();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the holiday.");
+    } finally {
+      setHolBusy(false);
+    }
   };
 
   const tileBg = { plan: "bg-butter", birthday: "bg-peach", holiday: "bg-leaf" };
@@ -464,9 +563,94 @@ function PlannerInner() {
           )}
 
           {tab === "calendar" && (
-            <div className="relative z-10">
-              <SemesterCard previewMode={previewMode} today={today} />
-            </div>
+            <>
+              <Card className="space-y-2 p-4">
+                <p className="text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">
+                  {malay ? "Kalendar akademik anda" : "Your academic calendar"}
+                </p>
+                {(periods ?? []).map((p) => (
+                  <div key={p.id ?? `${p.kind}-${p.start_date}`} className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate text-[15px] text-ink">
+                      {p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label}: {fmtShort(p.start_date)} – {fmtShort(p.end_date)}
+                    </p>
+                    {p.id && (
+                      <button
+                        onClick={() => setDeleting({ kind: "period", id: p.id!, name: p.label })}
+                        aria-label={malay ? `Buang ${p.label}` : `Delete ${p.label}`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-ink-soft transition-colors hover:bg-sand/60 hover:text-risk"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+
+                <textarea
+                  value={calText}
+                  onChange={(e) => setCalText(e.target.value)}
+                  rows={4}
+                  placeholder={malay ? "Tampal kalendar akademik anda di sini…" : "Paste your academic calendar here…"}
+                  className="mt-2 w-full rounded-xl border border-line bg-cream/60 p-3 text-[14px] text-ink outline-none placeholder:text-ink-soft focus:border-forest focus:ring-2 focus:ring-forest/20"
+                />
+                <Button variant="ghost" disabled={calBusy || calText.length < 20} onClick={() => void readCalText()}>
+                  {calBusy ? (malay ? "Membaca…" : "Reading…") : malay ? "Baca untuk saya" : "Read it for me"}
+                </Button>
+                <Button variant="ghost" disabled={calBusy} onClick={() => fileRef.current?.click()}>
+                  {malay ? "Baca dari foto" : "Read from a photo"}
+                </Button>
+                <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void onCalPhoto(e)} />
+
+                {calParsed && (
+                  <div className="mt-2 rounded-[14px] bg-cream/70 p-3">
+                    <ul className="space-y-1.5">
+                      {calParsed.map((p, i) => (
+                        <li key={i} className="text-[13px] text-ink">
+                          {p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label}: {fmtShort(p.start_date)} – {fmtShort(p.end_date)}
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      className="mt-3 w-full"
+                      disabled={calBusy || calParsed.length === 0}
+                      onClick={() => void saveParsed()}
+                    >
+                      {calBusy
+                        ? malay ? "Menyimpan…" : "Saving…"
+                        : malay ? `Simpan ${calParsed.length} tempoh` : `Save ${calParsed.length} periods`}
+                    </Button>
+                  </div>
+                )}
+              </Card>
+
+              <Card className="space-y-2 p-4">
+                <p className="text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">
+                  {malay ? "Cuti negeri" : "State holidays"}
+                </p>
+                {(state?.holidays ?? []).slice(0, 8).map((h) => (
+                  <p key={`${h.date}-${h.name}`} className="text-[15px] text-ink">
+                    {fmtShort(h.date)}  {h.name}
+                  </p>
+                ))}
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={hol.date}
+                    onChange={(e) => { setHol({ ...hol, date: e.target.value }); setHolErr(""); }}
+                    placeholder={malay ? "Tarikh, cth 25/12/2026" : "Date (e.g. 25/12/2026)"}
+                    className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                  />
+                  <input
+                    value={hol.name}
+                    onChange={(e) => setHol({ ...hol, name: e.target.value })}
+                    placeholder={malay ? "Nama cuti" : "Holiday name"}
+                    className="w-full rounded-xl border border-line bg-cream/60 px-4 py-3 text-[14.5px] focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/20"
+                  />
+                </div>
+                {holErr && <p className="text-[12.5px] text-risk">{holErr}</p>}
+                <Button variant="ghost" disabled={holBusy} onClick={() => void addHoliday()}>
+                  {holBusy ? (malay ? "Menyimpan…" : "Saving…") : malay ? "Tambah cuti" : "Add holiday"}
+                </Button>
+              </Card>
+            </>
           )}
 
           {tab === "mine" && (
