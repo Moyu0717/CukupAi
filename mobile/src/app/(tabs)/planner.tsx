@@ -301,7 +301,7 @@ export default function Planner() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 140 }} keyboardShouldPersistTaps="handled">
         <View style={{ paddingHorizontal: 20 }}>
           <PageHeader title={tr.planner} subtitle={tr.plannerSub} image={require("../../../assets/cukup/planner-calendar.webp")} />
         </View>

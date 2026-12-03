@@ -24,7 +24,7 @@ export default function WhatIfScreen() {
   }, [tabParam]);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <View style={{ paddingHorizontal: 20 }}>
           <PageHeader title={tr.whatIf} subtitle={tr.wiSub} image={require("../../../assets/cukup/whatif-paths.webp")} />
         </View>

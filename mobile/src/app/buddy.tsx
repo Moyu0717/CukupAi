@@ -39,7 +39,7 @@ export default function BuddyScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Pressable
             onPress={leave}

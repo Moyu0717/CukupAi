@@ -6,7 +6,7 @@ import { C, shadow } from "@/lib/theme";
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.cream }} edges={["top"]}>
-      {scroll ? <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 14 }}>{children}</ScrollView> : children}
+      {scroll ? <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 14 }} keyboardShouldPersistTaps="handled">{children}</ScrollView> : children}
     </SafeAreaView>
   );
 }

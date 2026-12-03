@@ -121,7 +121,7 @@ export default function Milo() {
               const budget = a.args.budget_sen != null ? `RM ${(Number(a.args.budget_sen) / 100).toFixed(2)}` : null;
               return [name, yearly, budget].filter((r): r is string => r != null).map((text, i) => ({ k: ["name", "yearly", "budget"][i], text }));
             })()
-          : Object.entries(a.args).filter(([k, v]) => v != null && !k.endsWith("_id") && k !== "relation").map(([k, v]) => ({ k, text: `${k}: ${String(v)}` }));
+          : Object.entries(a.args).filter(([k, v]) => v != null && !k.endsWith("_id") && k !== "relation").map(([k, v]) => ({ k, text: k === "description" || k === "label" ? String(v) : `${k}: ${String(v)}` }));
         return (
           <Card key={a.id} style={{ width: "85%" }}>
             <Pill tone={a.possible_duplicate ? "warn" : "sage"}>{a.possible_duplicate ? tr.possibleDup : titleKey ? tr[titleKey] : tr.actOther}</Pill>
@@ -164,7 +164,7 @@ export default function Milo() {
             <Text style={{ fontSize: 20, color: C.ink }}>✎</Text>
           </Pressable>
         </View>
-        <FlatList ref={listRef} data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })} />
+        <FlatList ref={listRef} data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })} />
         <View style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderColor: C.line }}>
           <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? tr.thinking(buddy.name) : tr.chatPh} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
           {text.trim() ? (

@@ -43,7 +43,7 @@ export default function Home() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ padding: 0, paddingBottom: 140 }} refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
+      <ScrollView contentContainerStyle={{ padding: 0, paddingBottom: 140 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingTop: 8 }}>
           <Pressable
             onPress={() => router.push("/settings")}

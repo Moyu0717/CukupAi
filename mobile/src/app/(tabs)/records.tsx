@@ -340,7 +340,7 @@ export default function Records() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <View style={{ paddingHorizontal: 20 }}>
           <PageHeader title={tr.records} subtitle={tr.recordsSub(rm(weekSpent))} image={require("../../../assets/cukup/records-wallet.webp")} />
         </View>
