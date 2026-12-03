@@ -11,9 +11,9 @@ import { useApp } from "@/lib/app-shell";
 
 function greeting(): string {
   const h = new Date().getHours();
-  if (h < 12) return "Good Morning";
-  if (h < 18) return "Good Afternoon";
-  return "Good Evening";
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
 }
 
 const STATE_NAMES: Record<string, string> = {
@@ -132,7 +132,7 @@ export default function HomePage() {
 
         {/* ── Greeting ── */}
         <div className="px-5 mt-5">
-          <h1 className="text-[32px] leading-[1.15] font-extrabold tracking-tight text-ink">
+          <h1 className="font-sans text-[32px] leading-[37px] font-extrabold tracking-tight text-ink">
             {greetingWord},<br />
             {name}
           </h1>
@@ -143,21 +143,27 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* ── Illustration ── */}
-        <img
-          src="/assets/cukup/home-balcony.webp"
-          alt=""
-          aria-hidden
-          className="mx-auto mt-2 w-[94%] max-w-[380px] mix-blend-multiply"
-          style={{
-            WebkitMaskImage: "radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%)",
-            maskImage: "radial-gradient(ellipse 72% 70% at 50% 50%, #000 62%, transparent 100%)",
-          }}
-        />
+        {/* ── Illustration, faded into the page colour like the mobile app ── */}
+        <div className="relative mx-auto mt-2 w-[94%] max-w-[380px]" style={{ aspectRatio: "4 / 3" }}>
+          <img
+            src="/assets/cukup/home-balcony.webp"
+            alt=""
+            aria-hidden
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(ellipse 50% 50% at 50% 50%, transparent 0%, transparent 50%, rgba(247,241,231,0.75) 82%, #F7F1E7 100%)",
+            }}
+          />
+        </div>
 
         {/* ── Glass budget bar, overlapping the illustration ── */}
         {tb && (
-          <div className="glass relative -mt-24 mx-4 rounded-3xl px-[18px] pt-3.5 pb-4">
+          <div className="glass relative -mt-[86px] mx-4 rounded-3xl px-[18px] pt-3.5 pb-4">
             <div className="flex items-center justify-between">
               <p className="text-[10.5px] font-bold tracking-[.08em] text-ink-soft">TODAY&apos;S BUDGET</p>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_PILL[tb.status].cls}`}>

@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button, Hero } from "@/components/ui";
+import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { PageHeader } from "@/components/PageHeader";
 import { EmptyLeaves } from "@/components/illustrations";
 import { CloseIcon, CheckIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
@@ -480,23 +481,13 @@ function RecordsInner() {
   return (
     <div className="paper-texture min-h-dvh pb-28">
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-[26px] font-semibold text-ink">{malay ? "Rekod" : "Records"}</h1>
-            <p className="mt-0.5 text-[13px] text-ink-soft">
-              {malay ? `Minggu ini anda belanjakan ${rm(weekSpent)}.` : `This week you spent ${rm(weekSpent)}.`}
-            </p>
-          </div>
-        </div>
-
-        <Hero
+        <PageHeader
+          title={malay ? "Rekod" : "Records"}
+          subtitle={malay ? `Minggu ini anda belanjakan ${rm(weekSpent)}.` : `This week you spent ${rm(weekSpent)}.`}
           src="/assets/cukup/records-wallet.webp"
           alt="Open journal with sage wallet, coins and receipts"
-          height={180}
-          tint="#ECDDC7"
-          position="center 60%"
         />
-        {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
+        {previewMode && <div className="relative z-10 mt-4"><PreviewBanner /></div>}
 
         <div className="relative z-10 -mt-4 flex rounded-xl bg-card p-1 shadow-lift">
           {([

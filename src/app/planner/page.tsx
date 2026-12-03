@@ -2,7 +2,8 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Card, BottomNav, PreviewBanner, Hero, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { Card, BottomNav, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
+import { PageHeader } from "@/components/PageHeader";
 import { EmptyLeaves } from "@/components/illustrations";
 import { useApp } from "@/lib/app-shell";
 import {
@@ -23,7 +24,6 @@ import {
 } from "@/lib/client";
 import { previewState } from "@/lib/preview";
 import { todayMY } from "@/lib/time";
-import SemesterCard from "@/components/SemesterCard";
 
 // useSearchParams needs a Suspense boundary during prerendering
 export default function PlannerPage() {
@@ -40,6 +40,8 @@ const fmtShort = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });
 const fmtDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });
+const toUTC = (d: string) => new Date(`${d}T00:00:00Z`).getTime();
+const daysBetween = (a: string, b: string) => Math.round((toUTC(b) - toUTC(a)) / 86400000);
 const num = (raw: string) => Number(raw.replace(/[\s,]/g, ""));
 
 // Accepts "YYYY-M-D", "D/M/YYYY", "D-M-YYYY"; pads to ISO "YYYY-MM-DD", null if not a real date.
@@ -174,6 +176,34 @@ function PlannerInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [events, today],
   );
+
+  // ── Mobile-style semester card (Upcoming tab): current period + timeline bar ──
+  const currentPeriod = useMemo(() => {
+    const sorted = [...(periods ?? [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
+    return sorted.find((p) => p.start_date <= today && p.end_date >= today) ?? sorted.find((p) => p.start_date > today) ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periods, today]);
+  const nextBreak = useMemo(
+    () => (periods ?? []).filter((p) => p.kind === "break" && p.start_date >= today).sort((a, b) => a.start_date.localeCompare(b.start_date))[0] ?? null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [periods, today],
+  );
+  // Timeline window: today-30 .. today+70 (101 days), drawn with UTC date math so no timezone shift.
+  const winFrom = new Date(toUTC(today) - 30 * 86400000).toISOString().slice(0, 10);
+  const winTo = new Date(toUTC(today) + 70 * 86400000).toISOString().slice(0, 10);
+  const timelineBars = useMemo(() => {
+    const colors: Record<CalendarPeriod["kind"], string> = { term: "#5C7550", break: "#F5D27A", exam: "#D9822B", holiday: "#A8BE97" };
+    return (periods ?? [])
+      .filter((p) => p.start_date <= winTo && p.end_date >= winFrom)
+      .map((p) => {
+        const start = p.start_date < winFrom ? winFrom : p.start_date;
+        const end = p.end_date > winTo ? winTo : p.end_date;
+        const from = Math.max(0, daysBetween(winFrom, start));
+        const len = Math.max(1, daysBetween(start, end) + 1);
+        return { key: p.id ?? `${p.kind}${p.start_date}`, color: colors[p.kind], left: (from / 101) * 100, width: (len / 101) * 100 };
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periods, winFrom, winTo]);
 
   if (events === null || people === null)
     return error ? (
@@ -430,22 +460,17 @@ function PlannerInner() {
   return (
     <div className="paper-texture min-h-dvh pb-28">
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-[26px] font-semibold text-ink">{malay ? "Perancang" : "Planner"}</h1>
-            <p className="mt-0.5 text-[13px] text-ink-soft">{malay ? "Rancang perbelanjaan yang akan datang." : "Plan your upcoming expenses."}</p>
-          </div>
-        </div>
-
-        <Hero
+        <PageHeader
+          title={malay ? "Perancang" : "Planner"}
+          subtitle={
+            malay
+              ? "Rancangan, hari jadi, cuti dan semester anda, semua dikira dalam talian hayat."
+              : "Plans, birthdays, holidays and your semester, all counted in your lifeline."
+          }
           src="/assets/cukup/planner-calendar.webp"
           alt="Miniature calendar, sage backpack and desk plants"
-          height={195}
-          tint="#E4D0B0"
-          position="center 62%"
-          priority
         />
-        {previewMode && <div className="-mt-4 relative z-10"><PreviewBanner /></div>}
+        {previewMode && <div className="relative z-10 mt-4"><PreviewBanner /></div>}
 
         {/* Upcoming / Calendar / My items toggle */}
         <div className="relative z-10 -mt-5 flex rounded-full bg-card p-1 shadow-lift">
@@ -499,8 +524,42 @@ function PlannerInner() {
                 </div>
               )}
 
-              <div className="relative z-10">
-                <SemesterCard previewMode={previewMode} today={today} />
+              <div className="relative z-10 rounded-[20px] bg-leaf p-3.5">
+                {currentPeriod ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="min-w-0 flex-1 truncate text-[14.5px] font-bold text-ink">
+                        {malay
+                          ? `${currentPeriod.label ?? currentPeriod.kind} tamat ${fmtDay(currentPeriod.end_date)}`
+                          : `${currentPeriod.label ?? currentPeriod.kind} ends ${fmtDay(currentPeriod.end_date)}`}
+                      </p>
+                      {nextBreak && (
+                        <p className="shrink-0 text-[11.5px] text-forest-deep">
+                          {malay ? `Cuti dari ${fmtDay(nextBreak.start_date)}` : `Break from ${fmtDay(nextBreak.start_date)}`}
+                        </p>
+                      )}
+                    </div>
+                    <div className="relative mt-2.5 h-[10px] rounded-[5px] bg-[rgba(34,39,31,0.1)]">
+                      {timelineBars.map((b) => (
+                        <div
+                          key={b.key}
+                          aria-hidden
+                          className="absolute top-0 h-[10px] rounded-[5px]"
+                          style={{ backgroundColor: b.color, left: `${b.left}%`, width: `${b.width}%` }}
+                        />
+                      ))}
+                      <div
+                        aria-hidden
+                        className="absolute top-[-4px] h-[18px] w-[4px] rounded-[2px] bg-night"
+                        style={{ left: `${(30 / 101) * 100}%` }}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <button onClick={() => setTab("calendar")} className="text-left text-[13px] leading-[18px] text-ink-soft">
+                    {malay ? "Tambah tarikh semester supaya bajet tahu bila perbelanjaan berubah." : "Add your semester dates so your budget knows when spending changes."}
+                  </button>
+                )}
               </div>
 
               <p className="pt-1 text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">{malay ? "Akan Datang" : "Coming up"}</p>
@@ -566,7 +625,7 @@ function PlannerInner() {
             <>
               <Card className="space-y-2 p-4">
                 <p className="text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">
-                  {malay ? "Kalendar akademik anda" : "Your academic calendar"}
+                  {malay ? "Kalendar akademik" : "Academic calendar"}
                 </p>
                 {(periods ?? []).map((p) => (
                   <div key={p.id ?? `${p.kind}-${p.start_date}`} className="flex items-center gap-2">
@@ -624,7 +683,7 @@ function PlannerInner() {
 
               <Card className="space-y-2 p-4">
                 <p className="text-[11.5px] font-bold uppercase tracking-wide text-ink-soft">
-                  {malay ? "Cuti negeri" : "State holidays"}
+                  {malay ? "Cuti umum (negeri anda)" : "Public holidays (your state)"}
                 </p>
                 {(state?.holidays ?? []).slice(0, 8).map((h) => (
                   <p key={`${h.date}-${h.name}`} className="text-[15px] text-ink">

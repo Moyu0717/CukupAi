@@ -2,9 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BottomNav, Card, Loading, rm, PreviewBanner, Hero } from "@/components/ui";
+import { BottomNav, Card, Loading, rm, PreviewBanner } from "@/components/ui";
+import { PageHeader } from "@/components/PageHeader";
 import { BalanceAreaChart, EmptyLeaves } from "@/components/illustrations";
-import { CartIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import { fetchWhatIf, fetchRewind, type WhatIfResponse, type Rewind, type Transaction } from "@/lib/client";
 import { previewWhatIf } from "@/lib/preview";
@@ -55,15 +55,11 @@ function WhatIfInner() {
   return (
     <div className="paper-texture min-h-dvh pb-28">
       <div className="mx-auto max-w-md px-5 pt-safe pt-4">
-        <h1 className="text-[26px] font-semibold text-ink">{malay ? "Bagaimana jika" : "What-if"}</h1>
-        <p className="mt-0.5 text-[13px] text-ink-soft">{malay ? "Cuba dulu sebelum berbelanja. Tiada apa-apa disimpan." : "Try it before you spend it. Nothing is saved."}</p>
-
-        <Hero
+        <PageHeader
+          title={malay ? "Bagaimana jika" : "What-if"}
+          subtitle={malay ? "Cuba dulu sebelum berbelanja. Tiada apa-apa disimpan." : "Try it before you spend it. Nothing is saved."}
           src="/assets/cukup/whatif-paths.webp"
           alt="Two branching paths with wooden signs: one smooth, one rocky"
-          height={185}
-          tint="#F8ECDD"
-          position="center 60%"
         />
         <PreviewBanner />
 
@@ -139,38 +135,38 @@ function Future() {
 
   return (
     <>
-      <Card className="p-4">
+      <div className="glass rounded-[22px] p-3.5">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sand text-warn" aria-hidden>
-            <CartIcon size={20} />
+          <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-butter text-[18px]" aria-hidden>
+            🛍
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-medium text-ink-soft">{malay ? "Bagaimana jika saya beli ini hari ini?" : "What if I buy this today?"}</p>
-            <div className="mt-0.5 flex items-baseline gap-2">
-              <span className="text-[15px] font-semibold text-ink">RM</span>
+            <p className="text-[12px] text-ink-soft">{malay ? "Bagaimana jika saya beli ini hari ini?" : "What if I buy this today?"}</p>
+            <div className="flex items-center">
+              <span className="mr-1.5 text-[16px] font-bold text-ink">RM</span>
               <input
                 inputMode="decimal"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="w-36 border-b-2 border-line bg-transparent pb-0.5 text-[26px] font-semibold text-ink focus:border-forest focus:outline-none"
+                className="w-full border-0 bg-transparent p-0 text-[26px] font-extrabold text-ink outline-none"
               />
             </div>
           </div>
         </div>
-        <div className="mt-3 flex gap-1.5">
+        <div className="mt-2.5 flex flex-wrap gap-2">
           {QUICK.map((q) => (
             <button
               key={q}
               onClick={() => setAmount(String(q))}
-              className={`rounded-full px-3 py-1.5 text-[11.5px] font-semibold transition-all ${
-                parsed === q ? "bg-forest text-white" : "bg-sand text-ink-soft hover:text-ink"
+              className={`flex h-8 items-center justify-center rounded-full px-3.5 text-[13px] font-semibold transition-all ${
+                parsed === q ? "bg-night text-white" : "bg-card text-ink hover:opacity-80"
               }`}
             >
               RM{q}
             </button>
           ))}
         </div>
-      </Card>
+      </div>
 
       {hasReceivables && (
         <label className="flex cursor-pointer items-center gap-2.5 px-1">
