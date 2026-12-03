@@ -1,8 +1,8 @@
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Switch, View, Pressable, Text } from "react-native";
-import { Body, Button, Card, Label, Screen } from "@/components/ui";
+import { Switch, View, Pressable, Text, TextInput } from "react-native";
+import { Body, Button, Card, Label, Screen, s } from "@/components/ui";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
 import { useBuddy } from "@/lib/buddy";
 import { useSession } from "@/lib/session";
@@ -27,6 +27,34 @@ function Row({ label, hint, value, onChange }: { label: string; hint: string; va
   );
 }
 
+// same list and look as onboarding
+const STATES: [string, string][] = [
+  ["JHR", "Johor"], ["KDH", "Kedah"], ["KTN", "Kelantan"], ["KUL", "Kuala Lumpur"], ["LBN", "Labuan"], ["MLK", "Melaka"],
+  ["NSN", "Negeri Sembilan"], ["PHG", "Pahang"], ["PNG", "Penang"], ["PRK", "Perak"], ["PLS", "Perlis"], ["PJY", "Putrajaya"],
+  ["SBH", "Sabah"], ["SWK", "Sarawak"], ["SGR", "Selangor"], ["TRG", "Terengganu"],
+];
+
+// accepts "YYYY-M-D", "D/M/YYYY", "D-M-YYYY"; returns "YYYY-MM-DD" or null
+function toIsoDate(input: string): string | null {
+  const p = input.trim().replace(/-/g, "/").split("/").map((x) => x.trim());
+  if (p.length !== 3 || p.some((x) => !/^\d{1,4}$/.test(x))) return null;
+  const n = p.map(Number);
+  let y: number, m: number, d: number;
+  if (p[0].length === 4) [y, m, d] = n;
+  else if (p[2].length === 4) [d, m, y] = n;
+  else return null;
+  if (y < 1000 || m < 1 || m > 12 || d < 1) return null;
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== m - 1 || utc.getUTCDate() !== d) return null;
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+const isoToDisplay = (iso: string | null) => {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  return `${Number(d)}/${Number(m)}/${y}`;
+};
+
 export default function Settings() {
   const { session, state, setState } = useSession();
   const { buddy } = useBuddy();
@@ -36,6 +64,23 @@ export default function Settings() {
   const [access, setAccess] = useState<"unknown" | "authorized" | "denied">("unknown");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const p = state?.profile;
+  const [money, setMoney] = useState({ balance: "", daily: "", date: "", income: "", cadence: "monthly" as "monthly" | "semester", stateCode: "MLK" });
+  const [savingMoney, setSavingMoney] = useState(false);
+  const [moneyMsg, setMoneyMsg] = useState<string | null>(null);
+
+  // pre-fill (and re-sync) the form whenever the server profile changes
+  useEffect(() => {
+    if (!p) return;
+    setMoney({
+      balance: String(p.balance),
+      daily: String(p.daily_essential),
+      date: isoToDisplay(p.next_income_date),
+      income: p.next_income === null || p.next_income === undefined ? "" : String(p.next_income),
+      cadence: p.income_cadence === "semester" ? "semester" : "monthly",
+      stateCode: p.state_code ?? "MLK",
+    });
+  }, [p?.balance, p?.daily_essential, p?.next_income_date, p?.next_income, p?.income_cadence, p?.state_code]);
 
   async function onDelete() {
     // irreversible server-side wipe: require a second tap before it happens
@@ -66,6 +111,50 @@ export default function Settings() {
     void listenerStatus().then(setAccess);
   }, []);
 
+  async function saveMoney() {
+    if (!p) return;
+    const balance = money.balance.trim() ? Number(money.balance) : p.balance;
+    const daily = money.daily.trim() ? Number(money.daily) : p.daily_essential;
+    const income = money.income.trim() ? Number(money.income) : p.next_income ?? 0;
+    if (![balance, daily, income].every((n) => Number.isFinite(n) && n >= 0)) {
+      setMoneyMsg(tr.badNumber);
+      return;
+    }
+    const dateErr = money.date.trim() && !toIsoDate(money.date);
+    if (dateErr) {
+      setMoneyMsg(tr.badDate);
+      return;
+    }
+    setSavingMoney(true);
+    setMoneyMsg(null);
+    try {
+      const updates: Parameters<typeof api.updateProfile>[0] = {};
+      if (money.daily.trim() && daily !== p.daily_essential) updates.daily_essential = daily;
+      const iso = money.date.trim() ? toIsoDate(money.date) : null;
+      if ((iso ?? null) !== (p.next_income_date ?? null)) updates.next_income_date = iso;
+      if (money.income.trim() && income !== (p.next_income ?? null)) updates.next_income = income;
+      if (money.cadence !== p.income_cadence) updates.income_cadence = money.cadence;
+      if (money.stateCode !== p.state_code) updates.state_code = money.stateCode;
+      let result = Object.keys(updates).length ? await api.updateProfile(updates) : await api.state();
+      if (money.balance.trim() && balance !== p.balance) {
+        const diff = balance - p.balance;
+        // date the correction yesterday (UTC, never phone-local) so it doesn't count as today's spending
+        const y = new Date(`${state!.today}T00:00:00Z`);
+        y.setUTCDate(y.getUTCDate() - 1);
+        const yesterday = `${String(y.getUTCFullYear()).padStart(4, "0")}-${String(y.getUTCMonth() + 1).padStart(2, "0")}-${String(y.getUTCDate()).padStart(2, "0")}`;
+        await api.addTransaction({ type: diff > 0 ? "income" : "expense", amount: Math.abs(diff), category: "other", note: "Balance correction", force: true, occurred_on: yesterday });
+        result = await api.state();
+      }
+      setState(result);
+      setMoneyMsg(tr.saved);
+      setTimeout(() => setMoneyMsg(null), 3000);
+    } catch (e) {
+      setMoneyMsg((e as Error).message || "Could not save. Try again.");
+    } finally {
+      setSavingMoney(false);
+    }
+  }
+
   async function toggleOngoing(v: boolean) {
     setOngoing(v);
     await setSetting("ongoingNotification", v);
@@ -82,6 +171,58 @@ export default function Settings() {
 
   return (
     <Screen>
+      {p && (
+        <Card>
+          <Label>{tr.myMoney}</Label>
+          <Label>{tr.balanceNow}</Label>
+          <TextInput
+            style={s.input}
+            keyboardType="decimal-pad"
+            value={money.balance}
+            onChangeText={(v) => setMoney({ ...money, balance: v })}
+          />
+          <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.balanceHint}</Text>
+          <Label>{tr.dailyUsual}</Label>
+          <TextInput
+            style={s.input}
+            keyboardType="decimal-pad"
+            value={money.daily}
+            onChangeText={(v) => setMoney({ ...money, daily: v })}
+          />
+          <Label>{tr.nextIncomeDate}</Label>
+          <TextInput
+            style={s.input}
+            keyboardType="default"
+            placeholder="D/M/YYYY"
+            value={money.date}
+            onChangeText={(v) => setMoney({ ...money, date: v })}
+          />
+          <Label>{tr.nextIncomeAmount}</Label>
+          <TextInput
+            style={s.input}
+            keyboardType="decimal-pad"
+            value={money.income}
+            onChangeText={(v) => setMoney({ ...money, income: v })}
+          />
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {([["monthly", tr.incomeMonthly], ["semester", tr.incomeSemester]] as const).map(([k, name]) => (
+              <Pressable key={k} onPress={() => setMoney({ ...money, cadence: k })} style={{ flex: 1, padding: 8, borderRadius: 12, alignItems: "center", backgroundColor: money.cadence === k ? C.forest : C.sand }}>
+                <Text style={{ color: money.cadence === k ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Label>{tr.stateLabel}</Label>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {STATES.map(([code, name]) => (
+              <Pressable key={code} onPress={() => setMoney({ ...money, stateCode: code })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: money.stateCode === code ? C.forest : C.sand }}>
+                <Text style={{ color: money.stateCode === code ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {moneyMsg && <Body soft>{moneyMsg}</Body>}
+          <Button title={tr.saveChanges} onPress={saveMoney} disabled={savingMoney} />
+        </Card>
+      )}
       <Card>
         <Pressable
           onPress={() => router.push("/buddy")}

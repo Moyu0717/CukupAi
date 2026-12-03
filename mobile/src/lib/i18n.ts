@@ -71,6 +71,12 @@ const en = {
   addItem: "+ Add item", editItem: "Edit item", saveItem: "Save", deleteItem: "Delete this item",
   noItems: "Nothing here yet. Add a plan, a birthday or anything you want to save for.",
   badDayMonth: "Please enter a real day and month, e.g. 5/3.",
+  myMoney: "My money", balanceNow: "Money you have now (RM)",
+  balanceHint: "If this is wrong, type the real amount. We save the difference as a correction.",
+  dailyUsual: "Usual spending per day (RM)", nextIncomeDate: "Next allowance / PTPTN date",
+  nextIncomeAmount: "How much (RM, optional)", incomeMonthly: "Monthly (parents / JPA)",
+  incomeSemester: "Per semester (PTPTN)", stateLabel: "State (for public holidays)",
+  saveChanges: "Save changes", saved: "Saved.", badNumber: "Please enter a valid amount.",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -143,6 +149,12 @@ const ms: Strings = {
   addItem: "+ Tambah item", editItem: "Ubah item", saveItem: "Simpan", deleteItem: "Padam item ini",
   noItems: "Belum ada apa-apa. Tambah rancangan, hari jadi atau apa sahaja yang anda simpan duit untuknya.",
   badDayMonth: "Sila masukkan hari dan bulan sebenar, cth. 5/3.",
+  myMoney: "Duit saya", balanceNow: "Duit yang anda ada sekarang (RM)",
+  balanceHint: "Jika salah, taip jumlah sebenar. Kami simpan bezanya sebagai pembetulan.",
+  dailyUsual: "Perbelanjaan biasa sehari (RM)", nextIncomeDate: "Tarikh elaun / PTPTN seterusnya",
+  nextIncomeAmount: "Berapa (RM, pilihan)", incomeMonthly: "Bulanan (ibu bapa / JPA)",
+  incomeSemester: "Setiap semester (PTPTN)", stateLabel: "Negeri (untuk cuti umum)",
+  saveChanges: "Simpan perubahan", saved: "Disimpan.", badNumber: "Sila masukkan jumlah yang sah.",
 };
 
 export function useT(): Strings {
