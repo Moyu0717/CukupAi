@@ -28,6 +28,8 @@ export default function BuddyScreen() {
   const [draft, setDraft] = useState<BuddySettings>(buddy);
   const [synced, setSynced] = useState(false);
 
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
+
   useEffect(() => {
     if (!synced) {
       setDraft(buddy);
@@ -40,7 +42,9 @@ export default function BuddyScreen() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 120 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Pressable
-            onPress={() => router.back()}
+            onPress={leave}
+            accessibilityLabel="Back"
+            accessibilityRole="button"
             style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
           >
             <Text style={{ fontSize: 24, color: C.ink }}>‹</Text>
@@ -118,7 +122,7 @@ export default function BuddyScreen() {
       <Pressable
         onPress={() => {
           setBuddy(draft);
-          router.back();
+          leave();
         }}
         style={{ position: "absolute", left: 20, right: 20, bottom: 24, height: 56, borderRadius: 28, backgroundColor: C.night, alignItems: "center", justifyContent: "center" }}
       >
