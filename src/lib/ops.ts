@@ -81,11 +81,42 @@ export async function recordTransaction(
 }
 
 export async function deleteTransaction(supabase: SupabaseClient, id: string): Promise<void> {
+  // the row is gone after the RPC, so read it first for restoreArrivedIncome
+  const t = check(
+    await supabase.from("transactions").select("type,amount_sen,occurred_on").eq("id", id).maybeSingle(),
+  ) as Pick<TransactionRow, "type" | "amount_sen" | "occurred_on"> | null;
+  if (!t) throw new ApiError(404, "transaction not found");
   const { error } = await supabase.rpc("delete_transaction", { p_id: id });
   if (error) rpcError(error.message);
+  await restoreArrivedIncome(supabase, t);
 }
 
-/** Partial edit of a transaction (C6b): 007's RPC reverses the old row's effect and applies the new one atomically. */
+/**
+ * Bug 3's other half: deleting a recorded income should put the "next income"
+ * projection back, or the Lifeline silently loses the future flow. Only when the
+ * profile has no next_income_date (the arrival cleared it): a date the user set
+ * themselves afterwards is left alone. The date is the day the money was
+ * expected (the income's occurred_on, capped at today — never a future date),
+ * the amount the income itself. Best effort, like clearArrivedIncome.
+ */
+async function restoreArrivedIncome(
+  supabase: SupabaseClient,
+  t: Pick<TransactionRow, "type" | "amount_sen" | "occurred_on">,
+): Promise<void> {
+  if (t.type !== "income") return;
+  const p = check(await supabase.from("profiles").select("user_id,next_income_date").maybeSingle()) as
+    | Pick<ProfileRow, "user_id" | "next_income_date">
+    | null;
+  if (!p || p.next_income_date != null) return;
+  const today = todayMY();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ next_income_date: t.occurred_on < today ? t.occurred_on : today, next_income_sen: t.amount_sen, updated_at: new Date().toISOString() })
+    .eq("user_id", p.user_id);
+  if (error) console.error("restoreArrivedIncome failed:", error.message);
+}
+
+/** Partial edit of a transaction (C6b): 008's RPC reverses the old row's effect and applies the new one atomically. */
 export async function updateTransaction(supabase: SupabaseClient, id: string, patch: TransactionPatch): Promise<TransactionRow> {
   const { data, error } = await supabase.rpc("update_transaction", {
     p_id: id,
@@ -95,9 +126,16 @@ export async function updateTransaction(supabase: SupabaseClient, id: string, pa
     p_note: patch.note,
     p_occurred_on: patch.occurred_on,
     p_event_id: patch.event_id,
+    p_clear_note: patch.clear_note === true,
+    p_clear_event: patch.clear_event === true,
   });
   if (error) rpcError(error.message);
-  return data as TransactionRow;
+  const row = data as TransactionRow;
+  // recordTransaction does this for new rows; an edit that makes the row income
+  // (or moves it onto/after the income date) must do the same or the money is
+  // counted twice: once in the balance, once as a projected future flow.
+  await clearArrivedIncome(supabase, row);
+  return row;
 }
 
 export async function createEvent(supabase: SupabaseClient, a: EventArgs): Promise<EventRow> {
