@@ -9,7 +9,7 @@ interface InstalledAppsNative {
 // Optional so Expo Go / web / an old APK without the module keep working.
 const Native = requireOptionalNativeModule<InstalledAppsNative>("InstalledApps");
 
-/** All apps with a launcher activity (label + 64px base64 PNG icon), or [] when unavailable. */
+/** All launchable apps (label + 96px base64 PNG icon), or [] when the native module is missing. */
 export async function getInstalledApps(): Promise<InstalledApp[]> {
   if (!Native) return [];
   try {
@@ -17,4 +17,9 @@ export async function getInstalledApps(): Promise<InstalledApp[]> {
   } catch {
     return [];
   }
+}
+
+/** True when the native InstalledApps module is really absent (Expo Go, web, old APK). */
+export function hasInstalledAppsModule(): boolean {
+  return Native !== undefined && Native !== null;
 }

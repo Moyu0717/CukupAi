@@ -359,6 +359,15 @@ export default function Planner() {
           )}
           {err && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
 
+          <Card style={{ borderRadius: 20 }}>
+            <MonthCalendar
+              locale={locale}
+              marks={marks}
+              value={selectedDay}
+              onSelect={(iso) => setSelectedDay((d) => (d === iso ? null : iso))}
+            />
+          </Card>
+
           <SegTabs
             tabs={[
               { key: "upcoming" as Tab, label: tr.tabUpcoming },
@@ -371,14 +380,6 @@ export default function Planner() {
 
           {tab === "upcoming" && (
             <View style={{ gap: 14 }}>
-              <Card style={{ borderRadius: 20 }}>
-                <MonthCalendar
-                  locale={locale}
-                  marks={marks}
-                  value={selectedDay}
-                  onSelect={(iso) => setSelectedDay((d) => (d === iso ? null : iso))}
-                />
-              </Card>
               {overduePlans.length > 0 && (
                 <View style={{ backgroundColor: C.warnBg, borderRadius: 18, padding: 14, gap: 8 }}>
                   <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.pastPlansTitle}</Text>

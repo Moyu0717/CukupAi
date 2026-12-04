@@ -19,6 +19,21 @@ export const FINANCE_APPS: Record<string, string> = {
   "com.bigpay": "BigPay",
 };
 
+// Keep DEFAULT_FINANCE_APPS in mobile/src/lib/notification-listener.ts in sync with this list.
+// Apps outside both fixed lists are still finance apps when their package/label looks like a
+// bank or wallet (GX Bank, AEON, Boost Bank...) — same keywords as the mobile side.
+const FINANCE_KEYWORDS = ["gxbank", "gx bank", "aeonbank", "boostbank", "bank", "ewallet", "e-wallet", "wallet", "pay"];
+
+export function looksLikeFinanceApp(pkg: string, label = ""): boolean {
+  const hay = `${pkg} ${label}`.toLowerCase();
+  return FINANCE_KEYWORDS.some((k) => hay.includes(k));
+}
+
+/** Known finance app, or one that keyword-matches (GX Bank, any bank/wallet app). */
+export function isFinanceApp(pkg: string): boolean {
+  return pkg in FINANCE_APPS || looksLikeFinanceApp(pkg);
+}
+
 export interface ParsedNotification {
   type: "expense" | "income";
   amount: number; // RM

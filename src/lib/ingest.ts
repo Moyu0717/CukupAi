@@ -4,7 +4,7 @@ import { loadProfile } from "./data";
 import { ApiError } from "./http";
 import { chat } from "./llm";
 import { describeAction } from "./milo";
-import { FINANCE_APPS, guessCategory, parseNotification, type ParsedNotification } from "./notify";
+import { FINANCE_APPS, guessCategory, isFinanceApp, parseNotification, type ParsedNotification } from "./notify";
 import { findDuplicate, recordTransaction } from "./ops";
 import { check } from "./supabase";
 import { todayMY } from "./time";
@@ -93,7 +93,7 @@ export async function ingestNotification(supabase: SupabaseClient, n: IncomingNo
     type: parsed.type,
     amount: parsed.amount,
     category: parsed.category,
-    note: parsed.merchant ?? FINANCE_APPS[n.package] ?? null,
+    note: parsed.merchant ?? FINANCE_APPS[n.package] ?? (isFinanceApp(n.package) ? n.package : null),
     occurred_on: todayMY(n.posted_at ?? new Date()),
   });
   const profile = await loadProfile(supabase);

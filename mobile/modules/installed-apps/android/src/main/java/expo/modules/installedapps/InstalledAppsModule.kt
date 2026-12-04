@@ -40,7 +40,7 @@ class InstalledAppsModule : Module() {
   }
 
   private fun iconBase64(drawable: Drawable): String {
-    val size = 64
+    val size = 96
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     drawable.setBounds(0, 0, size, size)

@@ -23,8 +23,10 @@ export async function updateTodayNotification(t: TodayBudget | undefined) {
   if (!(await getSetting("ongoingNotification"))) return clearTodayNotification();
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return;
-  const spent = t.allowance > 0 ? Math.min(1, Math.max(0, t.spent / t.allowance)) : t.left < 0 ? 1 : t.left <= 0 ? 1 : 0;
-  const bar = "▰".repeat(Math.round(spent * 12)) + "▱".repeat(12 - Math.round(spent * 12));
+  // The bar shows what is LEFT, not what was spent: a full bar = full allowance still available.
+  const fill = t.allowance > 0 ? Math.min(1, Math.max(0, t.left / t.allowance)) : 0;
+  const filled = Math.round(fill * 12);
+  const bar = "▰".repeat(filled) + "▱".repeat(12 - filled);
   await Notifications.scheduleNotificationAsync({
     identifier: ID, // same id replaces the previous one
     content: {

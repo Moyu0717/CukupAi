@@ -1,10 +1,10 @@
 import { Stack } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { FlatList, Image, ActivityIndicator, Switch, Text, TextInput, View } from "react-native";
-import { getInstalledApps, type InstalledApp } from "../../modules/installed-apps";
+import { getInstalledApps, hasInstalledAppsModule, type InstalledApp } from "../../modules/installed-apps";
 import { Body, Card, PH, Screen, s } from "@/components/ui";
 import { useT } from "@/lib/i18n";
-import { getReadApps, recentNotifications, setReadApps } from "@/lib/notification-listener";
+import { DEFAULT_FINANCE_APPS, getReadApps, looksLikeFinanceApp, recentNotifications, setReadApps } from "@/lib/notification-listener";
 import { C } from "@/lib/theme";
 
 // The user picks which apps' notifications CukupAI reads (whitelist).
@@ -17,7 +17,19 @@ export default function NotifApps() {
   const [seen, setSeen] = useState<string[]>([]);
 
   useEffect(() => {
-    void getInstalledApps().then(setInstalled);
+    void getInstalledApps().then((apps) => {
+      setInstalled(apps);
+      // Pre-tick every finance-looking app the phone really has (GX Bank, AEON...) on first
+      // run; setReadApps marks the list as edited so the keyword fallback stops widening it.
+      void getReadApps().then((pkgs) => {
+        const next = new Set(pkgs);
+        for (const a of apps) {
+          if (!next.has(a.packageName) && looksLikeFinanceApp(a.packageName, a.label)) next.add(a.packageName);
+        }
+        setRead(next);
+        void setReadApps([...next]);
+      });
+    });
     void getReadApps().then((pkgs) => setRead(new Set(pkgs)));
     void recentNotifications().then((r) => {
       // newest last: walk backwards so the most recent "not in list" wins per package
@@ -51,7 +63,9 @@ export default function NotifApps() {
     const matched = [...byPackage.values()].filter(
       (a) => !q || a.label.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q),
     );
-    return matched.sort((a, b) => Number(read.has(b.packageName)) - Number(read.has(a.packageName)));
+    return matched
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .sort((a, b) => Number(read!.has(b.packageName)) - Number(read!.has(a.packageName)));
   }, [installed, read, seen, query]);
 
   const loading = !read || !rows;
@@ -71,7 +85,7 @@ export default function NotifApps() {
       <Stack.Screen options={{ title: tr.readApps }} />
       <View style={{ flex: 1, padding: 20, paddingBottom: 40, gap: 14 }}>
         <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.searchApps} value={query} onChangeText={setQuery} />
-        {installed?.length === 0 && (
+        {!hasInstalledAppsModule() && (
           <Card>
             <Body soft>{tr.appsNeedUpdate}</Body>
           </Card>
