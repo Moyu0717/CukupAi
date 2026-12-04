@@ -21,7 +21,7 @@ export const TOOLS: ToolDef[] = [
       parameters: {
         type: "object",
         properties: {
-          type: { type: "string", enum: ["expense", "income"] },
+          type: { type: "string", enum: ["expense", "income"], description: "required. Any spending (food, transport, shopping, bills…) is \"expense\"; only money coming in (allowance, salary, refund, someone paying you back) is \"income\"." },
           amount: { type: "number", description: "Amount in RM" },
           category: { type: "string", enum: [...CATEGORIES] },
           note: { type: "string", description: "Short description, e.g. 'lunch'" },

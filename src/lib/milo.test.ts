@@ -53,6 +53,21 @@ describe("Milo proposals", () => {
     const p = propose(s, "create_receivable", { who: "Mei", amount: 30 });
     expect(runLifeline(applyToSnapshot(s, [p as never])).safe_to_spend_sen).toBe(runLifeline(s).safe_to_spend_sen);
   });
+
+  it("record_transaction defaults a missing type to expense", () => {
+    const p = propose(snap(), "record_transaction", { amount: 15, category: "food", description: "lunch" }) as {
+      tool: "record_transaction"; args: { type: string };
+    };
+    expect("ask" in p).toBe(false);
+    expect(p.args.type).toBe("expense");
+  });
+
+  it("record_transaction maps 'Income' (any case) to income", () => {
+    const p = propose(snap(), "record_transaction", { type: "Income", amount: 50, category: "other" }) as {
+      tool: "record_transaction"; args: { type: string };
+    };
+    expect(p.args.type).toBe("income");
+  });
 });
 
 describe("Milo D7 tools", () => {

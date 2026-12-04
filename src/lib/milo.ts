@@ -93,8 +93,15 @@ export function propose(s: Snapshot, name: SyncWriteTool, raw: Record<string, un
   const like = (q: string, name: string) => q && (name.includes(q) || q.includes(name));
   try {
     switch (name) {
-      case "record_transaction":
-        return { tool: name, args: transactionArgs({ ...raw, occurred_on: raw.date }) };
+      case "record_transaction": {
+        // models often omit or word type differently ("spent", "支出"); default to expense
+        const t0 = norm(raw.type);
+        const type =
+          t0 === "income" || ["earn", "earned", "received", "收入", "pendapatan"].includes(t0)
+            ? "income"
+            : "expense";
+        return { tool: name, args: transactionArgs({ ...raw, type, occurred_on: raw.date }) };
+      }
       case "create_event":
         return { tool: name, args: eventArgs(raw) };
       case "create_receivable":
