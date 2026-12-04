@@ -64,6 +64,9 @@
       ]
     ],
     "scheme": "cukupai",
+    "androidNavigationBar": {
+      "enforceContrast": false
+    },
     "experiments": {
       "typedRoutes": false
     }

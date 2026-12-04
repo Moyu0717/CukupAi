@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="signin" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="settings" options={{ headerShown: true, title: "Settings", headerStyle: { backgroundColor: C.cream } }} />
+        <Stack.Screen name="notif-apps" options={{ headerShown: true, title: "Apps to read", headerStyle: { backgroundColor: C.cream } }} />
       </Stack>
       </BuddyProvider>
     </SessionProvider>

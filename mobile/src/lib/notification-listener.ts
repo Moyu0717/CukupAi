@@ -3,15 +3,44 @@ import { AppRegistry, NativeModules, Platform } from "react-native";
 import { api } from "./supabase";
 
 // Reads bank / e-wallet notifications (Android NotificationListenerService via
-// react-native-android-notification-listener) and sends ONLY finance-app ones to /api/ingest/notification.
-// Everything else (chats, OTP apps, games) never leaves the phone.
+// react-native-android-notification-listener) and sends ONLY the apps the user
+// picked to /api/ingest/notification. Everything else (chats, OTP apps, games)
+// never leaves the phone.
 
+// Default read list; the user edits it in Settings > Notifications > Apps to read.
 // Keep in sync with FINANCE_APPS in src/lib/notify.ts (backend).
-const FINANCE_APPS = new Set([
+export const DEFAULT_FINANCE_APPS = [
   "my.com.tngdigital.ewallet", "com.maybank2u.life", "com.maybank2u.m2umobile", "com.cimb.cimbocto", "com.cimbmalaysia",
   "com.grabtaxi.passenger", "com.shopee.my", "com.shopeepay.my", "com.rhbgroup.rhbmobilebanking", "com.hongleongbank.hlbmobile",
   "com.pbebank.mpay", "com.bankislam.go", "my.com.bsn.mybsn", "com.boost.wallet", "com.bigpay",
-]);
+];
+
+const APPS_KEY = "notif:apps";
+let readApps: Set<string> = new Set(DEFAULT_FINANCE_APPS);
+let readAppsAt = 0; // when the cache was last refreshed from storage
+
+async function refreshReadApps() {
+  try {
+    const v = JSON.parse((await AsyncStorage.getItem(APPS_KEY)) ?? "null");
+    if (Array.isArray(v)) readApps = new Set(v.filter((x) => typeof x === "string"));
+  } catch {
+    // fall back to whatever we had: a broken store must not stop notifications
+  }
+  readAppsAt = Date.now();
+}
+
+/** The packages this phone sends to the backend (first call loads it from storage). */
+export async function getReadApps(): Promise<string[]> {
+  if (Date.now() - readAppsAt > 30_000) await refreshReadApps();
+  return [...readApps];
+}
+
+/** Saves the read set; the notification path picks it up on its next refresh. */
+export async function setReadApps(pkgs: string[]) {
+  readApps = new Set(pkgs);
+  readAppsAt = Date.now();
+  await AsyncStorage.setItem(APPS_KEY, JSON.stringify(pkgs));
+}
 
 const HEADLESS = "RNAndroidNotificationListenerHeadlessJs";
 const Native = NativeModules.RNAndroidNotificationListener as
@@ -63,10 +92,12 @@ async function onNotification({ notification }: { notification?: string }) {
     void logRecent("listener", "started");
   }
   const body = `${n.title ?? ""} ${n.titleBig ?? ""} ${n.text ?? ""} ${n.bigText ?? ""}`;
-  if (!n.app || (!FINANCE_APPS.has(n.app) && !RM_AMOUNT.test(body))) return;
-  if (!FINANCE_APPS.has(n.app)) {
+  if (!n.app) return;
+  if (Date.now() - readAppsAt > 30_000) await refreshReadApps();
+  if (!readApps.has(n.app)) {
+    if (!RM_AMOUNT.test(body)) return; // not a finance app and no amount: ignore silently
     void logRecent(n.app, "not in list");
-    return; // has an RM amount but not a known finance app: never send it
+    return; // has an RM amount but the user didn't pick this app: never send it
   }
   const time = Number(n.time);
   try {

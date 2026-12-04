@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import { router, Stack } from "expo-router";
+import { router, Stack, useFocusEffect } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState, Linking, Switch, View, Pressable, Text, TextInput, Alert } from "react-native";
 import { Body, Button, Card, Label, PH, Screen, s } from "@/components/ui";
@@ -12,7 +12,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { api, supabase } from "@/lib/supabase";
 import { LANGS, useT } from "@/lib/i18n";
 import { C, rm } from "@/lib/theme";
-import { listenerStatus, openListenerSettings, recentNotifications, type RecentEntry } from "@/lib/notification-listener";
+import { DEFAULT_FINANCE_APPS, getReadApps, listenerStatus, openListenerSettings, recentNotifications, type RecentEntry } from "@/lib/notification-listener";
 import { clearTodayNotification, updateTodayNotification } from "@/lib/today-notification";
 import { clearToday } from "@/lib/today-cache";
 import { refreshWidget } from "@/widget/handler";
@@ -53,6 +53,7 @@ export default function Settings() {
   const [moneyMsg, setMoneyMsg] = useState<string | null>(null);
   const [simulating, setSimulating] = useState(false);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
+  const [readCount, setReadCount] = useState<number | null>(null);
   const loadRecent = () => void recentNotifications().then(setRecent);
 
   // pre-fill (and re-sync) the form whenever the server profile changes
@@ -81,6 +82,11 @@ export default function Settings() {
   useEffect(() => {
     if (openKey === "notif") loadRecent();
   }, [openKey]);
+
+  // refresh on focus so the "Apps to read" count is right after editing it on the notif-apps screen
+  useFocusEffect(() => {
+    void getReadApps().then((pkgs) => setReadCount(pkgs.length));
+  });
 
   async function onDelete() {
     // irreversible server-side wipe: require a second tap before it happens
@@ -289,6 +295,15 @@ export default function Settings() {
             trackColor={{ true: C.sage }}
             thumbColor={(p?.auto_record_notifications ?? false) ? C.forest : undefined}
           />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Body>{tr.readApps}</Body>
+          </View>
+          <Pressable onPress={() => router.push("/notif-apps")} style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityRole="button">
+            <Text style={{ fontSize: 13, color: C.inkSoft }}>{readCount ?? DEFAULT_FINANCE_APPS.length}</Text>
+            <Text style={{ fontSize: 18, color: C.inkSoft }}>›</Text>
+          </Pressable>
         </View>
         <Button title={simulating ? tr.sending : tr.simulateBank} variant="ghost" onPress={simulate} disabled={simulating} />
         {msg && <Body soft>{msg}</Body>}

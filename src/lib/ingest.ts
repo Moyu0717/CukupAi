@@ -78,7 +78,9 @@ export async function ingestNotification(supabase: SupabaseClient, n: IncomingNo
   const rules = parseNotification(n.title, n.text);
   let parsed = rules.ok ? rules.parsed : null;
   let via: "rules" | "ai" = "rules";
-  if (!parsed && FINANCE_APPS[n.package] && !rules.ok && rules.reason !== "ignored") {
+  // The phone whitelists the package, so any app it sends is fair game for the
+  // AI fallback; only rules-labelled junk (OTP/promos) is still skipped.
+  if (!parsed && !rules.ok && rules.reason !== "ignored") {
     parsed = await llmParse(n);
     via = "ai";
   }
