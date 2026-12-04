@@ -23,9 +23,17 @@ export async function updateTodayNotification(t: TodayBudget | undefined) {
   if (!(await getSetting("ongoingNotification"))) return clearTodayNotification();
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return;
+  const spent = t.allowance > 0 ? Math.min(1, Math.max(0, t.spent / t.allowance)) : t.left < 0 ? 1 : t.left <= 0 ? 1 : 0;
+  const bar = "▰".repeat(Math.round(spent * 12)) + "▱".repeat(12 - Math.round(spent * 12));
   await Notifications.scheduleNotificationAsync({
     identifier: ID, // same id replaces the previous one
-    content: { title: t.notification.title, body: t.notification.body, sticky: true, autoDismiss: false, data: { url: "/" } },
+    content: {
+      title: `RM${t.left.toFixed(2)} / RM${t.allowance.toFixed(2)}`,
+      body: `${bar}  ${t.days_to_income}d`,
+      sticky: true,
+      autoDismiss: false,
+      data: { url: "/" },
+    },
     trigger: { channelId: CHANNEL },
   });
 }

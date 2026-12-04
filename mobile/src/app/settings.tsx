@@ -1,31 +1,20 @@
 import * as Notifications from "expo-notifications";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
-import { Switch, View, Pressable, Text, TextInput, Alert } from "react-native";
+import { AppState, Linking, Switch, View, Pressable, Text, TextInput, Alert } from "react-native";
 import { Body, Button, Card, Label, PH, Screen, s } from "@/components/ui";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
+import { DateField } from "@/components/DateField";
 import { useBuddy } from "@/lib/buddy";
 import { useSession } from "@/lib/session";
 import { getSetting, setSetting } from "@/lib/settings";
 import { api, supabase } from "@/lib/supabase";
-import { useT } from "@/lib/i18n";
-import { C } from "@/lib/theme";
+import { LANGS, useT } from "@/lib/i18n";
+import { C, rm } from "@/lib/theme";
 import { listenerStatus, openListenerSettings } from "@/lib/notification-listener";
 import { clearTodayNotification, updateTodayNotification } from "@/lib/today-notification";
 import { clearToday } from "@/lib/today-cache";
 import { refreshWidget } from "@/widget/handler";
-
-function Row({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View style={{ flex: 1 }}>
-        <Body>{label}</Body>
-        <Body soft>{hint}</Body>
-      </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.sage }} thumbColor={value ? C.forest : undefined} />
-    </View>
-  );
-}
 
 // same list and look as onboarding
 const STATES: [string, string][] = [
@@ -34,38 +23,31 @@ const STATES: [string, string][] = [
   ["SBH", "Sabah"], ["SWK", "Sarawak"], ["SGR", "Selangor"], ["TRG", "Terengganu"],
 ];
 
-// accepts "YYYY-M-D", "D/M/YYYY", "D-M-YYYY"; returns "YYYY-MM-DD" or null
-function toIsoDate(input: string): string | null {
-  const p = input.trim().replace(/-/g, "/").split("/").map((x) => x.trim());
-  if (p.length !== 3 || p.some((x) => !/^\d{1,4}$/.test(x))) return null;
-  const n = p.map(Number);
-  let y: number, m: number, d: number;
-  if (p[0].length === 4) [y, m, d] = n;
-  else if (p[2].length === 4) [d, m, y] = n;
-  else return null;
-  if (y < 1000 || m < 1 || m > 12 || d < 1) return null;
-  const utc = new Date(Date.UTC(y, m - 1, d));
-  if (utc.getUTCFullYear() !== y || utc.getUTCMonth() !== m - 1 || utc.getUTCDate() !== d) return null;
-  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+function Section({ title, summary, open, onToggle, children }: { title: string; summary?: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <Card>
+      <Pressable onPress={onToggle} style={{ flexDirection: "row", alignItems: "center", gap: 8 }} accessibilityRole="button">
+        <Text style={{ flex: 1, fontSize: 15, fontWeight: "700", color: C.ink }}>{title}</Text>
+        <Text style={{ flexShrink: 1, fontSize: 13, color: C.inkSoft }} numberOfLines={1}>{summary}</Text>
+        <Text style={{ fontSize: 18, color: C.inkSoft, transform: [{ rotate: open ? "90deg" : "0deg" }] }}>›</Text>
+      </Pressable>
+      {open && <View style={{ gap: 8 }}>{children}</View>}
+    </Card>
+  );
 }
-
-const isoToDisplay = (iso: string | null) => {
-  if (!iso) return "";
-  const [y, m, d] = iso.split("-");
-  return `${Number(d)}/${Number(m)}/${y}`;
-};
 
 export default function Settings() {
   const { session, state, setState } = useSession();
   const { buddy } = useBuddy();
   const tr = useT();
+  const [openKey, setOpenKey] = useState<string | null>(null);
   const [ongoing, setOngoing] = useState(true);
   const [msg, setMsg] = useState<string | null>(null);
   const [access, setAccess] = useState<"unknown" | "authorized" | "denied">("unknown");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const p = state?.profile;
-  const [money, setMoney] = useState({ balance: "", daily: "", date: "", income: "", cadence: "monthly" as "monthly" | "semester", stateCode: "MLK" });
+  const [money, setMoney] = useState({ balance: "", daily: "", date: null as string | null, income: "", cadence: "monthly" as "monthly" | "semester" });
   const [savingMoney, setSavingMoney] = useState(false);
   const [moneyMsg, setMoneyMsg] = useState<string | null>(null);
   const [simulating, setSimulating] = useState(false);
@@ -76,12 +58,19 @@ export default function Settings() {
     setMoney({
       balance: String(p.balance),
       daily: String(p.daily_essential),
-      date: isoToDisplay(p.next_income_date),
+      date: p.next_income_date,
       income: p.next_income === null || p.next_income === undefined ? "" : String(p.next_income),
       cadence: p.income_cadence === "semester" ? "semester" : "monthly",
-      stateCode: p.state_code ?? "MLK",
     });
-  }, [p?.balance, p?.daily_essential, p?.next_income_date, p?.next_income, p?.income_cadence, p?.state_code]);
+  }, [p?.balance, p?.daily_essential, p?.next_income_date, p?.next_income, p?.income_cadence]);
+
+  // notification-listener access can only change in Android's settings app, so re-check on return
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void listenerStatus().then(setAccess);
+    });
+    return () => sub.remove();
+  }, []);
 
   async function onDelete() {
     // irreversible server-side wipe: require a second tap before it happens
@@ -121,23 +110,16 @@ export default function Settings() {
       setMoneyMsg(tr.badNumber);
       return;
     }
-    const dateErr = money.date.trim() && !toIsoDate(money.date);
-    if (dateErr) {
-      setMoneyMsg(tr.badDate);
-      return;
-    }
     setSavingMoney(true);
     setMoneyMsg(null);
     try {
       const updates: Parameters<typeof api.updateProfile>[0] = {};
       if (money.balance.trim() && balance !== p.balance) updates.balance = balance;
       if (money.daily.trim() && daily !== p.daily_essential) updates.daily_essential = daily;
-      const iso = money.date.trim() ? toIsoDate(money.date) : null;
-      if ((iso ?? null) !== (p.next_income_date ?? null)) updates.next_income_date = iso;
+      if ((money.date ?? null) !== (p.next_income_date ?? null)) updates.next_income_date = money.date;
       if (money.income.trim() && income !== (p.next_income ?? null)) updates.next_income = income;
       else if (!money.income.trim() && p.next_income != null) updates.next_income = null;
       if (money.cadence !== p.income_cadence) updates.income_cadence = money.cadence;
-      if (money.stateCode !== p.state_code) updates.state_code = money.stateCode;
       let result = Object.keys(updates).length ? await api.updateProfile(updates) : await api.state();
       setState(result);
       setMoneyMsg(tr.saved);
@@ -149,12 +131,31 @@ export default function Settings() {
     }
   }
 
+  async function saveState(code: string) {
+    if (!p || code === (p.state_code ?? "")) return;
+    try {
+      setState(await api.updateProfile({ state_code: code }));
+    } catch (e) {
+      setMsg((e as Error).message || tr.siSomethingWrong);
+    }
+  }
+
+  async function saveLanguage(lang: string) {
+    if (!p || lang === p.language) return;
+    try {
+      setState(await api.updateProfile({ language: lang }));
+    } catch (e) {
+      setMsg((e as Error).message || tr.siSomethingWrong);
+    }
+  }
+
   async function toggleOngoing(v: boolean) {
     setOngoing(v);
     await setSetting("ongoingNotification", v);
     if (!v) return clearTodayNotification();
     const p = await Notifications.requestPermissionsAsync();
     if (p.granted) await updateTodayNotification(state?.today_budget);
+    else if (p.canAskAgain === false) Linking.openSettings();
   }
 
   async function simulate() {
@@ -170,65 +171,118 @@ export default function Settings() {
     }
   }
 
+  const toggleSection = (key: string) => setOpenKey(openKey === key ? null : key);
+
   return (
     <Screen>
       <Stack.Screen options={{ title: tr.settingsTitle }} />
       {p && (
-        <Card>
-          <Label>{tr.myMoney}</Label>
-          <Label>{tr.balanceNow}</Label>
-          <TextInput
-            style={s.input}
-            keyboardType="decimal-pad"
-            placeholderTextColor={PH}
-            value={money.balance}
-            onChangeText={(v) => setMoney({ ...money, balance: v })}
-          />
-          <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.balanceHint}</Text>
-          <Label>{tr.dailyUsual}</Label>
-          <TextInput
-            style={s.input}
-            keyboardType="decimal-pad"
-            placeholderTextColor={PH}
-            value={money.daily}
-            onChangeText={(v) => setMoney({ ...money, daily: v })}
-          />
-          <Label>{tr.nextIncomeDate}</Label>
-          <TextInput
-            style={s.input}
-            keyboardType="default"
-            placeholder={tr.datePlaceholder}
-            placeholderTextColor={PH}
-            value={money.date}
-            onChangeText={(v) => setMoney({ ...money, date: v })}
-          />
-          <Label>{tr.nextIncomeAmount}</Label>
-          <TextInput
-            style={s.input}
-            keyboardType="decimal-pad"
-            placeholderTextColor={PH}
-            value={money.income}
-            onChangeText={(v) => setMoney({ ...money, income: v })}
-          />
+        <Section title={tr.myMoney} summary={rm(p.balance)} open={openKey === "money"} onToggle={() => toggleSection("money")}>
+          <View>
+            <Label>{tr.balanceNow}</Label>
+            <TextInput
+              style={s.input}
+              keyboardType="decimal-pad"
+              placeholderTextColor={PH}
+              value={money.balance}
+              onChangeText={(v) => setMoney({ ...money, balance: v })}
+            />
+          </View>
+          <View>
+            <Label>{tr.dailyUsual}</Label>
+            <TextInput
+              style={s.input}
+              keyboardType="decimal-pad"
+              placeholderTextColor={PH}
+              value={money.daily}
+              onChangeText={(v) => setMoney({ ...money, daily: v })}
+            />
+          </View>
+          <View>
+            <Label>{tr.nextIncomeDate}</Label>
+            <DateField value={money.date} onChange={(iso) => setMoney({ ...money, date: iso })} placeholder={tr.datePh} />
+          </View>
+          <View>
+            <Label>{tr.nextIncomeAmount}</Label>
+            <TextInput
+              style={s.input}
+              keyboardType="decimal-pad"
+              placeholderTextColor={PH}
+              value={money.income}
+              onChangeText={(v) => setMoney({ ...money, income: v })}
+            />
+          </View>
           <View style={{ flexDirection: "row", gap: 6 }}>
-            {([["monthly", tr.incomeMonthly], ["semester", tr.incomeSemester]] as const).map(([k, name]) => (
+            {(([["monthly", tr.incomeMonthly], ["semester", tr.incomeSemester]] as const).map(([k, name]) => (
               <Pressable key={k} onPress={() => setMoney({ ...money, cadence: k })} style={{ flex: 1, padding: 8, borderRadius: 12, alignItems: "center", backgroundColor: money.cadence === k ? C.forest : C.sand }}>
                 <Text style={{ color: money.cadence === k ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
               </Pressable>
-            ))}
-          </View>
-          <Label>{tr.stateLabel}</Label>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {STATES.map(([code, name]) => (
-              <Pressable key={code} onPress={() => setMoney({ ...money, stateCode: code })} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: money.stateCode === code ? C.forest : C.sand }}>
-                <Text style={{ color: money.stateCode === code ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
-              </Pressable>
-            ))}
+            )))}
           </View>
           {moneyMsg && <Body soft>{moneyMsg}</Body>}
           <Button title={tr.saveChanges} onPress={saveMoney} disabled={savingMoney} />
-        </Card>
+        </Section>
       )}
+      {p && (
+        <Section
+          title={tr.region}
+          summary={p.state_code ? (STATES.find(([c]) => c === p.state_code)?.[1] ?? tr.notSet) : tr.notSet}
+          open={openKey === "region"}
+          onToggle={() => toggleSection("region")}
+        >
+          <Body soft>{tr.stateHintShort}</Body>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            {STATES.map(([code, name]) => (
+              <Pressable key={code} onPress={() => saveState(code)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: (p.state_code ?? "") === code ? C.forest : C.sand }}>
+                <Text style={{ color: (p.state_code ?? "") === code ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Section>
+      )}
+      {p && (
+        <Section title={tr.language} summary={LANGS.find(([k]) => k === p.language)?.[1] ?? LANGS[0][1]} open={openKey === "lang"} onToggle={() => toggleSection("lang")}>
+          {LANGS.map(([k, name]) => (
+            <Pressable key={k} onPress={() => saveLanguage(k)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
+              <Text style={{ flex: 1, fontSize: 15, color: C.ink }}>{name}</Text>
+              {p.language === k && <Text style={{ fontSize: 16, color: C.forest }}>✓</Text>}
+            </Pressable>
+          ))}
+        </Section>
+      )}
+      <Section title={tr.notifications} open={openKey === "notif"} onToggle={() => toggleSection("notif")}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Body>{tr.showOnLock}</Body>
+          </View>
+          <Switch value={ongoing} onValueChange={toggleOngoing} trackColor={{ true: C.sage }} thumbColor={ongoing ? C.forest : undefined} />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Body>{tr.readBank}</Body>
+          </View>
+          <Switch value={access === "authorized"} onValueChange={openListenerSettings} trackColor={{ true: C.sage }} thumbColor={access === "authorized" ? C.forest : undefined} />
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Body>{tr.autoRecord}</Body>
+          </View>
+          <Switch
+            value={p?.auto_record_notifications ?? false}
+            onValueChange={async (v) => {
+              try {
+                setState(await api.updateProfile({ auto_record_notifications: v }));
+              } catch (e) {
+                setMsg((e as Error).message || tr.siSomethingWrong);
+              }
+            }}
+            trackColor={{ true: C.sage }}
+            thumbColor={(p?.auto_record_notifications ?? false) ? C.forest : undefined}
+          />
+        </View>
+        <Button title={simulating ? tr.sending : tr.simulateBank} variant="ghost" onPress={simulate} disabled={simulating} />
+        {msg && <Body soft>{msg}</Body>}
+      </Section>
       <Card>
         <Pressable
           onPress={() => router.push("/buddy")}
@@ -241,39 +295,6 @@ export default function Settings() {
           </View>
           <Text style={{ fontSize: 18, color: C.inkSoft }}>›</Text>
         </Pressable>
-        <Label>{tr.todaysBudget}</Label>
-        <Row label={tr.showOnLock} hint={tr.showOnLockHint} value={ongoing} onChange={toggleOngoing} />
-        <Row
-          label={tr.language}
-          hint={tr.languageHint}
-          value={state?.profile.language === "ms"}
-          onChange={async (v) => {
-            try {
-              setState(await api.updateProfile({ language: v ? "ms" : "mixed" }));
-            } catch (e) {
-              setMsg((e as Error).message || tr.siSomethingWrong);
-            }
-          }}
-        />
-      </Card>
-      <Card>
-        <Label>{tr.bankTitle}</Label>
-        <Row
-          label={tr.autoRecord}
-          hint={tr.autoRecordHint}
-          value={state?.profile.auto_record_notifications ?? false}
-          onChange={async (v) => {
-            try {
-              setState(await api.updateProfile({ auto_record_notifications: v }));
-            } catch (e) {
-              setMsg((e as Error).message || tr.siSomethingWrong);
-            }
-          }}
-        />
-        <Body soft>{access === "authorized" ? tr.accessOn : tr.accessOff}</Body>
-        {access !== "authorized" && <Button title={tr.allowAccess} onPress={openListenerSettings} />}
-        <Button title={simulating ? tr.sending : tr.simulateBank} variant="ghost" onPress={simulate} disabled={simulating} />
-        {msg && <Body soft>{msg}</Body>}
       </Card>
       <Card>
         <Button

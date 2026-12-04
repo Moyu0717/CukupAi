@@ -8,8 +8,9 @@ const en = {
   dayType: { class_weekday: "Class day", class_weekend: "Weekend", break: "Sem break", holiday: "Public holiday", ramadan: "Ramadan" },
   lifeline: "Lifeline",
   comingUp: "Coming up", owedToYou: "Owed to you", todaysBudget: "Today's budget",
-  showOnLock: "Show on lock screen & notification bar", showOnLockHint: "An ongoing notification with what's left for today",
-  language: "Bahasa Melayu", languageHint: "Use Malay in the app and notifications",
+  showOnLock: "Budget on lock screen", readBank: "Read bank notifications",
+  language: "Language", region: "Region", notifications: "Notifications",
+  notSet: "Not set", stateHintShort: "Use the state where you study; its holidays affect your budget.",
   calTitle: "Academic calendar", holidaysTitle: "Public holidays (your state)",
   readForMe: "Read it for me", readPhoto: "Read a photo or screenshot", addHoliday: "Add a holiday (e.g. announced by the state)",
   addBtn: "Add", typeExpense: "Expense", typeIncome: "Income", addIncome: "Add income", savingBtn: "Saving…", saveAnyway: "Save anyway", confirmBtn: "Confirm", ignoreBtn: "Ignore",
@@ -91,7 +92,6 @@ const en = {
   badDayMonth: "Please enter a real day and month, e.g. 5/3.",
   savePeriods: (n: number) => `Save ${n} periods`,
   myMoney: "My money", balanceNow: "Money you have now (RM)",
-  balanceHint: "If this is wrong, type the real amount. We save the difference as a correction.",
   dailyUsual: "Usual spending per day (RM)", nextIncomeDate: "Next allowance / PTPTN date",
   nextIncomeAmount: "How much (RM, optional)", incomeMonthly: "Monthly (e.g. parents)",
   incomeSemester: "Per semester (PTPTN / JPA)", stateLabel: "State (for public holidays)",
@@ -136,10 +136,6 @@ const en = {
   rewindLine: (n: number, a: string, d: number) => `Without those ${n} purchases: +${a}, ${d} more days covered`,
   bankTitle: "Bank & e-wallet notifications (Android)",
   autoRecord: "Record automatically",
-  autoRecordHint: "Off = each one waits for you to confirm",
-  accessOn: "On: payments from your bank and e-wallet apps are read automatically. Other apps are ignored.",
-  accessOff: "Let CukupAI read payment notifications from your bank and e-wallet apps (only those apps).",
-  allowAccess: "Allow notification access",
   simulateBank: "Simulate a bank notification (demo)",
   bankArrived: "A bank notification arrived. Check Records to confirm it.",
   deleteAll: "Delete all my data",
@@ -155,8 +151,9 @@ const ms: Strings = {
   dayType: { class_weekday: "Hari kuliah", class_weekend: "Hujung minggu", break: "Cuti semester", holiday: "Cuti umum", ramadan: "Ramadan" },
   lifeline: "Talian hayat",
   comingUp: "Akan datang", owedToYou: "Hutang kepada anda", todaysBudget: "Bajet hari ini",
-  showOnLock: "Papar di skrin kunci & bar pemberitahuan", showOnLockHint: "Pemberitahuan tetap dengan baki hari ini",
-  language: "Bahasa Melayu", languageHint: "Guna Bahasa Melayu dalam app dan pemberitahuan",
+  showOnLock: "Bajet di skrin kunci", readBank: "Baca notifikasi bank",
+  language: "Bahasa", region: "Negeri", notifications: "Notifikasi",
+  notSet: "Belum ditetapkan", stateHintShort: "Guna negeri tempat anda belajar; cutinya mempengaruhi bajet.",
   calTitle: "Kalendar akademik", holidaysTitle: "Cuti umum (negeri anda)",
   readForMe: "Baca untuk saya", readPhoto: "Baca gambar atau tangkapan skrin", addHoliday: "Tambah cuti (cth. umumkan oleh negeri)",
   addBtn: "Tambah", typeExpense: "Perbelanjaan", typeIncome: "Pendapatan", addIncome: "Tambah pendapatan", savingBtn: "Menyimpan…", saveAnyway: "Simpan juga", confirmBtn: "Sahkan", ignoreBtn: "Abaikan",
@@ -238,7 +235,6 @@ const ms: Strings = {
   badDayMonth: "Sila masukkan hari dan bulan sebenar, cth. 5/3.",
   savePeriods: (n) => `Simpan ${n} tempoh`,
   myMoney: "Duit saya", balanceNow: "Duit yang anda ada sekarang (RM)",
-  balanceHint: "Jika salah, taip jumlah sebenar. Kami simpan bezanya sebagai pembetulan.",
   dailyUsual: "Perbelanjaan biasa sehari (RM)", nextIncomeDate: "Tarikh elaun / PTPTN seterusnya",
   nextIncomeAmount: "Berapa (RM, pilihan)", incomeMonthly: "Bulanan (cth. ibu bapa)",
   incomeSemester: "Setiap semester (PTPTN / JPA)", stateLabel: "Negeri (untuk cuti umum)",
@@ -283,10 +279,6 @@ const ms: Strings = {
   rewindLine: (n, a, d) => `Tanpa ${n} pembelian itu: +${a}, ${d} hari lagi dilindungi`,
   bankTitle: "Notifikasi bank & e-dompet (Android)",
   autoRecord: "Rekod secara automatik",
-  autoRecordHint: "Tutup = setiap satu menunggu pengesahan anda",
-  accessOn: "Hidup: bayaran daripada aplikasi bank dan e-dompet dibaca secara automatik. Aplikasi lain diabaikan.",
-  accessOff: "Benarkan CukupAI membaca notifikasi bayaran daripada aplikasi bank dan e-dompet anda (aplikasi itu sahaja).",
-  allowAccess: "Benarkan akses notifikasi",
   simulateBank: "Cuba notifikasi bank (demo)",
   bankArrived: "Notifikasi bank diterima. Semak Rekod untuk mengesahkannya.",
   deleteAll: "Padam semua data saya",
@@ -294,6 +286,13 @@ const ms: Strings = {
   deletingAll: "Sedang memadam…",
   datePlaceholder: "H/B/TTTT",
 };
+
+/** Selectable app languages; "zh" uses English strings for now (Chinese comes later). */
+export const LANGS: [string, string][] = [
+  ["mixed", "English"],
+  ["ms", "Bahasa Melayu"],
+  ["zh", "中文"],
+];
 
 export function useT(): Strings {
   const { state } = useSession();
