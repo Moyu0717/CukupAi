@@ -3,7 +3,7 @@ import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "reac
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
-import { Button, Card, Label } from "@/components/ui";
+import { Button, Card, Label, PH } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
 import type { CalendarPeriod, Holiday, LifeEvent, Person } from "@/lib/cukup-api";
@@ -457,7 +457,7 @@ export default function Planner() {
                     )}
                   </View>
                 ))}
-                <TextInput style={{ ...{ minHeight: 80 }, ...inputStyle }} multiline placeholder={tr.calPastePh} value={calText} onChangeText={setCalText} />
+                <TextInput style={{ ...{ minHeight: 80 }, ...inputStyle }} multiline placeholder={tr.calPastePh} placeholderTextColor={PH} value={calText} onChangeText={setCalText} />
                 <Button title={tr.readForMe} variant="ghost" onPress={() => void run(() => api.parseCalendar({ text: calText })).then((r) => r && setParsed(r.periods))} disabled={calText.length < 20} />
                 {parsed && (
                   <View style={{ gap: 4 }}>
@@ -483,8 +483,8 @@ export default function Planner() {
                 <Label>{tr.holidaysTitle}</Label>
                 {holidays.slice(0, 8).map((h) => <Text key={h.date + h.name} style={{ color: C.ink, fontSize: 15 }}>{fmtDay(h.date)}  {h.name}</Text>)}
                 <View style={{ flexDirection: "row", gap: 8 }}>
-                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder={tr.calDatePh} value={hol.date} onChangeText={(v) => setHol({ ...hol, date: v })} />
-                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder={tr.calNamePh} value={hol.name} onChangeText={(v) => setHol({ ...hol, name: v })} />
+                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder={tr.calDatePh} placeholderTextColor={PH} value={hol.date} onChangeText={(v) => setHol({ ...hol, date: v })} />
+                  <TextInput style={{ ...inputStyle, flex: 1 }} placeholder={tr.calNamePh} placeholderTextColor={PH} value={hol.name} onChangeText={(v) => setHol({ ...hol, name: v })} />
                 </View>
                 <Button
                   title={tr.addHoliday}
@@ -574,6 +574,7 @@ export default function Planner() {
             <TextInput
               style={inputStyle}
               placeholder={tr.itemTitle}
+              placeholderTextColor={PH}
               value={item.title}
               onChangeText={(v) => setItem({ ...item, title: v })}
             />
@@ -582,6 +583,7 @@ export default function Planner() {
                 <TextInput
                   style={inputStyle}
                   placeholder={tr.planDate}
+                  placeholderTextColor={PH}
                   value={item.date}
                   onChangeText={(v) => setItem({ ...item, date: v })}
                 />
@@ -592,6 +594,7 @@ export default function Planner() {
                 <TextInput
                   style={inputStyle}
                   placeholder={tr.itemDateYearly}
+                  placeholderTextColor={PH}
                   value={item.dayMonth}
                   onChangeText={(v) => setItem({ ...item, dayMonth: v })}
                 />
@@ -601,6 +604,7 @@ export default function Planner() {
             <TextInput
               style={inputStyle}
               placeholder={tr.planBudget}
+              placeholderTextColor={PH}
               keyboardType="decimal-pad"
               value={item.budget}
               onChangeText={(v) => setItem({ ...item, budget: v })}
@@ -612,6 +616,7 @@ export default function Planner() {
                 <TextInput
                   style={inputStyle}
                   placeholder={tr.planPaid}
+                  placeholderTextColor={PH}
                   keyboardType="decimal-pad"
                   value={item.paid}
                   onChangeText={(v) => setItem({ ...item, paid: v })}

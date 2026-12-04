@@ -3,6 +3,9 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type 
 import { SafeAreaView } from "react-native-safe-area-context";
 import { C, shadow } from "@/lib/theme";
 
+// Android ignores the platform placeholder color unless it is set explicitly.
+export const PH = C.inkSoft + "99";
+
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.cream }} edges={["top"]}>

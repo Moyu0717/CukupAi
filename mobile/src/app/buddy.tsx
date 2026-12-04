@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BuddyAvatar, type BuddyLook } from "@/components/BuddyAvatar";
-import { Label } from "@/components/ui";
+import { Label, PH } from "@/components/ui";
 import { useBuddy, type BuddyPersona, type BuddySettings } from "@/lib/buddy";
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
@@ -71,6 +71,7 @@ export default function BuddyScreen() {
             value={draft.name}
             onChangeText={(name) => setDraft({ ...draft, name })}
             style={{ height: 48, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, paddingHorizontal: 14, fontSize: 15, color: C.ink }}
+            placeholderTextColor={PH}
             maxLength={16}
           />
         </View>

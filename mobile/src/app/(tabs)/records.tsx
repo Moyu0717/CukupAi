@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Button, s } from "@/components/ui";
+import { Button, PH, s } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
 import { CATEGORIES, type LifeEvent, type PendingAction, type Transaction } from "@/lib/cukup-api";
@@ -423,9 +423,9 @@ export default function Records() {
                   </Pressable>
                   {owedOpen && (
                     <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 8 }}>
-                      <TextInput style={s.input} placeholder={tr.owedWho} value={owedWho} onChangeText={setOwedWho} />
-                      <TextInput style={s.input} placeholder={tr.owedAmount} keyboardType="decimal-pad" value={owedAmount} onChangeText={setOwedAmount} />
-                      <TextInput style={s.input} placeholder={tr.owedDate} value={owedDate} onChangeText={setOwedDate} autoCapitalize="none" />
+                      <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.owedWho} value={owedWho} onChangeText={setOwedWho} />
+                      <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.owedAmount} keyboardType="decimal-pad" value={owedAmount} onChangeText={setOwedAmount} />
+                      <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.owedDate} value={owedDate} onChangeText={setOwedDate} autoCapitalize="none" />
                       {err && errAt === "owed" && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
                       <Pressable
                         accessibilityRole="button"
@@ -487,7 +487,7 @@ export default function Records() {
                     </View>
                     {repayMode === "some" && (
                       <>
-                        <TextInput style={s.input} placeholder={tr.howMuchBack} keyboardType="decimal-pad" value={repayAmount} onChangeText={setRepayAmount} />
+                        <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.howMuchBack} keyboardType="decimal-pad" value={repayAmount} onChangeText={setRepayAmount} />
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={tr.saveRepay}
@@ -537,8 +537,8 @@ export default function Records() {
                     );
                   })}
                 </View>
-                <TextInput style={s.input} placeholder={tr.amountPh} keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
-                <TextInput style={s.input} placeholder={tr.notePh} value={note} onChangeText={editNote} />
+                <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.amountPh} keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
+                <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.notePh} value={note} onChangeText={editNote} />
                 <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipDate}</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {([["today", tr.dateToday], ["yesterday", tr.dateYesterday], ["other", tr.dateOther]] as const).map(([key, label]) => (
@@ -548,7 +548,7 @@ export default function Records() {
                   ))}
                 </View>
                 {dateMode === "other" && (
-                  <TextInput style={s.input} placeholder={tr.dateOtherHint} value={otherDate} onChangeText={editOtherDate} autoCapitalize="none" />
+                  <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.dateOtherHint} value={otherDate} onChangeText={editOtherDate} autoCapitalize="none" />
                 )}
                 <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipCategory}</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -660,9 +660,9 @@ export default function Records() {
                     );
                   })}
                 </View>
-                <TextInput style={s.input} placeholder={tr.amountPh} keyboardType="decimal-pad" value={editAmountStr} onChangeText={setEditAmountStr} />
-                <TextInput style={s.input} placeholder={tr.notePh} value={editNoteStr} onChangeText={setEditNoteStr} />
-                <TextInput style={s.input} placeholder={tr.dateOtherHint} value={editDate} onChangeText={setEditDate} autoCapitalize="none" />
+                <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.amountPh} keyboardType="decimal-pad" value={editAmountStr} onChangeText={setEditAmountStr} />
+                <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.notePh} value={editNoteStr} onChangeText={setEditNoteStr} />
+                <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.dateOtherHint} value={editDate} onChangeText={setEditDate} autoCapitalize="none" />
                 <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipCategory}</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {editCategories.map((c) => (

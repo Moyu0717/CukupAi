@@ -2,7 +2,7 @@ import * as Notifications from "expo-notifications";
 import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { Switch, View, Pressable, Text, TextInput, Alert } from "react-native";
-import { Body, Button, Card, Label, Screen, s } from "@/components/ui";
+import { Body, Button, Card, Label, PH, Screen, s } from "@/components/ui";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
 import { useBuddy } from "@/lib/buddy";
 import { useSession } from "@/lib/session";
@@ -180,6 +180,7 @@ export default function Settings() {
           <TextInput
             style={s.input}
             keyboardType="decimal-pad"
+            placeholderTextColor={PH}
             value={money.balance}
             onChangeText={(v) => setMoney({ ...money, balance: v })}
           />
@@ -188,6 +189,7 @@ export default function Settings() {
           <TextInput
             style={s.input}
             keyboardType="decimal-pad"
+            placeholderTextColor={PH}
             value={money.daily}
             onChangeText={(v) => setMoney({ ...money, daily: v })}
           />
@@ -196,6 +198,7 @@ export default function Settings() {
             style={s.input}
             keyboardType="default"
             placeholder={tr.datePlaceholder}
+            placeholderTextColor={PH}
             value={money.date}
             onChangeText={(v) => setMoney({ ...money, date: v })}
           />
@@ -203,6 +206,7 @@ export default function Settings() {
           <TextInput
             style={s.input}
             keyboardType="decimal-pad"
+            placeholderTextColor={PH}
             value={money.income}
             onChangeText={(v) => setMoney({ ...money, income: v })}
           />

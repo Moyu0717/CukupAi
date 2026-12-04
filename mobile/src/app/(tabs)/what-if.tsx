@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { LifelineChart } from "@/components/LifelineChart";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
+import { PH } from "@/components/ui";
 import type { Rewind, Transaction, WhatIf } from "@/lib/cukup-api";
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
@@ -93,6 +94,7 @@ function Future() {
               <TextInput
                 style={{ fontSize: 26, fontWeight: "800", color: C.ink, flex: 1, paddingVertical: 2 }}
                 keyboardType="decimal-pad"
+                placeholderTextColor={PH}
                 value={extra}
                 onChangeText={setExtra}
               />

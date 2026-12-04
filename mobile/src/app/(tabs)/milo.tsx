@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
-import { Body, Button, Card, Pill, s } from "@/components/ui";
+import { Body, Button, Card, PH, Pill, s } from "@/components/ui";
 import { useBuddy } from "@/lib/buddy";
 import type { ChatReply, ChatTurn, ProposedAction } from "@/lib/cukup-api";
 import { useT } from "@/lib/i18n";
@@ -202,7 +202,7 @@ export default function Milo() {
         </View>
         <FlatList ref={listRef} data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })} />
         <View style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderColor: C.line }}>
-          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? tr.thinking(buddy.name) : tr.chatPh} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
+          <TextInput style={[s.input, { flex: 1 }]} placeholder={busy ? tr.thinking(buddy.name) : tr.chatPh} placeholderTextColor={PH} value={text} onChangeText={setText} onSubmitEditing={() => send()} editable={!busy} />
           {text.trim() ? (
             <Button title={tr.btnSend} onPress={() => send()} disabled={busy} />
           ) : (

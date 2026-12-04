@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Text, TextInput } from "react-native";
-import { Body, Button, Card, H1, Screen, s } from "@/components/ui";
+import { Text, TextInput, View } from "react-native";
+import { Body, Button, Card, H1, Label, PH, Screen, s } from "@/components/ui";
 import { supabase, api } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { C } from "@/lib/theme";
@@ -53,8 +53,14 @@ export default function SignIn() {
       <H1>CukupAI</H1>
       <Body soft>{t.siTagline}</Body>
       <Card>
-        <TextInput style={s.input} placeholder={t.siEmail} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-        <TextInput style={s.input} placeholder={t.siPassword} secureTextEntry value={password} onChangeText={setPassword} />
+        <View style={{ gap: 4 }}>
+          <Label>{t.siEmailLabel}</Label>
+          <TextInput style={s.input} placeholder={t.siEmailPh} placeholderTextColor={PH} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+        </View>
+        <View style={{ gap: 4 }}>
+          <Label>{t.siPasswordLabel}</Label>
+          <TextInput style={s.input} placeholder={t.siPasswordPh} placeholderTextColor={PH} secureTextEntry value={password} onChangeText={setPassword} />
+        </View>
         {msg && <Text style={{ color: C.risk }}>{msg}</Text>}
         <Button title={mode === "signin" ? t.siSignIn : t.siSignUp} onPress={submit} disabled={busy || !email || password.length < 6} />
         {mode === "signin" && <Button variant="ghost" title={t.siForgot} onPress={forgotPassword} disabled={busy} />}

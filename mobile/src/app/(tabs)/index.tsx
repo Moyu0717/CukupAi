@@ -49,7 +49,7 @@ export default function Home() {
             onPress={() => router.push("/settings")}
             style={{ height: 34, borderRadius: 17, paddingHorizontal: 12, backgroundColor: C.card, justifyContent: "center", ...shadow }}
           >
-            <Text style={{ fontSize: 12, fontWeight: "600", color: C.ink }}>📍 {stateName} · {tr.dayType[t.day_type]}</Text>
+            <Text style={{ fontSize: 12, fontWeight: "600", color: C.ink }}>{stateName} · {tr.dayType[t.day_type]}</Text>
           </Pressable>
           <Pressable onPress={() => router.push("/settings")} style={{ width: 44, height: 44, justifyContent: "center", alignItems: "center" }}>
             <Text style={{ fontSize: 22, color: C.inkSoft }}>⚙</Text>
@@ -97,7 +97,7 @@ export default function Home() {
             onPress={() => router.push({ pathname: "/what-if", params: { tab: "past" } })}
             style={{ flex: 1, height: 52, borderRadius: 16, paddingHorizontal: 10, backgroundColor: C.butter, flexDirection: "row", alignItems: "center", gap: 8 }}
           >
-            <Text style={{ fontSize: 12.5, fontWeight: "700", color: C.ink }}>↺ {tr.rewind}</Text>
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: C.ink }}>{tr.rewind}</Text>
           </Pressable>
           <Pressable
             onPress={() => router.push({ pathname: "/records", params: { tab: "confirm" } })}
