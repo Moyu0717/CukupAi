@@ -170,6 +170,7 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
 
     // Records. addTransaction throws ApiError with code "possible_duplicate" (409) -> ask, then resend with force: true
     transactions: (limit = 50) => req<{ transactions: Transaction[] }>("GET", `/api/transactions?limit=${limit}`),
+    transactionsForMonth: (month: string) => req<{ transactions: Transaction[] }>("GET", `/api/transactions?month=${month}`),
     addTransaction: (t: { type: "expense" | "income"; amount: number; category: string; note?: string; occurred_on?: string; event_id?: string; force?: boolean }) =>
       req<{ transaction: Transaction }>("POST", "/api/transactions", t),
     deleteTransaction: (id: string) => req<{ ok: true }>("DELETE", `/api/transactions/${id}`),

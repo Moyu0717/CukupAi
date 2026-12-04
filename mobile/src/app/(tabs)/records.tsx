@@ -113,31 +113,26 @@ export default function Records() {
   };
   const monthTxs = useMemo(() => txs.filter((t) => t.occurred_on.slice(0, 7) === monthBase), [txs, monthBase]);
   // The initial load only fetches the latest 200 records; if the selected month is older than
-  // the oldest loaded one, page back with a bigger limit until the month is covered.
+  // the oldest loaded one, fetch that month directly and merge it in (dedupe by id).
   const [fetchingMonth, setFetchingMonth] = useState(false);
-  const deepFetchedFor = useRef<string | null>(null);
+  const fetchedMonths = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const oldest = txs.length > 0 ? txs.reduce((min, t) => (t.occurred_on < min ? t.occurred_on : min), txs[0].occurred_on) : "";
-    if (!month || month >= oldest || deepFetchedFor.current === month) {
+    const oldest = txs.length > 0 ? txs.reduce((min, t) => (t.occurred_on < min ? t.occurred_on : min), txs[0].occurred_on).slice(0, 7) : "";
+    if (!month || month >= oldest || fetchedMonths.current.has(month)) {
       setFetchingMonth(false);
       return;
     }
-    deepFetchedFor.current = month;
+    fetchedMonths.current.add(month);
     let cancelled = false;
     setFetchingMonth(true);
     (async () => {
       try {
-        let limit = 200;
-        for (let i = 0; i < 6; i++) {
-          const x = await api.transactions(limit);
-          if (cancelled) return;
-          const oldestFetched = x.transactions.length ? x.transactions.reduce((min, t) => (t.occurred_on < min ? t.occurred_on : min), x.transactions[0].occurred_on) : oldest;
-          if (month >= oldestFetched || x.transactions.length < limit) {
-            setTxs(x.transactions);
-            break;
-          }
-          limit *= 3;
-        }
+        const x = await api.transactionsForMonth(month);
+        if (cancelled) return;
+        setTxs((cur) => {
+          const seen = new Set(cur.map((t) => t.id));
+          return [...cur, ...x.transactions.filter((t) => !seen.has(t.id))];
+        });
       } catch {
         // leave whatever was already loaded; the list still renders
       } finally {
@@ -631,7 +626,7 @@ export default function Records() {
                 const dayNum = Number(g.day.slice(8, 10));
                 const wd = new Date(`${g.day}T00:00:00Z`).getUTCDay();
                 const lang = state?.profile.language;
-                const dayLabel = lang === "zh" ? `${dayNum}月${Number(g.day.slice(5, 7))}日` : `${dayNum} ${tr.monthNamesShort[Number(g.day.slice(5, 7)) - 1] ?? ""}`;
+                const dayLabel = lang === "zh" ? `${Number(g.day.slice(5, 7))}月${dayNum}日` : `${dayNum} ${tr.monthNamesShort[Number(g.day.slice(5, 7)) - 1] ?? ""}`;
                 const spentSum = daySpentSum(g.txs);
                 return (
                   <View key={g.day} style={{ gap: 6 }}>

@@ -6,10 +6,23 @@ import { transactionArgs } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/transactions?limit=50
+// GET /api/transactions?limit=50  |  /api/transactions?month=YYYY-MM (that month's rows, newest first)
 export const GET = handle(async (req: Request) => {
   const { supabase } = await requireUser(req);
-  const limit = Math.min(200, Math.max(1, Number(new URL(req.url).searchParams.get("limit")) || 50));
+  const params = new URL(req.url).searchParams;
+  const month = params.get("month");
+  if (month !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return json({ error: "month must be YYYY-MM" }, 400);
+  if (month) {
+    const from = `${month}-01`;
+    const [y, m] = month.split("-").map(Number);
+    const next = new Date(Date.UTC(y, m, 1)); // month m is 1-based here; Date.UTC(m, ...) is the next month
+    const to = next.toISOString().slice(0, 10);
+    const rows = check(
+      await supabase.from("transactions").select("*").gte("occurred_on", from).lt("occurred_on", to).order("occurred_on", { ascending: false }).limit(500),
+    ) as TransactionRow[];
+    return json({ transactions: rows.map(transactionOut) });
+  }
+  const limit = Math.min(200, Math.max(1, Number(params.get("limit")) || 50));
   const rows = check(await supabase.from("transactions").select("*").order("created_at", { ascending: false }).limit(limit)) as TransactionRow[];
   return json({ transactions: rows.map(transactionOut) });
 });
