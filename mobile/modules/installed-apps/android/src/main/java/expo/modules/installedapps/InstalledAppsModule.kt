@@ -59,8 +59,9 @@ class InstalledAppsModule : Module() {
     Function("addRecent") { app: String, result: String -> NotifStore.addRecent(ctx(), app, result) }
     Function("isListenerEnabled") {
       val c = ctx()
+      val me = ComponentName(c, CukupNotificationListener::class.java)
       val flat = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: ""
-      flat.contains(c.packageName)
+      flat.split(":").mapNotNull { ComponentName.unflattenFromString(it) }.any { it == me }
     }
     Function("openListenerSettings") {
       ctx().startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
