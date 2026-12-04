@@ -2,6 +2,7 @@ import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import { createCukupApi } from "./cukup-api";
+import { API_URL } from "./config";
 
 const url = (process.env.EXPO_PUBLIC_SUPABASE_URL ?? "").replace(/\/(rest|auth)\/v1\/?$/, "").replace(/\/+$/, "");
 const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
@@ -12,6 +13,6 @@ export const supabase = createClient(url || "https://placeholder.supabase.co", a
 });
 
 export const api = createCukupApi({
-  baseUrl: process.env.EXPO_PUBLIC_API_URL ?? "https://cukup-ai.vercel.app",
+  baseUrl: API_URL,
   getToken: async () => (await supabase.auth.getSession()).data.session?.access_token ?? null,
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Icon } from "@/components/Icon";
 import { LifelineChart } from "@/components/LifelineChart";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
@@ -85,7 +86,7 @@ function Future() {
       <View style={[glass, { borderRadius: 22, padding: 14, gap: 10 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: C.butter, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontSize: 18 }}>🛍</Text>
+            <Icon name="bag" size={18} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.wiAsk}</Text>
@@ -119,7 +120,7 @@ function Future() {
 
       {hasReceivables && (
         <Pressable onPress={() => setOnTime(!onTime)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={{ fontSize: 16, color: C.forestDeep }}>{onTime ? "☑" : "☐"}</Text>
+          <Icon name={onTime ? "boxChecked" : "box"} size={16} color={C.forestDeep} />
           <Text style={{ fontSize: 13, color: C.ink, flex: 1 }}>{tr.wiFriends}</Text>
         </Pressable>
       )}

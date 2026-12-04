@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
+import { Icon } from "@/components/Icon";
 import { Body, Button, Card, PH, Pill, s } from "@/components/ui";
 import { useBuddy } from "@/lib/buddy";
 import type { ChatReply, ChatTurn, ProposedAction } from "@/lib/cukup-api";
@@ -79,11 +80,16 @@ export default function Milo() {
       }
       setRecording(false);
       await recorder.stop();
+      // expo-audio fills uri only after stop() settles; read it once, after the await
+      const uri = recorder.uri;
       // release the mic: leaving recording mode on mutes other audio on the device
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
-      if (!recorder.uri) return;
+      if (!uri) {
+        setMsgs((m) => [...m, { role: "assistant", content: tr.noAudio }]);
+        return;
+      }
       setBusy(true);
-      const heard = await transcribeFile(recorder.uri);
+      const heard = await transcribeFile(uri);
       setBusy(false);
       if (heard) await send(heard);
     } catch (e) {
@@ -185,7 +191,7 @@ export default function Milo() {
             onPress={() => router.push("/buddy")}
             style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ fontSize: 20, color: C.ink }}>✎</Text>
+            <Icon name="pencil" size={20} color={C.ink} />
           </Pressable>
         </View>
         <View style={{ flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingBottom: 8 }}>
@@ -206,7 +212,15 @@ export default function Milo() {
           {text.trim() ? (
             <Button title={tr.btnSend} onPress={() => send()} disabled={busy} />
           ) : (
-            <Button title={recording ? "■ Stop" : "🎤"} variant={recording ? "danger" : "primary"} onPress={toggleMic} disabled={busy && !recording} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={recording ? tr.micStop : tr.micTalk}
+              onPress={toggleMic}
+              disabled={busy && !recording}
+              style={({ pressed }) => [s.btn, { backgroundColor: recording ? C.riskBg : C.forest, opacity: busy && !recording ? 0.5 : pressed ? 0.85 : 1 }]}
+            >
+              {recording ? <Icon name="stop" color={C.risk} /> : <Icon name="mic" color="#fff" />}
+            </Pressable>
           )}
         </View>
       </KeyboardAvoidingView>

@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { Icon } from "@/components/Icon";
 import { LifelineCard } from "@/components/LifelineCard";
 import { Body, ErrorNote, Loading, Pill, ProgressBar } from "@/components/ui";
 import { useSession } from "@/lib/session";
@@ -52,7 +53,7 @@ export default function Home() {
             <Text style={{ fontSize: 12, fontWeight: "600", color: C.ink }}>{stateName} · {tr.dayType[t.day_type]}</Text>
           </Pressable>
           <Pressable onPress={() => router.push("/settings")} style={{ width: 44, height: 44, justifyContent: "center", alignItems: "center" }}>
-            <Text style={{ fontSize: 22, color: C.inkSoft }}>⚙</Text>
+            <Icon name="gear" size={22} color={C.inkSoft} />
           </Pressable>
         </View>
 

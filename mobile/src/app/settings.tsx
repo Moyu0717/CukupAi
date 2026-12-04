@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AppState, Linking, Switch, View, Pressable, Text, TextInput, Alert } from "react-native";
 import { Body, Button, Card, Label, PH, Screen, s } from "@/components/ui";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
+import { Icon } from "@/components/Icon";
 import { DateField } from "@/components/DateField";
 import { useBuddy } from "@/lib/buddy";
 import { useSession } from "@/lib/session";
@@ -254,7 +255,7 @@ export default function Settings() {
           {LANGS.map(([k, name]) => (
             <Pressable key={k} onPress={() => saveLanguage(k)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 4 }}>
               <Text style={{ flex: 1, fontSize: 15, color: C.ink }}>{name}</Text>
-              {p.language === k && <Text style={{ fontSize: 16, color: C.forest }}>✓</Text>}
+              {p.language === k && <Icon name="check" color={C.forest} />}
             </Pressable>
           ))}
         </Section>

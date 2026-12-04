@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Icon } from "@/components/Icon";
 import { Button, PH, s } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
@@ -392,7 +393,7 @@ export default function Records() {
                       disabled={decidingId === p.id}
                       style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: decidingId === p.id ? 0.5 : 1 }}
                     >
-                      <Text style={{ fontSize: 14, color: C.inkSoft }}>✕</Text>
+                      <Icon name="close" color={C.inkSoft} size={16} />
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
@@ -401,7 +402,7 @@ export default function Records() {
                       disabled={decidingId === p.id}
                       style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.forestDeep, alignItems: "center", justifyContent: "center", opacity: decidingId === p.id ? 0.5 : 1 }}
                     >
-                      <Text style={{ fontSize: 14, fontWeight: "700", color: "#fff" }}>✓</Text>
+                      <Icon name="check" color="#fff" size={16} />
                     </Pressable>
                   </View>
                 );
@@ -464,7 +465,7 @@ export default function Records() {
                     hitSlop={10}
                     style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
                   >
-                    <Text style={{ color: C.inkSoft, fontSize: 16, fontWeight: "700" }}>✕</Text>
+                    <Icon name="close" color={C.inkSoft} size={16} />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -618,7 +619,7 @@ export default function Records() {
                     )}
                     style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
                   >
-                    <Text style={{ color: C.inkSoft, fontSize: 16 }}>✕</Text>
+                    <Icon name="close" color={C.inkSoft} size={16} />
                   </Pressable>
                 </Pressable>
               ))}
@@ -639,7 +640,7 @@ export default function Records() {
                 hitSlop={10}
                 style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.page }}
               >
-                <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+                <Icon name="close" color={C.inkSoft} size={16} />
               </Pressable>
             </View>
             {editingTx && (

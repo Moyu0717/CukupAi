@@ -3,6 +3,7 @@ import { Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "reac
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { Icon } from "@/components/Icon";
 import { Button, Card, Label, PH } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
@@ -305,6 +306,8 @@ export default function Planner() {
   }, [events, people]);
 
   const tileBg = { plan: C.butter, birthday: C.peach, holiday: C.leaf };
+  // colored dot instead of an emoji per calendar period kind (break/exam/holiday/term)
+  const kindDot: Record<CalendarPeriod["kind"], string> = { break: C.sage, exam: C.warn, holiday: C.amber, term: C.forest };
   const inputStyle = { backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 12, fontSize: 16, color: C.ink } as const;
 
   return (
@@ -442,9 +445,12 @@ export default function Planner() {
                 <Label>{tr.calTitle}</Label>
                 {periods.map((p) => (
                   <View key={p.id ?? p.start_date} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Text style={{ color: C.ink, fontSize: 15, flex: 1 }}>
-                      {p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label ?? p.kind}: {fmtDay(p.start_date)} – {fmtDay(p.end_date)}
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: kindDot[p.kind] }} />
+                      <Text style={{ color: C.ink, fontSize: 15, flexShrink: 1 }}>
+                        {p.label ?? p.kind}: {fmtDay(p.start_date)} – {fmtDay(p.end_date)}
+                      </Text>
+                    </View>
                     {p.id && (
                       <Pressable
                         onPress={() => deleteCalendarPeriod(p.id!, p.label, p.kind)}
@@ -452,7 +458,7 @@ export default function Planner() {
                         accessibilityLabel={`${tr.deleteBtn} ${p.label ?? p.kind}`}
                         style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
                       >
-                        <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+                        <Icon name="close" color={C.inkSoft} size={16} />
                       </Pressable>
                     )}
                   </View>
@@ -539,7 +545,7 @@ export default function Planner() {
                     accessibilityLabel={`${tr.deleteBtn} ${r.name}`}
                     style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" }}
                   >
-                    <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+                    <Icon name="close" color={C.inkSoft} size={16} />
                   </Pressable>
                 </Pressable>
               ))}
@@ -560,7 +566,7 @@ export default function Planner() {
                 hitSlop={10}
                 style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.page }}
               >
-                <Text style={{ fontSize: 16, color: C.inkSoft, fontWeight: "700" }}>✕</Text>
+                <Icon name="close" color={C.inkSoft} size={16} />
               </Pressable>
             </View>
             <SegTabs
