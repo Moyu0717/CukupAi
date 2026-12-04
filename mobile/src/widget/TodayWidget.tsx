@@ -7,7 +7,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 // device timezone.
 function dMon(date: string | null): string {
   if (!date) return "";
-  const [y, m, d] = date.split("-").map(Number);
+  const [, m, d] = date.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]}`;
 }
 
@@ -57,7 +57,7 @@ export function LifelineBarWidget({ d }: { d?: WidgetData | null }) {
         flexGap: 8,
       }}
     >
-      <FlexWidget style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      <FlexWidget style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "match_parent" }}>
         <FlexWidget style={{ flexDirection: "row", alignItems: "flex-end" }}>
           {over ? (
             <TextWidget
@@ -78,12 +78,12 @@ export function LifelineBarWidget({ d }: { d?: WidgetData | null }) {
       </FlexWidget>
 
       <FlexWidget style={{ flexDirection: "row", height: 14, width: "match_parent", alignItems: "center" }}>
-        <FlexWidget style={{ flex: Math.max(fill, 0.02), height: 10, borderRadius: 5, backgroundColor: barColor }} />
+        <FlexWidget style={{ flex: Math.max(1, Math.round(fill * 100)), height: 10, borderRadius: 5, backgroundColor: barColor }} />
         <FlexWidget style={{ width: 4, height: 16, borderRadius: 2, backgroundColor: gap }} />
-        <FlexWidget style={{ flex: Math.max(1 - fill, 0.02), height: 10, borderRadius: 5, backgroundColor: "#E7DECF" }} />
+        <FlexWidget style={{ flex: Math.max(1, Math.round((1 - fill) * 100)), height: 10, borderRadius: 5, backgroundColor: "#E7DECF" }} />
       </FlexWidget>
 
-      <FlexWidget style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      <FlexWidget style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", width: "match_parent" }}>
         <TextWidget text={`${ms ? "Sekarang" : "Now"} RM${Math.round(d.now)}`} style={{ fontSize: 11, color: "#5E6158" }} />
         {d.shortfallDate ? (
           <TextWidget
