@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Icon } from "@/components/Icon";
+import { MonthCalendar, calLocale } from "@/components/MonthCalendar";
 import { Button, Card, Label, PH } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { SegTabs } from "@/components/SegTabs";
@@ -84,6 +85,8 @@ export default function Planner() {
   const [item, setItem] = useState({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
   const [savingItem, setSavingItem] = useState(false);
   const [busyPastId, setBusyPastId] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const locale = calLocale(state?.profile.language);
   // shared wrapper: a failed save must tell the user, not die as an unhandled rejection
   async function run<T>(fn: () => Promise<T>, toSheet = false): Promise<T | null> {
     try {
@@ -305,6 +308,23 @@ export default function Planner() {
     return rows.sort((a, b) => a.date.localeCompare(b.date));
   }, [events, people]);
 
+  // One dot per calendar day: tiers written lowest priority first, so event > birthday > holiday > period.
+  const marks = useMemo(() => {
+    const m: Record<string, string> = {};
+    const put = (iso: string, color: string) => { m[iso] = color; };
+    for (const p of periods) {
+      if (p.kind !== "break" && p.kind !== "exam") continue;
+      const color = p.kind === "break" ? C.sage : C.risk;
+      for (let t = toUTC(p.start_date); t <= toUTC(p.end_date); t += 86400000) put(new Date(t).toISOString().slice(0, 10), color);
+    }
+    for (const h of holidays) put(h.date, C.amber);
+    for (const r of upcoming) if (r.kind === "birthday") put(r.date, C.warn);
+    for (const r of upcoming) if (r.kind === "plan") put(r.date, C.forest);
+    return m;
+  }, [periods, holidays, upcoming]);
+
+  const visibleRows = useMemo(() => (selectedDay ? upcoming.filter((r) => r.date === selectedDay) : upcoming), [upcoming, selectedDay]);
+
   const tileBg = { plan: C.butter, birthday: C.peach, holiday: C.leaf };
   // colored dot instead of an emoji per calendar period kind (break/exam/holiday/term)
   const kindDot: Record<CalendarPeriod["kind"], string> = { break: C.sage, exam: C.warn, holiday: C.amber, term: C.forest };
@@ -331,6 +351,14 @@ export default function Planner() {
 
           {tab === "upcoming" && (
             <View style={{ gap: 14 }}>
+              <Card style={{ borderRadius: 20 }}>
+                <MonthCalendar
+                  locale={locale}
+                  marks={marks}
+                  value={selectedDay}
+                  onSelect={(iso) => setSelectedDay((d) => (d === iso ? null : iso))}
+                />
+              </Card>
               {overduePlans.length > 0 && (
                 <View style={{ backgroundColor: C.warnBg, borderRadius: 18, padding: 14, gap: 8 }}>
                   <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.pastPlansTitle}</Text>
@@ -387,9 +415,17 @@ export default function Planner() {
               </View>
 
               <View style={{ gap: 8 }}>
-                <Label>{tr.comingUp}</Label>
-                {upcoming.length === 0 && <Text style={{ fontSize: 13, color: C.inkSoft, lineHeight: 18 }}>{tr.noUpcoming}</Text>}
-                {upcoming.map((r, i) => (
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <Label>{tr.comingUp}</Label>
+                  {selectedDay && (
+                    <Pressable onPress={() => setSelectedDay(null)} hitSlop={8} accessibilityRole="button" style={{ borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: C.forestDeep }}>{tr.showAll}</Text>
+                    </Pressable>
+                  )}
+                </View>
+                {!selectedDay && upcoming.length === 0 && <Text style={{ fontSize: 13, color: C.inkSoft, lineHeight: 18 }}>{tr.noUpcoming}</Text>}
+                {selectedDay && visibleRows.length === 0 && <Text style={{ fontSize: 13, color: C.inkSoft, lineHeight: 18 }}>{tr.nothingThatDay}</Text>}
+                {visibleRows.map((r, i) => (
                   <Pressable
                     key={`${r.kind}-${r.name}-${r.date}-${i}`}
                     onPress={

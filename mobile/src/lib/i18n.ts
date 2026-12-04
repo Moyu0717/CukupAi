@@ -152,6 +152,7 @@ const en = {
   deleteAll: "Delete all my data",
   deleteAllAgain: "Tap again to delete everything",
   deletingAll: "Deleting…",
+  showAll: "Show all", nothingThatDay: "Nothing on this day.",
   datePlaceholder: "D/M/YYYY",
 };
 type Strings = typeof en;
@@ -306,6 +307,7 @@ const ms: Strings = {
   deleteAll: "Padam semua data saya",
   deleteAllAgain: "Tekan sekali lagi untuk padam semua",
   deletingAll: "Sedang memadam…",
+  showAll: "Tunjuk semua", nothingThatDay: "Tiada apa-apa hari ini.",
   datePlaceholder: "H/B/TTTT",
 };
 const zh: Strings = {
@@ -459,6 +461,7 @@ const zh: Strings = {
   deleteAll: "删除我的所有数据",
   deleteAllAgain: "再点一次就全部删除",
   deletingAll: "删除中…",
+  showAll: "显示全部", nothingThatDay: "这天没有安排。",
   datePlaceholder: "日/月/年",
 };
 

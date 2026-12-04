@@ -13,10 +13,22 @@ const todayParts = () => {
   const now = new Date();
   return { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
 };
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export type CalLocale = "en" | "ms" | "zh";
+// Month names are shared with DateField's pretty date so both follow the app language.
+export const CAL_MONTHS: Record<CalLocale, string[]> = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  ms: ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"],
+  zh: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
+};
+const WEEKDAYS: Record<CalLocale, string[]> = {
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  ms: ["Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd"],
+  zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+};
+// profile.language ("ms" = Malay, "zh" = Chinese) -> calendar locale, English otherwise.
+export const calLocale = (lang: string | null | undefined): CalLocale => (lang === "ms" ? "ms" : lang === "zh" ? "zh" : "en");
 
-export function MonthCalendar({ value, onSelect, marks, minDate }: { value?: string | null; onSelect?: (iso: string) => void; marks?: Record<string, string>; minDate?: string }) {
+export function MonthCalendar({ value, onSelect, marks, minDate, locale = "en" }: { value?: string | null; onSelect?: (iso: string) => void; marks?: Record<string, string>; minDate?: string; locale?: CalLocale }) {
   const today = todayParts();
   const todayISO = ymd(today.y, today.m, today.d);
   const [cursor, setCursor] = useState(() => {
@@ -48,13 +60,13 @@ export function MonthCalendar({ value, onSelect, marks, minDate }: { value?: str
         <Pressable onPress={() => shift(-1)} disabled={!canGoBack} hitSlop={10} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: C.sand, opacity: canGoBack ? 1 : 0.4 }}>
           <Text style={{ fontSize: 18, color: C.ink, fontWeight: "700" }}>‹</Text>
         </Pressable>
-        <Text style={{ fontSize: 16, fontWeight: "700", color: C.ink }}>{MONTHS[cursor.m]} {cursor.y}</Text>
+        <Text style={{ fontSize: 16, fontWeight: "700", color: C.ink }}>{CAL_MONTHS[locale][cursor.m]} {cursor.y}</Text>
         <Pressable onPress={() => shift(1)} hitSlop={10} style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: C.sand }}>
           <Text style={{ fontSize: 18, color: C.ink, fontWeight: "700" }}>›</Text>
         </Pressable>
       </View>
       <View style={{ flexDirection: "row" }}>
-        {WEEKDAYS.map((w) => (
+        {WEEKDAYS[locale].map((w) => (
           <View key={w} style={{ flex: 1, alignItems: "center", paddingVertical: 4 }}>
             <Text style={{ fontSize: 11, color: C.inkSoft, fontWeight: "600" }}>{w}</Text>
           </View>
