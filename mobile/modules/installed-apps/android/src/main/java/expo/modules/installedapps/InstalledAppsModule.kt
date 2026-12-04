@@ -1,9 +1,13 @@
 package expo.modules.installedapps
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import android.util.Base64
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -37,7 +41,38 @@ class InstalledAppsModule : Module() {
         .sortedBy { it["label"] as? String ?: "" }
       apps
     }
+
+    Events("onNotificationQueued")
+
+    OnCreate {
+      NotifStore.onQueued = {
+        try { sendEvent("onNotificationQueued", mapOf<String, Any?>()) } catch (_: Throwable) {}
+      }
+    }
+
+    OnDestroy { NotifStore.onQueued = null }
+
+    Function("setReadApps") { apps: List<String>, edited: Boolean -> NotifStore.setApps(ctx(), apps, edited) }
+    Function("drainQueue") { NotifStore.drain(ctx()) }
+    Function("requeue") { json: String -> NotifStore.requeueJson(ctx(), json) }
+    Function("getRecent") { NotifStore.recent(ctx()) }
+    Function("addRecent") { app: String, result: String -> NotifStore.addRecent(ctx(), app, result) }
+    Function("isListenerEnabled") {
+      val c = ctx()
+      val flat = Settings.Secure.getString(c.contentResolver, "enabled_notification_listeners") ?: ""
+      flat.contains(c.packageName)
+    }
+    Function("openListenerSettings") {
+      ctx().startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    // asks Android to reconnect the listener if a battery manager (Honor, MIUI) unbound it
+    Function("rebindListener") {
+      val c = ctx()
+      try { NotificationListenerService.requestRebind(ComponentName(c, CukupNotificationListener::class.java)) } catch (_: Throwable) {}
+    }
   }
+
+  private fun ctx(): Context = appContext.reactContext?.applicationContext ?: throw Exception("React context lost")
 
   private fun iconBase64(drawable: Drawable): String {
     val size = 96

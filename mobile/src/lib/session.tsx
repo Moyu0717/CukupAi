@@ -7,6 +7,7 @@ import { refreshWidget } from "@/widget/handler";
 import { registerBackgroundRefresh } from "./background";
 import { updateTodayNotification } from "./today-notification";
 import { clearToday, removeLegacyKey } from "./today-cache";
+import { flushNotifications } from "./notification-listener";
 
 interface Ctx {
   session: Session | null;
@@ -77,6 +78,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       setError(null);
       setState(await api.state());
+      void flushNotifications();
       lastRefreshAt.current = Date.now();
     } catch (e) {
       const err = e as { status?: number; code?: string; message: string };
@@ -86,6 +88,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         try {
           await supabase.auth.refreshSession();
           setState(await api.state());
+          void flushNotifications();
           lastRefreshAt.current = Date.now();
         } catch (e2) {
           const err2 = e2 as { code?: string };

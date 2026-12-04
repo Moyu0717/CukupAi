@@ -1,22 +1,22 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { AppRegistry, NativeModules, Platform } from "react-native";
+import { requireOptionalNativeModule } from "expo-modules-core";
+import { Platform } from "react-native";
 import { api } from "./supabase";
 
-// Reads bank / e-wallet notifications (Android NotificationListenerService via
-// react-native-android-notification-listener) and sends ONLY the apps the user
-// picked to /api/ingest/notification. Everything else (chats, OTP apps, games)
-// never leaves the phone.
+// Reads bank / e-wallet notifications through CukupAI's own Android listener
+// (modules/installed-apps: CukupNotificationListener). The native side saves ONLY the
+// apps the user picked to an on-device queue; this file sends that queue to
+// /api/ingest/notification. Everything else (chats, OTP apps, games) never leaves the phone.
+// The queue survives the app being closed, so nothing is lost when Android blocks background work.
 
 // Default read list; the user edits it in Settings > Notifications > Apps to read.
-// Keep DEFAULT_FINANCE_APPS in sync with FINANCE_APPS in src/lib/notify.ts (backend).
+// Keep DEFAULT_FINANCE_APPS in sync with FINANCE_APPS in src/lib/notify.ts and NotifStore.kt.
 export const DEFAULT_FINANCE_APPS = [
   "my.com.tngdigital.ewallet", "com.maybank2u.life", "com.maybank2u.m2umobile", "com.cimb.cimbocto", "com.cimbmalaysia",
   "com.grabtaxi.passenger", "com.shopee.my", "com.shopeepay.my", "com.rhbgroup.rhbmobilebanking", "com.hongleongbank.hlbmobile",
   "com.pbebank.mpay", "com.bankislam.go", "my.com.bsn.mybsn", "com.boost.wallet", "com.bigpay",
 ];
 
-// Apps not in the fixed list are still finance apps when their package/label looks like a bank
-// or wallet (GX Bank, AEON, Boost Bank...). Case-insensitive substring match.
 const FINANCE_KEYWORDS = ["gxbank", "gx bank", "aeonbank", "boostbank", "bank", "ewallet", "e-wallet", "wallet", "pay"];
 
 /** Finance app by keyword: true when pkg or label contains any finance keyword (case-insensitive). */
@@ -25,127 +25,111 @@ export function looksLikeFinanceApp(pkg: string, label = ""): boolean {
   return FINANCE_KEYWORDS.some((k) => hay.includes(k));
 }
 
-const APPS_KEY = "notif:apps";
-const APPS_EDITED_KEY = "notif:apps-edited"; // set once the user saves their own whitelist
-let readApps: Set<string> = new Set(DEFAULT_FINANCE_APPS);
-let readAppsAt = 0; // when the cache was last refreshed from storage
-let listEdited = false; // false = never touched in Settings, so the keyword fallback still applies
-
-async function refreshReadApps() {
-  try {
-    const v = JSON.parse((await AsyncStorage.getItem(APPS_KEY)) ?? "null");
-    if (Array.isArray(v)) readApps = new Set(v.filter((x) => typeof x === "string"));
-    listEdited = (await AsyncStorage.getItem(APPS_EDITED_KEY)) === "1";
-  } catch {
-    // fall back to whatever we had: a broken store must not stop notifications
-  }
-  readAppsAt = Date.now();
-}
-
-/** Whether this notification app should be sent to the backend: picked by the user,
- *  in the default list, or — while the list has never been edited — keyword-matched
- *  (so GX Bank and friends work without a Settings visit). */
-export function isReadApp(pkg: string): boolean {
-  return readApps.has(pkg) || (!listEdited && looksLikeFinanceApp(pkg));
-}
-
-/** The packages this phone sends to the backend (first call loads it from storage). */
-export async function getReadApps(): Promise<string[]> {
-  if (Date.now() - readAppsAt > 30_000) await refreshReadApps();
-  return [...readApps];
-}
-
-/** Saves the read set; the notification path picks it up on its next refresh. */
-export async function setReadApps(pkgs: string[]) {
-  readApps = new Set(pkgs);
-  readAppsAt = Date.now();
-  listEdited = true; // user's own choice: the keyword fallback no longer applies
-  await AsyncStorage.setItem(APPS_KEY, JSON.stringify(pkgs));
-  await AsyncStorage.setItem(APPS_EDITED_KEY, "1");
-}
-
-const HEADLESS = "RNAndroidNotificationListenerHeadlessJs";
-const Native = NativeModules.RNAndroidNotificationListener as
-  | { getPermissionStatus(): Promise<"unknown" | "authorized" | "denied">; requestPermission(): void }
-  | undefined;
-
-interface RawNotification { app?: string; title?: string; titleBig?: string; text?: string; bigText?: string; time?: string }
-
-// On-device diagnostic log (never stores notification text, only package + outcome),
-// shown in Settings > Notifications so "bank alerts never arrive" can be debugged without adb.
-const RECENT_KEY = "notif:recent";
-const RECENT_MAX = 8;
+interface QueuedNotification { package: string; title: string; text: string; posted_at: number }
 export interface RecentEntry { app: string; at: number; result: string }
 
-const RM_AMOUNT = /RM\s?\d/i;
+interface NotifNative {
+  setReadApps(apps: string[], edited: boolean): void;
+  drainQueue(): QueuedNotification[];
+  requeue(json: string): void;
+  getRecent(): RecentEntry[];
+  addRecent(app: string, result: string): void;
+  isListenerEnabled(): boolean;
+  openListenerSettings(): void;
+  rebindListener(): void;
+  addListener?(event: string, cb: () => void): { remove(): void };
+}
 
-async function logRecent(app: string, result: string) {
+// Optional so Expo Go / web / an old APK without the module keep working.
+const Native = Platform.OS === "android" ? requireOptionalNativeModule<NotifNative>("InstalledApps") : null;
+const hasListener = () => !!Native && typeof Native.drainQueue === "function";
+
+const APPS_KEY = "notif:apps";
+const APPS_EDITED_KEY = "notif:apps-edited"; // set once the user saves their own whitelist
+
+/** The packages this phone sends to the backend. */
+export async function getReadApps(): Promise<string[]> {
   try {
-    const prev: RecentEntry[] = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? "[]");
-    const entry = { app, at: Date.now(), result };
-    await AsyncStorage.setItem(RECENT_KEY, JSON.stringify([...prev, entry].slice(-RECENT_MAX)));
+    const v = JSON.parse((await AsyncStorage.getItem(APPS_KEY)) ?? "null");
+    if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string");
   } catch {
-    // diagnostics must never break the real path
+    // broken store: fall back to the defaults
+  }
+  return [...DEFAULT_FINANCE_APPS];
+}
+
+/** Saves the read set here and in the native listener (which filters before anything is stored). */
+export async function setReadApps(pkgs: string[]) {
+  await AsyncStorage.setItem(APPS_KEY, JSON.stringify(pkgs));
+  await AsyncStorage.setItem(APPS_EDITED_KEY, "1");
+  if (hasListener()) Native!.setReadApps(pkgs, true);
+}
+
+/** Pushes the saved list to the native listener (it keeps its own copy for when the app is closed). */
+async function syncReadApps() {
+  if (!hasListener()) return;
+  const edited = (await AsyncStorage.getItem(APPS_EDITED_KEY)) === "1";
+  Native!.setReadApps(await getReadApps(), edited);
+}
+
+let flushing = false;
+
+/** Sends every queued bank notification to the backend; puts back whatever could not be sent. */
+export async function flushNotifications() {
+  if (!hasListener() || flushing) return;
+  flushing = true;
+  try {
+    const items = Native!.drainQueue();
+    for (let i = 0; i < items.length; i++) {
+      const n = items[i];
+      try {
+        const r = await api.ingestNotification({ package: n.package, title: n.title, text: n.text, posted_at: n.posted_at || Date.now() });
+        Native!.addRecent(n.package, `sent: ${r.status}`);
+      } catch (e) {
+        // signed out or offline: keep it for the next try
+        Native!.addRecent(n.package, `failed: ${(e as Error)?.message?.slice(0, 80) ?? "unknown error"}`);
+        Native!.requeue(JSON.stringify(items.slice(i)));
+        break;
+      }
+    }
+  } finally {
+    flushing = false;
   }
 }
 
-/** Last 8 finance/amount notifications the listener saw, newest last. Empty until the listener runs. */
+/** Last 8 picked-app notifications the listener saw and what happened to them, newest last. */
 export async function recentNotifications(): Promise<RecentEntry[]> {
+  if (!hasListener()) return [];
   try {
-    const v = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? "[]");
-    return Array.isArray(v) ? (v as RecentEntry[]) : [];
+    return Native!.getRecent();
   } catch {
     return [];
   }
 }
 
-let headlessStarted = false; // set by the first onNotification after this JS loads
-
-async function onNotification({ notification }: { notification?: string }) {
-  if (!notification) return;
-  let n: RawNotification;
-  try {
-    n = JSON.parse(notification) as RawNotification;
-  } catch {
-    return;
-  }
-  if (!headlessStarted) {
-    headlessStarted = true;
-    void logRecent("listener", "started");
-  }
-  const body = `${n.title ?? ""} ${n.titleBig ?? ""} ${n.text ?? ""} ${n.bigText ?? ""}`;
-  if (!n.app) return;
-  if (Date.now() - readAppsAt > 30_000) await refreshReadApps();
-  if (!isReadApp(n.app)) {
-    if (!RM_AMOUNT.test(body)) return; // not a finance app and no amount: ignore silently
-    void logRecent(n.app, "not in list");
-    return; // has an RM amount but the user didn't pick this app: never send it
-  }
-  const time = Number(n.time);
-  try {
-    const r = await api.ingestNotification({
-      package: n.app,
-      title: n.titleBig || n.title || "",
-      text: n.bigText || n.text || "",
-      posted_at: Number.isFinite(time) && time > 0 ? time : Date.now(),
-    });
-    void logRecent(n.app, `sent: ${r.status}`);
-  } catch (e) {
-    // signed out or offline: drop it, the user can still log by hand — but keep a trace
-    void logRecent(n.app, `failed: ${(e as Error)?.message?.slice(0, 80) ?? "unknown error"}`);
-  }
-}
-
+/** Called once from index.ts: sync the list, reconnect the listener, flush now and on every new item. */
 export function registerNotificationListener() {
-  if (Platform.OS === "android") AppRegistry.registerHeadlessTask(HEADLESS, () => onNotification);
+  if (!hasListener()) return;
+  void syncReadApps().catch(() => undefined);
+  try {
+    Native!.rebindListener();
+  } catch {
+    // older Android: nothing to do
+  }
+  Native!.addListener?.("onNotificationQueued", () => void flushNotifications());
+  void flushNotifications();
 }
 
 export async function listenerStatus(): Promise<"unknown" | "authorized" | "denied"> {
-  if (Platform.OS !== "android" || !Native) return "unknown";
-  return Native.getPermissionStatus().catch(() => "unknown" as const);
+  if (!hasListener()) return "unknown";
+  try {
+    return Native!.isListenerEnabled() ? "authorized" : "denied";
+  } catch {
+    return "unknown";
+  }
 }
 
 /** Opens Android's "Notification access" settings page. */
 export function openListenerSettings() {
-  Native?.requestPermission();
+  if (hasListener()) Native!.openListenerSettings();
 }

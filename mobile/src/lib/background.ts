@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import { fetchToday, refreshWidget } from "@/widget/handler";
 import { updateTodayNotification } from "./today-notification";
 import { api } from "./supabase";
+import { flushNotifications } from "./notification-listener";
 
 // Keeps the ongoing notification and the widget fresh while the app is closed (at most every ~30 min;
 // Android decides the exact time).
@@ -11,6 +12,7 @@ const TASK = "cukup-refresh-today";
 
 TaskManager.defineTask(TASK, async () => {
   try {
+    await flushNotifications().catch(() => undefined);
     const d = await fetchToday();
     if (d) {
       // the notification reads fields the widget data doesn't carry; fetch them separately
