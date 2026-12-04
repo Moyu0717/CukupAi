@@ -17,6 +17,17 @@ describe("notification parser", () => {
     expect(parseNotification("Promo", "Get RM5 off your next order!")).toEqual({ ok: false, reason: "ignored" });
     expect(parseNotification("Shopee", "Your order of RM30.00 is on the way")).toEqual({ ok: false, reason: "unclear" });
   });
+  it("handles Chinese bank texts", () => {
+    expect(parseNotification("MAE", "您已成功转账RM 8.00 给Celine Hew Boon Ling。")).toEqual({
+      ok: true, parsed: { type: "expense", amount: 8, merchant: "Celine Hew Boon Ling", category: "other" },
+    });
+    expect(parseNotification("OCTO", "您已收到来自ALI的RM 50.00")).toEqual({
+      ok: true, parsed: { type: "income", amount: 50, merchant: null, category: "other" },
+    });
+    expect(parseNotification("Maybank", "您已收到来自ALI的转账RM 50.00")).toEqual({
+      ok: true, parsed: { type: "income", amount: 50, merchant: null, category: "other" },
+    });
+  });
 });
 
 describe("ILMUcode review cases", () => {

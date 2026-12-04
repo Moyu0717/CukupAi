@@ -11,7 +11,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { api, supabase } from "@/lib/supabase";
 import { LANGS, useT } from "@/lib/i18n";
 import { C, rm } from "@/lib/theme";
-import { listenerStatus, openListenerSettings } from "@/lib/notification-listener";
+import { listenerStatus, openListenerSettings, recentNotifications, type RecentEntry } from "@/lib/notification-listener";
 import { clearTodayNotification, updateTodayNotification } from "@/lib/today-notification";
 import { clearToday } from "@/lib/today-cache";
 import { refreshWidget } from "@/widget/handler";
@@ -51,6 +51,8 @@ export default function Settings() {
   const [savingMoney, setSavingMoney] = useState(false);
   const [moneyMsg, setMoneyMsg] = useState<string | null>(null);
   const [simulating, setSimulating] = useState(false);
+  const [recent, setRecent] = useState<RecentEntry[]>([]);
+  const loadRecent = () => void recentNotifications().then(setRecent);
 
   // pre-fill (and re-sync) the form whenever the server profile changes
   useEffect(() => {
@@ -67,10 +69,17 @@ export default function Settings() {
   // notification-listener access can only change in Android's settings app, so re-check on return
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void listenerStatus().then(setAccess);
+      if (s === "active") {
+        void listenerStatus().then(setAccess);
+        loadRecent(); // headless-task log may have grown while the app was backgrounded
+      }
     });
     return () => sub.remove();
   }, []);
+
+  useEffect(() => {
+    if (openKey === "notif") loadRecent();
+  }, [openKey]);
 
   async function onDelete() {
     // irreversible server-side wipe: require a second tap before it happens
@@ -282,6 +291,18 @@ export default function Settings() {
         </View>
         <Button title={simulating ? tr.sending : tr.simulateBank} variant="ghost" onPress={simulate} disabled={simulating} />
         {msg && <Body soft>{msg}</Body>}
+        <View style={{ gap: 2, marginTop: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: "700", color: C.inkSoft }}>{tr.recentSeen}</Text>
+          {recent.length === 0 ? (
+            <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.nothingSeen}</Text>
+          ) : (
+            recent.map((e, i) => (
+              <Text key={i} style={{ fontSize: 11, color: C.inkSoft }} numberOfLines={1}>
+                {new Date(e.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}  {e.app}  {e.result}
+              </Text>
+            ))
+          )}
+        </View>
       </Section>
       <Card>
         <Pressable

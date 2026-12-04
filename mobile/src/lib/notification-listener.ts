@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppRegistry, NativeModules, Platform } from "react-native";
 import { api } from "./supabase";
 
@@ -19,6 +20,36 @@ const Native = NativeModules.RNAndroidNotificationListener as
 
 interface RawNotification { app?: string; title?: string; titleBig?: string; text?: string; bigText?: string; time?: string }
 
+// On-device diagnostic log (never stores notification text, only package + outcome),
+// shown in Settings > Notifications so "bank alerts never arrive" can be debugged without adb.
+const RECENT_KEY = "notif:recent";
+const RECENT_MAX = 8;
+export interface RecentEntry { app: string; at: number; result: string }
+
+const RM_AMOUNT = /RM\s?\d/i;
+
+async function logRecent(app: string, result: string) {
+  try {
+    const prev: RecentEntry[] = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? "[]");
+    const entry = { app, at: Date.now(), result };
+    await AsyncStorage.setItem(RECENT_KEY, JSON.stringify([...prev, entry].slice(-RECENT_MAX)));
+  } catch {
+    // diagnostics must never break the real path
+  }
+}
+
+/** Last 8 finance/amount notifications the listener saw, newest last. Empty until the listener runs. */
+export async function recentNotifications(): Promise<RecentEntry[]> {
+  try {
+    const v = JSON.parse((await AsyncStorage.getItem(RECENT_KEY)) ?? "[]");
+    return Array.isArray(v) ? (v as RecentEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+let headlessStarted = false; // set by the first onNotification after this JS loads
+
 async function onNotification({ notification }: { notification?: string }) {
   if (!notification) return;
   let n: RawNotification;
@@ -27,16 +58,29 @@ async function onNotification({ notification }: { notification?: string }) {
   } catch {
     return;
   }
-  if (!n.app || !FINANCE_APPS.has(n.app)) return;
+  if (!headlessStarted) {
+    headlessStarted = true;
+    void logRecent("listener", "started");
+  }
+  const body = `${n.title ?? ""} ${n.titleBig ?? ""} ${n.text ?? ""} ${n.bigText ?? ""}`;
+  if (!n.app || (!FINANCE_APPS.has(n.app) && !RM_AMOUNT.test(body))) return;
+  if (!FINANCE_APPS.has(n.app)) {
+    void logRecent(n.app, "not in list");
+    return; // has an RM amount but not a known finance app: never send it
+  }
   const time = Number(n.time);
-  await api
-    .ingestNotification({
+  try {
+    const r = await api.ingestNotification({
       package: n.app,
       title: n.titleBig || n.title || "",
       text: n.bigText || n.text || "",
       posted_at: Number.isFinite(time) && time > 0 ? time : Date.now(),
-    })
-    .catch(() => undefined); // signed out or offline: drop it, the user can still log by hand
+    });
+    void logRecent(n.app, `sent: ${r.status}`);
+  } catch (e) {
+    // signed out or offline: drop it, the user can still log by hand — but keep a trace
+    void logRecent(n.app, `failed: ${(e as Error)?.message?.slice(0, 80) ?? "unknown error"}`);
+  }
 }
 
 export function registerNotificationListener() {

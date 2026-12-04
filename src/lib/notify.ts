@@ -36,6 +36,12 @@ const STRONG_IN = /\b(credited|dikreditkan|received|receive|terima|diterima|refu
 const FROM_SOMEONE = /\b(?:dari|daripada|from)\s+(?!akaun|account|your|anda)[A-Za-z]/i;
 const TRANSFER = /\b(pindahan|transfer|duitnow)\b/i;
 const EXPENSE = /\b(paid|pay(?:ment)?|spent|purchase|transferred|sent|menghantar|bayaran|pembayaran|dibayar|pindahan|pindahan dana|transaction|transaksi|approved|diluluskan|duitnow|qr)\b/i;
+// Chinese bank texts. \b never matches next to CJK characters, so these are checked
+// separately, after STRONG_* and before the English rules.
+const ZH_EXPENSE = /转账成功|转账|付款|支付|消费|扣款|已付/;
+const ZH_INCOME = /收到|已收到|入账|到账|转入|收款/;
+// "您已成功转账RM 8.00 给Celine Hew Boon Ling。" -> everything after 给/向 up to 。 or end
+const ZH_MERCHANT = /[给向]([^。]{2,40}?)(?=。|$)/;
 const AMOUNT = /(?:RM|MYR)\s?([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/gi;
 // Amounts right after these words are the balance, not the transaction (review #3)
 const BALANCE_BEFORE = /(balance|baki|bal\.?|available|tersedia)\s*(?:is|ialah|:)?\s*$/i;
@@ -76,6 +82,8 @@ export function pickAmount(all: string): number | null {
 function direction(all: string): "expense" | "income" | null {
   if (STRONG_OUT.test(all)) return "expense";
   if (STRONG_IN.test(all)) return "income";
+  if (ZH_INCOME.test(all)) return "income";
+  if (ZH_EXPENSE.test(all)) return "expense";
   if (TRANSFER.test(all) && FROM_SOMEONE.test(all) && !/\b(to|kepada)\s+[A-Za-z]/i.test(all)) return "income";
   if (EXPENSE.test(all)) return "expense";
   return null;
@@ -93,7 +101,10 @@ export function parseNotification(title: string | null, text: string | null): Ru
   // Grab and ShopeePay put the merchant in the title (review #13)
   let merchant: string | null = null;
   for (const part of [text, title]) {
-    const m = part ? MERCHANT.exec(part)?.[1]?.trim() : undefined;
+    if (!part) continue;
+    const zh = ZH_MERCHANT.exec(part)?.[1]?.trim();
+    if (zh) { merchant = zh; break; }
+    const m = MERCHANT.exec(part)?.[1]?.trim();
     if (m && !NOT_MERCHANT.test(m)) { merchant = m; break; }
   }
   return { ok: true, parsed: { type, amount, merchant, category: guessCategory(all, type) } };
