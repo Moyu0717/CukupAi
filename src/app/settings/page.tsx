@@ -47,7 +47,7 @@ export default function SettingsPage() {
   const [settings] = useBuddy();
   const p = state?.profile;
 
-  const [money, setMoney] = useState({ balance: "", daily: "", date: "", income: "", cadence: "monthly" as "monthly" | "semester", stateCode: "MLK" });
+  const [money, setMoney] = useState({ balance: "", daily: "", date: "", income: "", cadence: "monthly" as "monthly" | "semester", stateCode: "" });
   const [savingMoney, setSavingMoney] = useState(false);
   const [moneyMsg, setMoneyMsg] = useState<string | null>(null);
   const [langMsg, setLangMsg] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export default function SettingsPage() {
       date: isoToDisplay(p.next_income_date),
       income: p.next_income === null || p.next_income === undefined ? "" : String(p.next_income),
       cadence: p.income_cadence === "semester" ? "semester" : "monthly",
-      stateCode: p.state_code ?? "MLK",
+      stateCode: p.state_code ?? "",
     });
   }, [p?.balance, p?.daily_essential, p?.next_income_date, p?.next_income, p?.income_cadence, p?.state_code]);
 
@@ -99,7 +99,8 @@ export default function SettingsPage() {
       // an emptied field with an amount on file clears the next allowance
       if (!incomeRaw && p.next_income != null) updates.next_income = null;
       if (money.cadence !== p.income_cadence) updates.income_cadence = money.cadence;
-      if (money.stateCode !== p.state_code) updates.state_code = money.stateCode;
+      // empty means no state chosen yet: don't send it
+      if (money.stateCode !== (p.state_code ?? "") && money.stateCode !== "") updates.state_code = money.stateCode;
       if (Object.keys(updates).length) {
         setState(await patchProfile(updates));
         await refresh();
@@ -214,6 +215,15 @@ export default function SettingsPage() {
             </div>
             <p className="mt-3 text-[13px] font-medium text-ink">{malay ? "Negeri" : "State"}</p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMoney({ ...money, stateCode: "" })}
+                className={`rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
+                  money.stateCode === "" ? "bg-forest text-white" : "bg-sand text-ink hover:bg-sand/70"
+                }`}
+              >
+                {malay ? "Pilih negeri anda" : "Choose your state"}
+              </button>
               {STATES.map(([code, name]) => (
                 <button
                   key={code}

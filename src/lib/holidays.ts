@@ -68,7 +68,8 @@ export async function getHolidays(country: string, stateCode?: string | null): P
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < DAY_MS) return { holidays: hit.data, source: url };
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000), cache: "no-store" }); // cached by the Map above
+    // Next data cache is shared across cold Vercel instances, so this stops blocking /api/state etc.
+    const res = await fetch(url, { next: { revalidate: 86400 }, signal: AbortSignal.timeout(1500) }); // also cached by the Map above
     if (!res.ok) throw new Error(`status ${res.status}`);
     const data = parseIcs(await res.text());
     cache.set(url, { at: Date.now(), data });
