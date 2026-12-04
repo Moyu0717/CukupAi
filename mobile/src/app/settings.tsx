@@ -134,6 +134,7 @@ export default function Settings() {
       const iso = money.date.trim() ? toIsoDate(money.date) : null;
       if ((iso ?? null) !== (p.next_income_date ?? null)) updates.next_income_date = iso;
       if (money.income.trim() && income !== (p.next_income ?? null)) updates.next_income = income;
+      else if (!money.income.trim() && p.next_income != null) updates.next_income = null;
       if (money.cadence !== p.income_cadence) updates.income_cadence = money.cadence;
       if (money.stateCode !== p.state_code) updates.state_code = money.stateCode;
       let result = Object.keys(updates).length ? await api.updateProfile(updates) : await api.state();

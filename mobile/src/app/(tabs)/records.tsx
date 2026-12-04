@@ -59,6 +59,7 @@ export default function Records() {
   const [editNoteStr, setEditNoteStr] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editCategory, setEditCategory] = useState("food");
+  const [editPlanId, setEditPlanId] = useState<string | null>(null);
   const [editErr, setEditErr] = useState<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const editSavingRef = useRef(false);
@@ -264,6 +265,7 @@ export default function Records() {
     setEditNoteStr(t.note ?? "");
     setEditDate(`${new Date(`${t.occurred_on}T00:00:00Z`).getUTCDate()}/${new Date(`${t.occurred_on}T00:00:00Z`).getUTCMonth() + 1}/${new Date(`${t.occurred_on}T00:00:00Z`).getUTCFullYear()}`);
     setEditCategory(t.category);
+    setEditPlanId(t.event_id ?? null);
     setEditErr(null);
   }
 
@@ -274,8 +276,13 @@ export default function Records() {
     setEditSaving(true);
     try {
       setEditErr(null);
-      const patch: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income" } = {};
+      const patch: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income"; event_id?: string | null } = {};
       if (editType !== t.type) patch.type = editType;
+      if (editType === "income") {
+        if (t.event_id !== null) patch.event_id = null;
+      } else if ((editPlanId ?? null) !== (t.event_id ?? null)) {
+        patch.event_id = editPlanId;
+      }
       const amt = num(editAmountStr);
       if (amt !== t.amount) patch.amount = amt;
       if (editCategory !== t.category) patch.category = editCategory;
@@ -664,6 +671,22 @@ export default function Records() {
                     </Pressable>
                   ))}
                 </View>
+                {editType === "expense" && plans.length > 0 && (
+                  <View style={{ gap: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.forPlan}</Text>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      <Pressable onPress={() => setEditPlanId(null)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: editPlanId === null ? C.forest : C.sand }}>
+                        <Text style={{ color: editPlanId === null ? "#fff" : C.ink, fontSize: 13 }}>{tr.notForPlan}</Text>
+                      </Pressable>
+                      {plans.map((p) => (
+                        <Pressable key={p.id} onPress={() => setEditPlanId(p.id)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: editPlanId === p.id ? C.forest : C.sand }}>
+                          <Text numberOfLines={1} style={{ color: editPlanId === p.id ? "#fff" : C.ink, fontSize: 13 }}>{p.name}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                    <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.forPlanHint}</Text>
+                  </View>
+                )}
                 {editErr && <Text style={{ color: C.risk, fontSize: 13 }}>{editErr}</Text>}
                 <Pressable
                   accessibilityRole="button"

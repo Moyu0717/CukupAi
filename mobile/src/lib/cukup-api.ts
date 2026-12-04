@@ -173,7 +173,7 @@ export function createCukupApi(opts: { baseUrl?: string; getToken: () => Promise
     addTransaction: (t: { type: "expense" | "income"; amount: number; category: string; note?: string; occurred_on?: string; event_id?: string; force?: boolean }) =>
       req<{ transaction: Transaction }>("POST", "/api/transactions", t),
     deleteTransaction: (id: string) => req<{ ok: true }>("DELETE", `/api/transactions/${id}`),
-    updateTransaction: (id: string, p: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income" }) =>
+    updateTransaction: (id: string, p: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income"; event_id?: string | null }) =>
       req<{ transaction: Transaction }>("PATCH", `/api/transactions/${id}`, p),
 
     // Planner
