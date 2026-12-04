@@ -142,8 +142,16 @@ export default function Planner() {
   async function saveItem() {
     const name = item.title.trim();
     const budget = num(item.budget);
-    if (!name || !(budget > 0)) {
-      setSheetErr(tr.needNameBudget);
+    if (!name) {
+      setSheetErr(tr.needTitle);
+      return;
+    }
+    if (!item.budget.trim() || !Number.isFinite(budget) || budget <= 0) {
+      setSheetErr(tr.needBudget);
+      return;
+    }
+    if (sheetKind === "once" && (num(item.paid) || 0) < 0) {
+      setSheetErr(tr.badPaid);
       return;
     }
     setSavingItem(true);

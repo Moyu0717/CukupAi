@@ -125,7 +125,7 @@ export default function Milo() {
     }
   }
 
-  const firstLine = tr.personaLine(buddy.persona, rm(state?.today_budget.left ?? 0));
+  const firstLine = state ? tr.personaLine(buddy.persona, rm(state.today_budget.left)) : "…";
 
   const render = ({ item, index }: { item: Msg; index: number }) => (
     <View style={{ alignItems: item.role === "user" ? "flex-end" : "flex-start", gap: 6 }}>

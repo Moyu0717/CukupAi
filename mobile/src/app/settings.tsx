@@ -68,6 +68,7 @@ export default function Settings() {
   const [money, setMoney] = useState({ balance: "", daily: "", date: "", income: "", cadence: "monthly" as "monthly" | "semester", stateCode: "MLK" });
   const [savingMoney, setSavingMoney] = useState(false);
   const [moneyMsg, setMoneyMsg] = useState<string | null>(null);
+  const [simulating, setSimulating] = useState(false);
 
   // pre-fill (and re-sync) the form whenever the server profile changes
   useEffect(() => {
@@ -157,9 +158,16 @@ export default function Settings() {
   }
 
   async function simulate() {
-    const r = await api.simulateNotification(Math.floor(Math.random() * 4));
-    setMsg(r.status === "proposed" ? tr.bankArrived : `Notification ${r.status}`);
-    setState(await api.state());
+    setSimulating(true);
+    try {
+      const r = await api.simulateNotification(Math.floor(Math.random() * 4));
+      setMsg(r.status === "proposed" ? tr.bankArrived : `Notification ${r.status}`);
+      setState(await api.state());
+    } catch (e) {
+      setMsg((e as Error).message || "Could not simulate. Try again.");
+    } finally {
+      setSimulating(false);
+    }
   }
 
   return (
@@ -260,7 +268,7 @@ export default function Settings() {
         />
         <Body soft>{access === "authorized" ? tr.accessOn : tr.accessOff}</Body>
         {access !== "authorized" && <Button title={tr.allowAccess} onPress={openListenerSettings} />}
-        <Button title={tr.simulateBank} variant="ghost" onPress={simulate} />
+        <Button title={simulating ? tr.sending : tr.simulateBank} variant="ghost" onPress={simulate} disabled={simulating} />
         {msg && <Body soft>{msg}</Body>}
       </Card>
       <Card>

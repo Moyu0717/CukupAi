@@ -58,7 +58,7 @@ export default function BuddyScreen() {
         <View style={{ height: 214, borderRadius: 28, backgroundColor: C.leaf, alignItems: "center", justifyContent: "flex-end", paddingBottom: 18 }}>
           <View style={{ position: "absolute", top: 16, left: 16, right: 16, ...glass, borderRadius: 16, padding: 12 }}>
             <Text style={{ fontSize: 13, fontWeight: "600", color: C.ink }}>
-              {tr.personaLine(draft.persona, rm(state?.today_budget.left ?? 0))}
+              {state ? tr.personaLine(draft.persona, rm(state.today_budget.left)) : "…"}
             </Text>
             <Text style={{ fontSize: 11, color: C.inkSoft }}>— {draft.name}</Text>
           </View>
