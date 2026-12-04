@@ -9,11 +9,11 @@ import { CalendarIcon, PinIcon, ReceiptIcon, SettingsIcon } from "@/components/i
 import { fetchPendingActions } from "@/lib/client";
 import { useApp } from "@/lib/app-shell";
 
-function greeting(): string {
+function greeting(malay: boolean): string {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) return malay ? "Selamat pagi" : "Good morning";
+  if (h < 18) return malay ? "Selamat petang" : "Good afternoon";
+  return malay ? "Selamat malam" : "Good evening";
 }
 
 const STATE_NAMES: Record<string, string> = {
@@ -48,10 +48,16 @@ const fmtDay = (d: string) =>
 
 type TodayBudgetStatus = "ok" | "tight" | "over";
 
-const STATUS_PILL: Record<TodayBudgetStatus, { label: string; cls: string }> = {
-  ok: { label: "On track", cls: "bg-sage-soft text-forest-deep" },
-  tight: { label: "Tight", cls: "bg-warn-bg text-warn" },
-  over: { label: "Over", cls: "bg-risk-bg text-risk" },
+const STATUS_PILL: Record<TodayBudgetStatus, { cls: string }> = {
+  ok: { cls: "bg-sage-soft text-forest-deep" },
+  tight: { cls: "bg-warn-bg text-warn" },
+  over: { cls: "bg-risk-bg text-risk" },
+};
+
+const STATUS_LABEL: Record<TodayBudgetStatus, { malay: string; english: string }> = {
+  ok: { malay: "Dalam landasan", english: "On track" },
+  tight: { malay: "Ketat", english: "Tight" },
+  over: { malay: "Terlebih hari ini", english: "Over today" },
 };
 
 export default function HomePage() {
@@ -59,7 +65,7 @@ export default function HomePage() {
   const { state, loading, error, previewMode, refresh, signOut, malay } = useApp();
   const [pendingCount, setPendingCount] = useState(0);
   const [greetingWord, setGreetingWord] = useState("");
-  useEffect(() => { setGreetingWord(greeting()); }, []);
+  useEffect(() => { setGreetingWord(greeting(malay)); }, [malay]);
 
   useEffect(() => {
     if (previewMode) {
@@ -138,7 +144,12 @@ export default function HomePage() {
           </h1>
           {daysToIncome != null && (
             <p className="mt-1.5 text-[13px] text-ink-soft">
-              {daysToIncome} {daysToIncome === 1 ? "day" : "days"} to your next allowance
+              {daysToIncome}{" "}
+            {malay
+              ? `${daysToIncome === 1 ? "hari" : "hari"} lagi sebelum elaun seterusnya`
+              : daysToIncome === 1
+                ? "day to your next allowance"
+                : "days to your next allowance"}
             </p>
           )}
         </div>
@@ -165,16 +176,16 @@ export default function HomePage() {
         {tb && (
           <div className="glass relative -mt-[86px] mx-4 rounded-3xl px-[18px] pt-3.5 pb-4">
             <div className="flex items-center justify-between">
-              <p className="text-[10.5px] font-bold tracking-[.08em] text-ink-soft">TODAY&apos;S BUDGET</p>
+              <p className="text-[10.5px] font-bold tracking-[.08em] text-ink-soft">{malay ? "BAJET HARI INI" : "TODAY&apos;S BUDGET"}</p>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_PILL[tb.status].cls}`}>
-                {STATUS_PILL[tb.status].label}
+                {malay ? STATUS_LABEL[tb.status].malay : STATUS_LABEL[tb.status].english}
               </span>
             </div>
             <div className="mt-1 flex items-baseline gap-1.5">
               <p className={`text-[30px] font-extrabold leading-tight ${over > 0 ? "text-risk" : "text-ink"}`}>
                 {over > 0 ? (malay ? `Lebih ${rm(over)}` : `Over by ${rm(over)}`) : rm(tb.left)}
               </p>
-              <p className="text-[12.5px] text-ink-soft">left of {rm(tb.allowance)}</p>
+              <p className="text-[12.5px] text-ink-soft">{malay ? `baki daripada ${rm(tb.allowance)}` : `left of ${rm(tb.allowance)}`}</p>
             </div>
             <div className="mt-2 h-1.5 rounded-full bg-ink/10">
               <div className={`h-full rounded-full ${over > 0 ? "bg-risk" : "bg-forest"}`} style={{ width: `${over > 0 ? 100 : barPct}%` }} />

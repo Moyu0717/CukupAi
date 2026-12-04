@@ -275,7 +275,9 @@ function PlannerInner() {
   const saveItem = async () => {
     const name = item.title.trim();
     const budget = num(item.budget);
-    if (!name || !(budget > 0)) return setSheetErr(malay ? "Sila isi nama dan bajet." : "Please fill in the name and budget.");
+    if (!name) return setSheetErr(malay ? "Sila isi tajuk." : "Please fill in the title.");
+    if (!(Number.isFinite(budget) && budget > 0))
+      return setSheetErr(malay ? "Sila masukkan bajet melebihi RM0." : "Please enter a budget above RM0.");
     setSavingItem(true);
     try {
       if (sheetKind === "once") {
@@ -285,6 +287,10 @@ function PlannerInner() {
           return;
         }
         const paid = num(item.paid) || 0;
+        if (item.paid.trim() !== "" && Number.isFinite(num(item.paid)) && num(item.paid) < 0) {
+          setSheetErr(malay ? "Jumlah dibayar tidak boleh negatif." : "Already paid can't be negative.");
+          return;
+        }
         if (sheetMode === "edit" && editingEvent) {
           await patchEvent(editingEvent.id, { name, date, budget });
         } else if (sheetMode === "edit" && editingPerson) {

@@ -289,8 +289,9 @@ export default function SettingsPage() {
         <Card className="p-4">
           <p className="text-[13px] font-semibold text-ink">{malay ? "Tentuan data anda" : "About your data"}</p>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">
-            Your numbers live in Supabase with row-level security — only you can read them. Milo never does the
-            maths itself; every amount is computed by tested code. Nothing is written until you press Confirm.
+            {malay
+              ? "Nombor anda disimpan dalam Supabase dengan row-level security — hanya anda boleh membacanya. Rakan anda tidak pernah mengira sendiri; setiap jumlah dikira oleh kod yang telah diuji. Tiada apa-apa ditulis sehingga anda tekan Sahkan."
+              : "Your numbers live in Supabase with row-level security — only you can read them. Your buddy never does the maths itself; every amount is computed by tested code. Nothing is written until you press Confirm."}
           </p>
         </Card>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useApp } from "@/lib/app-shell";
 
 export type LifelineDay = { date: string; balance: number };
 export type LifelineEvent = { name: string; date: string; budget: number };
@@ -16,13 +17,14 @@ const shortDate = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short" });
 
 export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) {
+  const { malay } = useApp();
   const n = days.length;
 
   if (n < 2) {
     return (
       <div className="rounded-3xl bg-card shadow-card px-4 pt-3.5 pb-2.5 font-display">
-        <div className="text-[14.5px] font-extrabold">Lifeline</div>
-        <div className="text-[11px] text-ink-soft">Your balance, day by day, until allowance</div>
+        <div className="text-[14.5px] font-extrabold">{malay ? "Talian hayat" : "Lifeline"}</div>
+        <div className="text-[11px] text-ink-soft">{malay ? "Baki anda, hari demi hari, sehingga elaun" : "Your balance, day by day, until allowance"}</div>
         <div className="py-6 text-center text-[12px] text-ink-soft">Not enough data yet</div>
       </div>
     );
@@ -60,11 +62,11 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
     <div className="rounded-3xl bg-card shadow-card px-4 pt-3.5 pb-2.5 font-display">
       <div className="flex items-start justify-between">
         <div>
-          <div className="text-[14.5px] font-extrabold">Lifeline</div>
-          <div className="text-[11px] text-ink-soft">Your balance, day by day, until allowance</div>
+          <div className="text-[14.5px] font-extrabold">{malay ? "Talian hayat" : "Lifeline"}</div>
+          <div className="text-[11px] text-ink-soft">{malay ? "Baki anda, hari demi hari, sehingga elaun" : "Your balance, day by day, until allowance"}</div>
         </div>
         <div className="text-right">
-          <div className="text-[10.5px] text-ink-soft">Lowest point</div>
+          <div className="text-[10.5px] text-ink-soft">{malay ? "Titik terendah" : "Lowest point"}</div>
           <div className="text-[15px] font-extrabold text-warn">
             RM{min.balance.toFixed(0)} · {shortDate(min.date)}
           </div>
@@ -126,8 +128,7 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
                   paintOrder="stroke"
                 >
                   {bigEvent.name} −RM{bigEvent.budget}
-                </text>
-              </>
+                </text>              </>
             )}
 
             {incomeIdx >= 0 && incomeAmount != null && (
@@ -153,7 +154,7 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
                   strokeLinejoin="round"
                   paintOrder="stroke"
                 >
-                  +RM{incomeAmount} allowance
+                  +RM{incomeAmount} {malay ? "elaun" : "allowance"}
                 </text>
               </>
             )}
@@ -172,7 +173,7 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
                 strokeLinejoin="round"
                 paintOrder="stroke"
               >
-                +RM{incomeAmount} allowance
+                +RM{incomeAmount} {malay ? "elaun" : "allowance"}
               </text>
             )}
 
@@ -191,12 +192,12 @@ export function LifelineCard({ days, events, incomeDate, incomeAmount }: Props) 
               strokeLinejoin="round"
               paintOrder="stroke"
             >
-              RM{balances[0].toFixed(0)} now
+              RM{balances[0].toFixed(0)} {malay ? "sekarang" : "now"}
             </text>
           </svg>
 
           <div className="flex justify-between text-[10.5px] text-ink-soft mt-0.5">
-            <span className="font-bold text-ink">Today</span>
+            <span className="font-bold text-ink">{malay ? "Hari ini" : "Today"}</span>
             <span>{midShort}</span>
             <span>{lastShort}</span>
           </div>

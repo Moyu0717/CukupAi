@@ -9,7 +9,7 @@ const SIZE = 64;
 const MARGIN = 12;
 const POS_KEY = "cukup.buddy.pos";
 const HINT_KEY = "cukup.buddy.hintSeen";
-const HIDDEN_PATHS = ["/", "/welcome", "/signin", "/reset-password", "/onboarding", "/milo", "/buddy"];
+const HIDDEN_PATHS = ["/", "/welcome", "/signin", "/reset-password", "/onboarding", "/milo", "/chat", "/buddy", "/settings"];
 
 type Side = "left" | "right";
 
@@ -171,7 +171,7 @@ export function FloatingBuddy() {
     if (!d) return;
     if (!d.moved) {
       dismissHint();
-      router.push("/milo");
+      router.push("/chat");
       return;
     }
     const bounds = columnBounds();
@@ -190,7 +190,7 @@ export function FloatingBuddy() {
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}
       aria-label={`${settings.name}, your buddy. Tap to talk.`}
-      className="fixed z-50"
+      className="fixed z-40"
       style={{
         left: x,
         top: y,

@@ -23,18 +23,18 @@ export default function BuddyPage() {
     setDraft(settings);
   }, [settings]);
 
-  const left = state?.today_budget?.left ?? 15.21;
+  const left = state?.today_budget?.left;
   const personaLabel = PERSONAS.find((p) => p.id === draft.persona)?.label ?? "";
 
   return (
-    <div className="font-display mx-auto min-h-dvh max-w-[430px] bg-page px-5 pb-28">
+    <div className="font-display mx-auto min-h-dvh max-w-[430px] bg-page px-5 pb-44">
       <PageTitle title="Your buddy" />
       <p className="text-[12.5px] text-ink-soft">Floats on every screen. Tap to talk, drag to move.</p>
 
       <div className="bg-leaf relative mt-4 h-[214px] overflow-hidden rounded-[28px]">
         <div className="flex flex-col items-center px-6 pt-5">
           <div className="glass w-full rounded-2xl p-3 text-[13px] font-semibold">
-            {personaLine(draft.persona, left)}
+            {left == null ? "…" : personaLine(draft.persona, left)}
           </div>
           <p className="text-ink-soft mt-1.5 self-end text-[11px]">— {draft.name || "Buddy"}</p>
         </div>

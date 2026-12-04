@@ -44,7 +44,7 @@ export default function WhatIfPage() {
 
 // useSearchParams needs a Suspense boundary during prerendering
 function WhatIfInner() {
-  const { state, loading: appLoading, malay } = useApp();
+  const { state, loading: appLoading, malay, previewMode } = useApp();
   const tabParam = useSearchParams().get("tab");
   const [tab, setTab] = useState<"buy" | "past">(tabParam === "past" ? "past" : "buy");
   useEffect(() => {
@@ -62,7 +62,7 @@ function WhatIfInner() {
           src="/assets/cukup/whatif-paths.webp"
           alt="Two branching paths with wooden signs: one smooth, one rocky"
         />
-        <PreviewBanner />
+        {previewMode && <PreviewBanner />}
 
         <SegTabs<"buy" | "past">
           value={tab}

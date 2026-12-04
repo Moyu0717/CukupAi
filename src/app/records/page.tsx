@@ -243,7 +243,12 @@ function RecordsInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tx, today]);
 
-  if (!loaded) return error ? <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void loadAll()} /></div> : <Loading />;
+  if (!loaded)
+    return error ? (
+      <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void loadAll()} /></div>
+    ) : (
+      <Loading label={malay ? "Memuatkan rekod anda…" : "Loading your records…"} />
+    );
 
   const plannedEvents = (events ?? []).filter((e) => e.status === "planned");
   const addCategories = type === "income" ? ["allowance", "salary", "other"] : CATEGORIES.filter((c) => !["salary", "allowance"].includes(c));
@@ -516,7 +521,9 @@ function RecordsInner() {
             disabled={actionBusy === "simulate"}
             className="mt-4 px-1 text-[12px] text-forest underline disabled:opacity-40"
           >
-            {malay ? "Simulasi amaran bank" : "Simulate a bank alert"}
+            {malay
+              ? actionBusy === "simulate" ? "Menghantar…" : "Simulasi amaran bank"
+              : actionBusy === "simulate" ? "Sending…" : "Simulate a bank alert"}
           </button>
         )}
         {showBank && (
@@ -691,9 +698,15 @@ function RecordsInner() {
                 )}
                 {addErr && <p className="mt-2.5 text-[12.5px] leading-relaxed text-risk">{addErr}</p>}
                 <Button type="submit" className="mt-3 w-full" disabled={busy}>
-                  {busy
-                    ? (malay ? "Menyimpan…" : "Saving…")
-                    : dupPending
+                  {busy ? (
+                    <>
+                      <span
+                        aria-hidden
+                        className="mr-2 inline-block h-3.5 w-3.5 shrink-0 rounded-full border-2 border-white/60 border-t-transparent animate-spin align-[-2px]"
+                      />
+                      {malay ? "Menyimpan…" : "Saving…"}
+                    </>
+                  ) : dupPending
                       ? (malay ? "Simpan juga" : "Save anyway")
                       : type === "income"
                         ? (malay ? "Tambah pendapatan" : "Add income")
@@ -981,6 +994,12 @@ function RecordsInner() {
           <Button className="mt-3 w-full" variant="danger" disabled={delBusy} onClick={() => void removeTx(confirmTx)}>
             {delBusy ? (malay ? "Memadam…" : "Deleting…") : (malay ? "Padam" : "Delete")}
           </Button>
+          <button
+            onClick={() => setConfirmTx(null)}
+            className="mt-2 w-full py-2 text-[13.5px] font-semibold text-ink-soft transition-colors hover:text-ink"
+          >
+            {malay ? "Batal" : "Cancel"}
+          </button>
         </Sheet>
       )}
       <BottomNav />
