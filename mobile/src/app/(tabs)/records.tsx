@@ -66,6 +66,7 @@ export default function Records() {
 
   // strip spaces and thousands separators before parsing typed amounts ("1,000" -> 1000)
   const num = (raw: string) => Number(raw.replace(/[\s,]/g, ""));
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   const load = useCallback(() => {
     api.transactions(50).then((x) => setTxs(x.transactions)).catch(() => undefined);
@@ -546,7 +547,7 @@ export default function Records() {
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {typeCategories.map((c) => (
                     <Pressable key={c} onPress={() => { setCategory(c); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
-                      <Text style={{ color: category === c ? "#fff" : C.ink, fontSize: 13 }}>{c}</Text>
+                      <Text style={{ color: category === c ? "#fff" : C.ink, fontSize: 13 }}>{cap(c)}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -589,7 +590,7 @@ export default function Records() {
                     <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink }}>{(t.category[0] ?? "").toUpperCase()}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: "700", color: C.ink }} numberOfLines={1}>{t.note ?? t.category}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: C.ink }} numberOfLines={1}>{t.note ?? cap(t.category)}</Text>
                     <Text style={{ fontSize: 10.5, color: C.inkSoft }} numberOfLines={1}>{fmtDay(t.occurred_on)}{t.source === "notification" ? " · auto" : ""}</Text>
                   </View>
                   <Text style={{ fontSize: 13.5, fontWeight: "700", color: t.type === "income" ? C.forestDeep : C.ink }}>
@@ -659,7 +660,7 @@ export default function Records() {
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                   {editCategories.map((c) => (
                     <Pressable key={c} onPress={() => setEditCategory(c)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: editCategory === c ? (editType === "income" ? C.forestDeep : C.forest) : C.sand }}>
-                      <Text style={{ color: editCategory === c ? "#fff" : C.ink, fontSize: 13 }}>{c}</Text>
+                      <Text style={{ color: editCategory === c ? "#fff" : C.ink, fontSize: 13 }}>{cap(c)}</Text>
                     </Pressable>
                   ))}
                 </View>

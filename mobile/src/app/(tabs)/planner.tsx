@@ -251,9 +251,9 @@ export default function Planner() {
     ]);
   }
 
-  // Semester card: the period covering today, or the next one starting later.
+  // Semester card: only term/exam periods count; the period covering today, or the next one starting later.
   const current = useMemo(() => {
-    const sorted = [...periods].sort((a, b) => a.start_date.localeCompare(b.start_date));
+    const sorted = periods.filter((p) => p.kind === "term" || p.kind === "exam").sort((a, b) => a.start_date.localeCompare(b.start_date));
     return sorted.find((p) => p.start_date <= today && p.end_date >= today) ?? sorted.find((p) => p.start_date > today) ?? null;
   }, [periods, today]);
   const nextBreak = useMemo(
@@ -612,6 +612,14 @@ export default function Planner() {
             )}
             {sheetErr && <Text style={{ color: C.risk, fontSize: 13 }}>{sheetErr}</Text>}
             <Button title={tr.saveItem} onPress={() => void saveItem()} disabled={savingItem} />
+            <Pressable
+              onPress={() => { setSheetErr(null); setSheetOpen(false); }}
+              hitSlop={10}
+              style={{ alignItems: "center", paddingVertical: 6 }}
+              accessibilityLabel={tr.cancelBtn}
+            >
+              <Text style={{ color: C.inkSoft, fontWeight: "700", fontSize: 14 }}>{tr.cancelBtn}</Text>
+            </Pressable>
             {sheetMode === "edit" && (editingEvent || editingPerson) && (
               <Pressable
                 onPress={() => {

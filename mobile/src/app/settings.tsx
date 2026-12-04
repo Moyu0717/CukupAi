@@ -1,5 +1,5 @@
 import * as Notifications from "expo-notifications";
-import { router } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { Switch, View, Pressable, Text, TextInput, Alert } from "react-native";
 import { Body, Button, Card, Label, Screen, s } from "@/components/ui";
@@ -163,6 +163,7 @@ export default function Settings() {
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: tr.settingsTitle }} />
       {p && (
         <Card>
           <Label>{tr.myMoney}</Label>
