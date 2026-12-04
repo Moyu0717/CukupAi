@@ -1,13 +1,13 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { BottomNav, Card, Loading, rm, PreviewBanner } from "@/components/ui";
 import { SegTabs } from "@/components/SegTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { BalanceAreaChart, EmptyLeaves } from "@/components/illustrations";
 import { useApp } from "@/lib/app-shell";
-import { fetchWhatIf, fetchRewind, type WhatIfResponse, type Rewind, type Transaction } from "@/lib/client";
+import { fetchWhatIf, fetchRewind, fetchTransactions, type WhatIfResponse, type Rewind, type Transaction } from "@/lib/client";
 import { previewWhatIf } from "@/lib/preview";
 
 const fmtDay = (d: string | null) =>
@@ -45,11 +45,32 @@ export default function WhatIfPage() {
 // useSearchParams needs a Suspense boundary during prerendering
 function WhatIfInner() {
   const { state, loading: appLoading, malay, previewMode } = useApp();
+  const router = useRouter();
   const tabParam = useSearchParams().get("tab");
   const [tab, setTab] = useState<"buy" | "past">(tabParam === "past" ? "past" : "buy");
   useEffect(() => {
     if (tabParam === "buy" || tabParam === "past") setTab(tabParam);
   }, [tabParam]);
+
+  // the Past tab needs more history than the 20 transactions in the state payload
+  const [pastTxs, setPastTxs] = useState<Transaction[] | null>(null);
+  useEffect(() => {
+    if (tab !== "past" || previewMode || appLoading) return;
+    let alive = true;
+    fetchTransactions()
+      .then((r) => {
+        if (alive) setPastTxs(r.transactions);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [tab, previewMode, appLoading]);
+
+  // signed-out visitors (not preview mode) get the sign-in flow, like records/planner
+  useEffect(() => {
+    if (!previewMode && !appLoading && !state) router.replace("/welcome");
+  }, [previewMode, appLoading, state, router]);
 
   if (!state) return <Loading label="Preparing scenarios…" />;
 
@@ -74,7 +95,7 @@ function WhatIfInner() {
         />
 
         <div className="mt-4 space-y-3">
-          {tab === "buy" ? <Future /> : <Past txs={state.transactions} />}
+          {tab === "buy" ? <Future /> : <Past txs={previewMode ? state.transactions : (pastTxs ?? state.transactions)} />}
         </div>
 
         <div className="mt-4">

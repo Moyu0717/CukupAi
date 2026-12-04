@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Card, Button, PageTitle } from "@/components/ui";
 import { useApp } from "@/lib/app-shell";
-import { signInWithPassword, signUpWithPassword, requestPasswordReset, supabaseConfigured } from "@/lib/client";
+import { getSession, signInWithPassword, signUpWithPassword, requestPasswordReset, supabaseConfigured } from "@/lib/client";
 
 // Email + password, same as the mobile app. Old magic links still complete via
 // tryCompleteMagicLink in the app shell.
@@ -33,11 +33,19 @@ export default function SignIn() {
     setBusy(true);
     try {
       // email confirmation is off in our Supabase, so sign-up signs in directly
-      if (mode === "signin") await signInWithPassword(email, password);
-      else await signUpWithPassword(email, password);
-      // let the root gate decide: returning users go to /home, new ones onboarding
-      await refresh();
-      router.replace("/");
+      if (mode === "signin") {
+        await signInWithPassword(email, password);
+        // let the root gate decide: returning users go to /home, new ones onboarding
+        await refresh();
+        router.replace("/");
+      } else {
+        await signUpWithPassword(email, password);
+        if (getSession()) {
+          // a fresh account has no profile yet — go straight to onboarding
+          await refresh();
+          router.replace("/onboarding");
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {

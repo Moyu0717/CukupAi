@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Card, Pill, PreviewBanner, rm, Loading } from "@/components/ui";
+import { Card, Pill, PreviewBanner, rm, Loading, BottomNav } from "@/components/ui";
 import { EmptyLeaves } from "@/components/illustrations";
 import { MicIcon, SendIcon, CheckIcon, CloseIcon, AlertIcon, CalendarIcon, WalletIcon, ArrowDownIcon, ChevronLeft, EditIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import { useBuddy, PERSONAS, personaLine } from "@/lib/buddy";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   sendChat,
   confirmAction,
@@ -233,7 +234,13 @@ function Waveform({ active }: { active: boolean }) {
 }
 
 export default function MiloPage() {
-  const { state, previewMode, setState, refresh, malay } = useApp();
+  const { state, previewMode, setState, refresh, malay, loading: appLoading } = useApp();
+  const router = useRouter();
+
+  // signed-out visitors (not preview mode) get the sign-in flow, like records/planner
+  useEffect(() => {
+    if (!previewMode && !appLoading && !state) router.replace("/welcome");
+  }, [previewMode, appLoading, state, router]);
   const [settings, saveSettings] = useBuddy();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -358,7 +365,7 @@ export default function MiloPage() {
   const budgetLeft = state.today_budget?.left ?? 0;
 
   return (
-    <div className="paper-texture min-h-dvh pb-32">
+    <div className="paper-texture min-h-dvh pb-[152px]">
       <div className="mx-auto max-w-md px-5">
         <div className="mt-2 flex items-center gap-3">
           <Link
@@ -459,8 +466,8 @@ export default function MiloPage() {
         </div>
       </div>
 
-      {/* composer */}
-      <div className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-card/95 backdrop-blur-sm">
+      {/* composer, stacked directly above the bottom navigation */}
+      <div className="pb-safe fixed inset-x-0 bottom-[84px] z-40 border-t border-line/80 bg-card/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-md items-center gap-2 px-4 py-3">
           <button
             onClick={recording ? stopRecording : () => void startRecording()}
@@ -489,6 +496,7 @@ export default function MiloPage() {
           </button>
         </div>
       </div>
+      <BottomNav />
     </div>
   );
 }

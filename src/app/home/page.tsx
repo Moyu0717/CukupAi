@@ -67,20 +67,30 @@ export default function HomePage() {
   const [greetingWord, setGreetingWord] = useState("");
   useEffect(() => { setGreetingWord(greeting(malay)); }, [malay]);
 
-  useEffect(() => {
+  const loadPending = () => {
     if (previewMode) {
       setPendingCount(2);
       return;
     }
-    let alive = true;
     fetchPendingActions()
-      .then((r) => {
-        if (alive) setPendingCount(r.actions.length);
-      })
+      .then((r) => setPendingCount(r.actions.length))
       .catch(() => {});
-    return () => {
-      alive = false;
+  };
+
+  useEffect(() => {
+    loadPending();
+    // confirming happens on /records — refresh the count when the user comes
+    // back to this tab or the window regains focus
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadPending();
     };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previewMode]);
 
   if (loading) return <Loading label="Reading your lifeline…" />;
@@ -94,7 +104,7 @@ export default function HomePage() {
   }
 
   const { profile, lifeline, events, today_budget: tb, birthdays } = state;
-  const name = profile.display_name?.split(" ")[0] ?? "there";
+  const name = profile.display_name?.split(" ")[0] ?? null;
   const daysToIncome = profile.next_income_date
     ? Math.max(0, Math.round((new Date(`${profile.next_income_date}T00:00:00`).getTime() - new Date(`${state.today}T00:00:00`).getTime()) / 86400000))
     : null;
@@ -139,8 +149,13 @@ export default function HomePage() {
         {/* ── Greeting ── */}
         <div className="px-5 mt-5">
           <h1 className="font-sans text-[32px] leading-[37px] font-extrabold tracking-tight text-ink">
-            {greetingWord},<br />
-            {name}
+            {greetingWord}
+            {name && (
+              <>
+                ,<br />
+                {name}
+              </>
+            )}
           </h1>
           {daysToIncome != null && (
             <p className="mt-1.5 text-[13px] text-ink-soft">
@@ -176,7 +191,7 @@ export default function HomePage() {
         {tb && (
           <div className="glass relative -mt-[86px] mx-4 rounded-3xl px-[18px] pt-3.5 pb-4">
             <div className="flex items-center justify-between">
-              <p className="text-[10.5px] font-bold tracking-[.08em] text-ink-soft">{malay ? "BAJET HARI INI" : "TODAY&apos;S BUDGET"}</p>
+              <p className="text-[10.5px] font-bold tracking-[.08em] text-ink-soft">{malay ? "BAJET HARI INI" : "TODAY'S BUDGET"}</p>
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_PILL[tb.status].cls}`}>
                 {malay ? STATUS_LABEL[tb.status].malay : STATUS_LABEL[tb.status].english}
               </span>

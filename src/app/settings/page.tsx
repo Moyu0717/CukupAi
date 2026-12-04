@@ -199,6 +199,13 @@ export default function SettingsPage() {
               onChange={(e) => setMoney({ ...money, income: e.target.value })}
               className={inputCls}
             />
+            {money.income.trim() === "" && p.next_income != null && (
+              <p className="mt-1 text-[11.5px] text-warn">
+                {malay
+                  ? "Menyimpan akan membuang jumlah elaun seterusnya."
+                  : "Saving will remove your next allowance amount."}
+              </p>
+            )}
             <div className="mt-3 flex gap-2">
               {([["monthly", malay ? "Bulanan" : "Monthly"], ["semester", malay ? "Semester" : "Semester"]] as const).map(([k, label]) => (
                 <button

@@ -155,7 +155,8 @@ async function getSupabase() {
     // background, and without this listener every API call would keep using
     // the token captured at page load until it expires (~1h).
     sharedSb.auth.onAuthStateChange((_event, s) => {
-      session = s ? { access_token: s.access_token, user: { email: s.user?.email } } : session;
+      // a sign-out event must null the cache, not keep the stale token
+      session = s ? { access_token: s.access_token, user: { email: s.user?.email } } : null;
       notify();
     });
   }
@@ -257,6 +258,10 @@ export async function signOutLocal(): Promise<void> {
   } catch {
     /* best effort — the in-memory session is already cleared */
   }
+  // belt-and-braces: no API call after sign-out may send the old token,
+  // even if a background auth event raced with the clearing above
+  session = null;
+  sharedSb = null;
   notify();
 }
 

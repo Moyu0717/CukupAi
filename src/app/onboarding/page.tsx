@@ -18,7 +18,7 @@ const STEPS = ["Balance", "Daily essentials", "Emergency reserve", "Next income"
 
 export default function Onboarding() {
   const router = useRouter();
-  const { setState } = useApp();
+  const { setState, malay } = useApp();
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [balance, setBalance] = useState("");
@@ -29,7 +29,7 @@ export default function Onboarding() {
   const [incomeMin, setIncomeMin] = useState("");
   const [incomeMax, setIncomeMax] = useState("");
   const [cadence, setCadence] = useState<"monthly" | "semester">("monthly");
-  const [stateCode, setStateCode] = useState("MLK");
+  const [stateCode, setStateCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -49,6 +49,8 @@ export default function Onboarding() {
       if (incomeMin.trim() !== "" && incomeMax.trim() !== "" && num(incomeMin) > num(incomeMax))
         return setError("Min can't be more than max.");
     }
+    if (step === STEPS.length - 1 && !stateCode)
+      return setError(malay ? "Sila pilih negeri anda." : "Please choose your state.");
     if (step < STEPS.length - 1) return setStep(step + 1);
     void finish();
   };
