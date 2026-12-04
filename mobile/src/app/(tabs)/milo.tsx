@@ -176,18 +176,9 @@ export default function Milo() {
           <BuddyAvatar look={buddy.look} size={46} />
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontSize: 16, fontWeight: "800", color: C.ink }}>{buddy.name}</Text>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              {([["gentle", tr.personaGentle], ["cheeky", tr.personaCheeky], ["coach", tr.personaCoach]] as const).map(([p, label]) => (
-                <Pressable
-                  key={p}
-                  accessibilityLabel={label}
-                  onPress={() => setBuddy({ ...buddy, persona: p })}
-                  style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: buddy.persona === p ? C.forest : C.sand }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: "600", color: buddy.persona === p ? "#fff" : C.ink }}>{label}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <Text style={{ fontSize: 12, color: C.ink }} numberOfLines={1}>
+              {buddy.persona === "gentle" ? tr.personaGentle : buddy.persona === "cheeky" ? tr.personaCheeky : tr.personaCoach} · EN / BM / 中文
+            </Text>
           </View>
           <Pressable
             accessibilityLabel="Customise buddy"
@@ -196,6 +187,18 @@ export default function Milo() {
           >
             <Text style={{ fontSize: 20, color: C.ink }}>✎</Text>
           </Pressable>
+        </View>
+        <View style={{ flexDirection: "row", gap: 6, paddingHorizontal: 16, paddingBottom: 8 }}>
+          {([["gentle", tr.personaGentle], ["cheeky", tr.personaCheeky], ["coach", tr.personaCoach]] as const).map(([p, label]) => (
+            <Pressable
+              key={p}
+              accessibilityLabel={label}
+              onPress={() => setBuddy({ ...buddy, persona: p })}
+              style={{ flex: 1, borderRadius: 999, paddingVertical: 6, backgroundColor: buddy.persona === p ? C.forest : C.sand, alignItems: "center" }}
+            >
+              <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: buddy.persona === p ? "#fff" : C.ink }}>{label}</Text>
+            </Pressable>
+          ))}
         </View>
         <FlatList ref={listRef} data={msgs} renderItem={render} keyExtractor={(_, i) => String(i)} contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled" onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })} />
         <View style={{ flexDirection: "row", gap: 8, padding: 12, borderTopWidth: 1, borderColor: C.line }}>
