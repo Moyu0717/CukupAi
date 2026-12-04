@@ -4,7 +4,8 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
 import { BuddyProvider } from "@/lib/buddy";
-import { SessionProvider } from "@/lib/session";
+import { useT } from "@/lib/i18n";
+import { SessionProvider, useSession } from "@/lib/session";
 import { C } from "@/lib/theme";
 import { setupNotifications } from "@/lib/today-notification";
 
@@ -20,16 +21,36 @@ export default function RootLayout() {
     <SessionProvider>
       <BuddyProvider>
       <StatusBar style="dark" />
-      <View style={{ flex: 1, backgroundColor: C.bg }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.cream } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="signin" />
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="settings" options={{ headerShown: true, title: "Settings", headerStyle: { backgroundColor: C.cream } }} />
-          <Stack.Screen name="notif-apps" options={{ headerShown: true, title: "Apps to read", headerStyle: { backgroundColor: C.cream } }} />
-        </Stack>
-      </View>
+      <NotifLang />
+      <RootStack />
       </BuddyProvider>
     </SessionProvider>
+  );
+}
+
+// The notification channel is created once at launch; re-run it whenever the
+// profile language changes so the channel name follows.
+function NotifLang() {
+  const { state } = useSession();
+  const lang = state?.profile.language ?? null;
+  useEffect(() => {
+    void setupNotifications(lang);
+  }, [lang]);
+  return null;
+}
+
+// Inside SessionProvider so the header titles follow the profile language.
+function RootStack() {
+  const tr = useT();
+  return (
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.cream } }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="signin" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="settings" options={{ headerShown: true, title: tr.settingsTitle, headerStyle: { backgroundColor: C.cream } }} />
+        <Stack.Screen name="notif-apps" options={{ headerShown: true, title: tr.readApps, headerStyle: { backgroundColor: C.cream } }} />
+      </Stack>
+    </View>
   );
 }

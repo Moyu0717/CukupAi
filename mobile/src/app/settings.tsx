@@ -111,7 +111,7 @@ export default function Settings() {
       reset();
       router.replace("/onboarding");
     } catch (e) {
-      setMsg((e as Error).message || "Could not delete your data. Try again.");
+      setMsg((e as Error).message || tr.errDeleteAll);
     } finally {
       setDeleting(false);
       setConfirmDelete(false);
@@ -147,7 +147,7 @@ export default function Settings() {
       setMoneyMsg(tr.saved);
       setTimeout(() => setMoneyMsg(null), 3000);
     } catch (e) {
-      setMoneyMsg((e as Error).message || "Could not save. Try again.");
+      setMoneyMsg((e as Error).message || tr.errSave);
     } finally {
       setSavingMoney(false);
     }
@@ -184,10 +184,10 @@ export default function Settings() {
     setSimulating(true);
     try {
       const r = await api.simulateNotification(Math.floor(Math.random() * 4));
-      setMsg(r.status === "proposed" ? tr.bankArrived : `Notification ${r.status}`);
+      setMsg(r.status === "proposed" ? tr.bankArrived : tr.notifStatus(r.status));
       setState(await api.state());
     } catch (e) {
-      setMsg((e as Error).message || "Could not simulate. Try again.");
+      setMsg((e as Error).message || tr.errSimulate);
     } finally {
       setSimulating(false);
     }

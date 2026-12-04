@@ -241,7 +241,7 @@ function Past() {
               api
                 .rewind({ transaction_id: t.id })
                 .then(setR)
-                .catch((e) => setErr((e as Error).message || "Could not rewind. Try again."));
+                .catch((e) => setErr((e as Error).message || tr.errRewind));
             }}
             style={{ minHeight: 48, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line, flexDirection: "row", justifyContent: "space-between", alignItems: "center", backgroundColor: picked === t.id ? C.sageSoft : "transparent" }}
           >

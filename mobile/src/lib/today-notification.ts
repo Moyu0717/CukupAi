@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import type { TodayBudget } from "./cukup-api";
+import { DICTS, langOf } from "./i18n";
 import { getSetting } from "./settings";
 
 // The ongoing "RMxx left for today" notification. Android shows ongoing notifications on the
@@ -8,10 +9,10 @@ import { getSetting } from "./settings";
 const ID = "cukup-today";
 const CHANNEL = "today";
 
-export async function setupNotifications(malay = false) {
+export async function setupNotifications(lang?: string | null) {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(CHANNEL, {
-    name: malay ? "Bajet hari ini" : "Today's budget",
+    name: DICTS[langOf(lang)].wChannelName,
     importance: Notifications.AndroidImportance.LOW, // no sound, no pop-up
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     showBadge: false,

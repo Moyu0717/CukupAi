@@ -1,4 +1,5 @@
 import { API_URL } from "./config";
+import { DICTS } from "./i18n";
 import { supabase } from "./supabase";
 
 // React Native's FormData takes {uri, name, type} instead of a Blob, so the shared client's
@@ -14,12 +15,12 @@ export function transcribeFile(uri: string): Promise<string> {
       xhr.timeout = 30000;
       xhr.open("POST", `${API_URL}/api/transcribe`);
       if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-      xhr.onerror = () => reject(new Error(`Speech to text failed (${xhr.status})`));
-      xhr.ontimeout = () => reject(new Error("Speech to text failed (timeout)"));
+      xhr.onerror = () => reject(new Error(DICTS.en.sttFailed(String(xhr.status))));
+      xhr.ontimeout = () => reject(new Error(DICTS.en.sttFailed("timeout")));
       xhr.onload = () => {
         const data = safeJson(xhr.responseText);
         if (xhr.status >= 200 && xhr.status < 300) resolve(String(data?.text ?? ""));
-        else reject(new Error(data?.error ?? `Speech to text failed (${xhr.status})`));
+        else reject(new Error(data?.error ?? DICTS.en.sttFailed(String(xhr.status))));
       };
       xhr.send(form);
     })().catch(reject);

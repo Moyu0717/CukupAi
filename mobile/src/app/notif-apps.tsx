@@ -53,11 +53,16 @@ export default function NotifApps() {
   // One row per app: everything the native module found, plus anything already
   // in the read set or "recently seen with an amount" that the list doesn't cover
   // (no native module, or an app that was since uninstalled).
+  // When the module works, saved apps that are NOT on this phone are hidden —
+  // they'd show as bare package names with no icon. They stay in the read list
+  // (setReadApps), so the listener keeps reading them.
   const rows = useMemo<InstalledApp[] | null>(() => {
     if (!read) return null;
     const apps = installed ?? [];
     const byPackage = new Map(apps.map((a) => [a.packageName, a]));
-    for (const pkg of read) if (!byPackage.has(pkg)) byPackage.set(pkg, { packageName: pkg, label: pkg, icon: "" });
+    if (!hasInstalledAppsModule()) {
+      for (const pkg of read) if (!byPackage.has(pkg)) byPackage.set(pkg, { packageName: pkg, label: pkg, icon: "" });
+    }
     for (const pkg of seen) if (!byPackage.has(pkg)) byPackage.set(pkg, { packageName: pkg, label: pkg, icon: "" });
     const q = query.trim().toLowerCase();
     const matched = [...byPackage.values()].filter(

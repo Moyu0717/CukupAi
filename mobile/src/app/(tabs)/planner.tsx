@@ -96,7 +96,7 @@ export default function Planner() {
       else setErr(null);
       return await fn();
     } catch (e) {
-      const msg = (e as Error).message || "Something went wrong. Try again.";
+      const msg = (e as Error).message || tr.siSomethingWrong;
       if (toSheet) setSheetErr(msg);
       else setErr(msg);
       return null;
@@ -580,7 +580,7 @@ export default function Planner() {
                       return;
                     }
                     void run(async () => {
-                      await api.addCalendar([{ kind: "holiday", label: hol.name || "Holiday", start_date: date, end_date: date }]);
+                      await api.addCalendar([{ kind: "holiday", label: hol.name || tr.holidayFallback, start_date: date, end_date: date }]);
                       setHol({ name: "", date: "" });
                       load();
                       void refresh();

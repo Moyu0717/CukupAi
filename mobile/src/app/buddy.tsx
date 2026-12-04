@@ -43,7 +43,7 @@ export default function BuddyScreen() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <Pressable
             onPress={leave}
-            accessibilityLabel="Back"
+            accessibilityLabel={tr.back}
             accessibilityRole="button"
             style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
           >

@@ -33,12 +33,12 @@ export default function Home() {
     setRefreshing(true);
     void Promise.resolve(refresh()).finally(() => setRefreshing(false));
   }, [refresh]);
-  if (!state) return error ? <SafeAreaView style={{ flex: 1, padding: 20, backgroundColor: C.cream }}><ErrorNote message={error} onRetry={refresh} /></SafeAreaView> : <Loading label="Reading your lifeline…" />;
+  if (!state) return error ? <SafeAreaView style={{ flex: 1, padding: 20, backgroundColor: C.cream }}><ErrorNote message={error} onRetry={refresh} /></SafeAreaView> : <Loading label={tr.readingLifeline} />;
   const t = state.today_budget;
   const tone = TONE[t.status];
   const label = t.status === "ok" ? tr.onTrack : t.status === "tight" ? tr.tight : tr.overToday;
   const over = Math.max(0, t.spent - t.allowance);
-  const firstName = state.profile.display_name?.split(" ")[0] ?? "there";
+  const firstName = state.profile.display_name?.split(" ")[0] ?? tr.nameFallback;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? tr.goodMorning : hour < 18 ? tr.goodAfternoon : tr.goodEvening;
   const stateName = STATE_NAMES[state.profile.state_code ?? ""] ?? "Malaysia";

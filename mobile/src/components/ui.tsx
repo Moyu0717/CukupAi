@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useT } from "@/lib/i18n";
 import { C, shadow } from "@/lib/theme";
 
 // Android ignores the platform placeholder color unless it is set explicitly.
@@ -64,10 +65,11 @@ export function Loading({ label = "Loading…" }: { label?: string }) {
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const tr = useT();
   return (
     <Card style={{ backgroundColor: C.riskBg }}>
       <Text style={{ color: C.risk }}>{message}</Text>
-      {onRetry && <Button title="Try again" variant="ghost" onPress={onRetry} />}
+      {onRetry && <Button title={tr.tryAgain} variant="ghost" onPress={onRetry} />}
     </Card>
   );
 }

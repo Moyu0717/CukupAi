@@ -252,7 +252,7 @@ export default function Records() {
       else await api.reject(id);
       load();
     } catch (e) {
-      fail((e as Error).message || "Could not update the pending record.", "list");
+      fail((e as Error).message || tr.errUpdatePending, "list");
     } finally {
       setDecidingId(null);
     }

@@ -15,6 +15,7 @@ export interface WidgetData {
   lowDate: string | null;
   shortfallDate: string | null;
   ms: boolean;
+  lang: "en" | "ms" | "zh";
 }
 
 // Last known widget data, so the widget can draw something when it is offline.
@@ -43,6 +44,7 @@ export function widgetDataFrom(s: AppState): WidgetData {
     lowDate: lowDay?.date ?? null,
     shortfallDate: s.lifeline.shortfall_date,
     ms: s.profile.language === "ms",
+    lang: s.profile.language === "ms" ? "ms" : s.profile.language === "zh" ? "zh" : "en",
   };
 }
 

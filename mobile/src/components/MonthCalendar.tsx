@@ -14,16 +14,14 @@ const todayParts = () => {
   return { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
 };
 export type CalLocale = "en" | "ms" | "zh";
-// Month names are shared with DateField's pretty date so both follow the app language.
+// Month/weekday names live in i18n so every screen and the widget share one table.
+// The calendar starts on Monday, so its weekday row uses weekdaysMon (Mon-first).
+import { DICTS, type Lang } from "@/lib/i18n";
 export const CAL_MONTHS: Record<CalLocale, string[]> = {
-  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-  ms: ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"],
-  zh: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
+  en: DICTS.en.monthNames, ms: DICTS.ms.monthNames, zh: DICTS.zh.monthNames,
 };
-const WEEKDAYS: Record<CalLocale, string[]> = {
-  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  ms: ["Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd"],
-  zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+const WEEKDAYS: Record<Lang, string[]> = {
+  en: DICTS.en.weekdaysMon, ms: DICTS.ms.weekdaysMon, zh: DICTS.zh.weekdaysMon,
 };
 // profile.language ("ms" = Malay, "zh" = Chinese) -> calendar locale, English otherwise.
 export const calLocale = (lang: string | null | undefined): CalLocale => (lang === "ms" ? "ms" : lang === "zh" ? "zh" : "en");

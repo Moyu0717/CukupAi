@@ -5,6 +5,7 @@ import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, V
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
 import { Icon } from "@/components/Icon";
+import { MiloSimChart } from "@/components/MiloSimChart";
 import { Body, Button, Card, PH, Pill, s } from "@/components/ui";
 import { useBuddy } from "@/lib/buddy";
 import type { ChatReply, ChatTurn, ProposedAction } from "@/lib/cukup-api";
@@ -92,6 +93,7 @@ export default function Milo() {
       const heard = await transcribeFile(uri);
       setBusy(false);
       if (heard) await send(heard);
+      else setMsgs((m) => [...m, { role: "assistant", content: tr.voiceEmpty }]);
     } catch (e) {
       setRecording(false);
       setBusy(false);
@@ -156,8 +158,8 @@ export default function Milo() {
             {rows.map((r) => <Body key={r.k}>{r.text}</Body>)}
             {done[a.id] ? <Body soft>{done[a.id]}</Body> : (
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}><Button title={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? tr.yesDelete : tr.confirmBtn} variant={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? "danger" : "primary"} onPress={() => act(a, true)} disabled={actingId === a.id} /></View>
-                <View style={{ flex: 1 }}><Button title={tr.cancelBtn} variant="ghost" onPress={() => act(a, false)} disabled={actingId === a.id} /></View>
+                <View style={{ flex: 1 }}><Button title={actingId === a.id ? tr.savingBtn : a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? tr.yesDelete : tr.confirmBtn} variant={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? "danger" : "primary"} onPress={() => act(a, true)} disabled={actingId != null} /></View>
+                <View style={{ flex: 1 }}><Button title={tr.cancelBtn} variant="ghost" onPress={() => act(a, false)} disabled={actingId != null} /></View>
               </View>
             )}
           </Card>
@@ -165,6 +167,11 @@ export default function Milo() {
       })}
       {item.reply?.preview && <Body soft>{tr.safeToSpend(rm(item.reply.preview.safe_to_spend_before), rm(item.reply.preview.safe_to_spend_after))}</Body>}
       {item.reply?.rewind && <Body soft>{tr.rewindLine(item.reply.rewind.count, rm(item.reply.rewind.amount), item.reply.rewind.extra_days_covered)}</Body>}
+      {item.reply?.simulation && item.role === "assistant" && (
+        <Card style={{ width: "85%" }}>
+          <MiloSimChart baseline={item.reply.simulation.baseline.days} simulated={item.reply.simulation.simulated.days} />
+        </Card>
+      )}
     </View>
   );
 
@@ -173,7 +180,7 @@ export default function Milo() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8 }}>
           <Pressable
-            accessibilityLabel="Back"
+            accessibilityLabel={tr.back}
             onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
             style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
           >
@@ -187,7 +194,7 @@ export default function Milo() {
             </Text>
           </View>
           <Pressable
-            accessibilityLabel="Customise buddy"
+            accessibilityLabel={tr.customiseBuddy}
             onPress={() => router.push("/buddy")}
             style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card, alignItems: "center", justifyContent: "center" }}
           >

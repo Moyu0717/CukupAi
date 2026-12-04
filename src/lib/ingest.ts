@@ -4,7 +4,7 @@ import { loadProfile } from "./data";
 import { ApiError } from "./http";
 import { chat } from "./llm";
 import { describeAction } from "./milo";
-import { FINANCE_APPS, guessCategory, isFinanceApp, parseNotification, type ParsedNotification } from "./notify";
+import { FINANCE_APPS, guessCategory, parseNotification, type ParsedNotification } from "./notify";
 import { findDuplicate, recordTransaction } from "./ops";
 import { check } from "./supabase";
 import { todayMY } from "./time";
@@ -89,11 +89,14 @@ export async function ingestNotification(supabase: SupabaseClient, n: IncomingNo
     return { status: "ignored" as const, reason: rules.ok ? "unclear" : rules.reason };
   }
 
+  // Never let a raw package name ("com.gxbank.app") become the note: use a
+  // readable name for known keyword-matched apps, or nothing.
+  const pkgNote = n.package.toLowerCase().includes("gxbank") ? "GX Bank" : null;
   const args = transactionArgs({
     type: parsed.type,
     amount: parsed.amount,
     category: parsed.category,
-    note: parsed.merchant ?? FINANCE_APPS[n.package] ?? (isFinanceApp(n.package) ? n.package : null),
+    note: parsed.merchant ?? FINANCE_APPS[n.package] ?? pkgNote,
     occurred_on: todayMY(n.posted_at ?? new Date()),
   });
   const profile = await loadProfile(supabase);

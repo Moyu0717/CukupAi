@@ -161,6 +161,25 @@ const en = {
   loadingMonth: "Loading older records…",
   loading: "Loading…",
   searchApps: "Search apps",
+  back: "Back", customiseBuddy: "Customise buddy",
+  voiceEmpty: "Didn't catch that. Try again.",
+  readingLifeline: "Reading your lifeline…", nameFallback: "there",
+  lowestAmt: (a: string) => `Lowest ${a}`,
+  errDeleteAll: "Could not delete your data. Try again.",
+  errSave: "Could not save. Try again.",
+  errSimulate: "Could not simulate. Try again.",
+  errRewind: "Could not rewind. Try again.",
+  errUpdatePending: "Could not update the pending record.",
+  notifStatus: (s: string) => `Notification ${s}`,
+  sttFailed: (s: string) => `Speech to text failed (${s})`,
+  holidayFallback: "Holiday",
+  weekdaysMon: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  // Home-screen widget (picked from WidgetData.lang, not hooks — the widget renders natively)
+  wOpenApp: "Open CukupAI to see your lifeline",
+  wOverPrefix: "Over by RM", wOverSuffix: " today", wLeftSuffix: " left today",
+  wDaysToAllowance: "days to allowance",
+  wNow: "Now", wRunsOut: "Runs out", wLowest: "Lowest",
+  wChannelName: "Today's budget",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -323,6 +342,24 @@ const ms: Strings = {
   loadingMonth: "Memuatkan rekod lama…",
   loading: "Memuatkan…",
   searchApps: "Cari aplikasi",
+  back: "Kembali", customiseBuddy: "Ubah rakan",
+  voiceEmpty: "Tidak dengar. Cuba lagi.",
+  readingLifeline: "Membaca talian hayat anda…", nameFallback: "",
+  lowestAmt: (a) => `Terendah ${a}`,
+  errDeleteAll: "Tidak dapat memadam data anda. Cuba lagi.",
+  errSave: "Tidak dapat menyimpan. Cuba lagi.",
+  errSimulate: "Tidak dapat mensimulasikan. Cuba lagi.",
+  errRewind: "Tidak dapat memutar balik. Cuba lagi.",
+  errUpdatePending: "Tidak dapat mengemas kini rekod tertunda.",
+  notifStatus: (s) => `Notifikasi ${s}`,
+  sttFailed: (s) => `Tutur ke teks gagal (${s})`,
+  holidayFallback: "Cuti",
+  weekdaysMon: ["Isn", "Sel", "Rab", "Kha", "Jum", "Sab", "Ahd"],
+  wOpenApp: "Buka CukupAI untuk lihat talian hayat anda",
+  wOverPrefix: "Lebih RM", wOverSuffix: " hari ini", wLeftSuffix: " baki hari ini",
+  wDaysToAllowance: "hari lagi sebelum elaun",
+  wNow: "Sekarang", wRunsOut: "Habis pada", wLowest: "Terendah",
+  wChannelName: "Bajet hari ini",
 };
 const zh: Strings = {
   home: "主页", planner: "计划", milo: "Milo", whatIf: "假如", records: "记账",
@@ -484,6 +521,24 @@ const zh: Strings = {
   loadingMonth: "正在加载更早的记录…",
   loading: "加载中…",
   searchApps: "搜索应用",
+  back: "返回", customiseBuddy: "自定义伙伴",
+  voiceEmpty: "没听清楚，请再说一次。",
+  readingLifeline: "正在读取你的生命线…", nameFallback: "",
+  lowestAmt: (a) => `最低 ${a}`,
+  errDeleteAll: "删除数据失败。请重试。",
+  errSave: "保存失败。请重试。",
+  errSimulate: "模拟失败。请重试。",
+  errRewind: "倒回失败。请重试。",
+  errUpdatePending: "无法更新待确认的记录。",
+  notifStatus: (s) => `通知 ${s}`,
+  sttFailed: (s) => `语音转文字失败（${s}）`,
+  holidayFallback: "假期",
+  weekdaysMon: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+  wOpenApp: "打开 CukupAI 查看你的生命线",
+  wOverPrefix: "超支 RM", wOverSuffix: "（今天）", wLeftSuffix: " 今天剩余",
+  wDaysToAllowance: "天后到下次津贴",
+  wNow: "现在", wRunsOut: "用完于", wLowest: "最低",
+  wChannelName: "今日预算",
 };
 
 /** Selectable app languages; "zh" = Simplified Chinese, others fall back to English. */
@@ -498,3 +553,9 @@ export function useT(): Strings {
   const lang = state?.profile.language;
   return lang === "zh" ? zh : lang === "ms" ? ms : en;
 }
+
+// Raw dictionaries and helpers for places that can't use hooks (home-screen widget
+// renders natively) or need the full locale tables (calendar weekdays/months).
+export const DICTS = { en, ms, zh } as const;
+export type Lang = keyof typeof DICTS;
+export const langOf = (lang: string | null | undefined): Lang => (lang === "ms" ? "ms" : lang === "zh" ? "zh" : "en");
