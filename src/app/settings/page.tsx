@@ -76,7 +76,8 @@ export default function SettingsPage() {
     if (!p) return;
     const balance = money.balance.trim() ? parseAmount(money.balance) : p.balance;
     const daily = money.daily.trim() ? parseAmount(money.daily) : p.daily_essential;
-    const income = money.income.trim() ? parseAmount(money.income) : p.next_income ?? 0;
+    const incomeRaw = money.income.trim();
+    const income = incomeRaw ? parseAmount(incomeRaw) : p.next_income ?? 0;
     if (![balance, daily, income].every((n) => Number.isFinite(n) && n >= 0)) {
       setMoneyMsg(malay ? "Sila masukkan nombor yang sah." : "Please enter a valid number.");
       return;
@@ -94,7 +95,9 @@ export default function SettingsPage() {
       if (money.daily.trim() && daily !== p.daily_essential) updates.daily_essential = daily;
       const iso = money.date.trim() ? toIsoDate(money.date) : null;
       if ((iso ?? null) !== (p.next_income_date ?? null)) updates.next_income_date = iso;
-      if (money.income.trim() && income !== (p.next_income ?? null)) updates.next_income = income;
+      if (incomeRaw && income !== (p.next_income ?? null)) updates.next_income = income;
+      // an emptied field with an amount on file clears the next allowance
+      if (!incomeRaw && p.next_income != null) updates.next_income = null;
       if (money.cadence !== p.income_cadence) updates.income_cadence = money.cadence;
       if (money.stateCode !== p.state_code) updates.state_code = money.stateCode;
       if (Object.keys(updates).length) {

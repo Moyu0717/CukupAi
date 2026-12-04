@@ -233,8 +233,8 @@ function Waveform({ active }: { active: boolean }) {
 }
 
 export default function MiloPage() {
-  const { state, previewMode, setState, refresh } = useApp();
-  const [settings] = useBuddy();
+  const { state, previewMode, setState, refresh, malay } = useApp();
+  const [settings, saveSettings] = useBuddy();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -374,6 +374,21 @@ export default function MiloPage() {
             <p className="text-[11.5px] text-ink-soft">
               {PERSONAS.find((p) => p.id === settings.persona)?.label} · EN / BM / 中文
             </p>
+            <div className="mt-1.5 flex gap-1.5">
+              {PERSONAS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => saveSettings({ ...settings, persona: p.id })}
+                  aria-pressed={settings.persona === p.id}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    settings.persona === p.id ? "bg-forest text-cream" : "bg-sand text-ink-soft hover:text-ink"
+                  }`}
+                >
+                  {malay ? (p.id === "gentle" ? "Lembut" : p.id === "cheeky" ? "Nakal" : "Jurulatih") : p.label}
+                </button>
+              ))}
+            </div>
           </div>
           <Link
             href="/buddy"

@@ -171,6 +171,7 @@ function RecordsInner() {
   const [editNoteStr, setEditNoteStr] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editCategory, setEditCategory] = useState("food");
+  const [editPlanId, setEditPlanId] = useState<string | null>(null);
   const [editErr, setEditErr] = useState("");
   const [editBusy, setEditBusy] = useState(false);
 
@@ -343,6 +344,7 @@ function RecordsInner() {
     const d = new Date(`${t.occurred_on}T00:00:00`);
     setEditDate(`${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`);
     setEditCategory(t.category);
+    setEditPlanId(t.event_id ?? null);
     setEditErr("");
   };
 
@@ -352,7 +354,7 @@ function RecordsInner() {
     setEditBusy(true);
     setEditErr("");
     try {
-      const patch: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income" } = {};
+      const patch: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income"; event_id?: string | null } = {};
       const amt = num(editAmountStr);
       if (!(amt > 0)) {
         setEditErr(malay ? "Masukkan jumlah yang sah." : "Enter a valid amount.");
@@ -361,6 +363,9 @@ function RecordsInner() {
       if (editType !== t.type) patch.type = editType;
       if (amt !== t.amount) patch.amount = amt;
       if (editCategory !== t.category) patch.category = editCategory;
+      // switching to Income always unlinks the record from a plan
+      const effectivePlanId = editType === "income" ? null : editPlanId;
+      if (effectivePlanId !== (t.event_id ?? null)) patch.event_id = effectivePlanId;
       if ((editNoteStr.trim() || null) !== t.note) patch.note = editNoteStr.trim() || null;
       const converted = normalizeDate(editDate);
       if (!converted) {
@@ -905,6 +910,23 @@ function RecordsInner() {
               </button>
             ))}
           </div>
+          {editType === "expense" && plannedEvents.length > 0 && (
+            <>
+              <p className="mt-3 text-[12px] font-semibold text-ink-soft">
+                {malay ? "Adakah ini untuk rancangan? (pilihan)" : "Is this for a plan? (optional)"}
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => setEditPlanId(null)} className={chip(editPlanId === null, false)}>
+                  {malay ? "Tidak" : "No"}
+                </button>
+                {plannedEvents.map((p) => (
+                  <button key={p.id} type="button" onClick={() => setEditPlanId(p.id)} className={chip(editPlanId === p.id, false)}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {editErr && <p className="mt-2.5 text-[12.5px] leading-relaxed text-risk">{editErr}</p>}
           <Button
             className="mt-3 w-full"

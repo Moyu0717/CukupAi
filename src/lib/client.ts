@@ -344,7 +344,7 @@ export const createTransaction =(t: {
   force?: boolean;
   event_id?: string;
 }) => post<{ transaction: Transaction }>("/api/transactions", t);
-export const updateTransaction = (id: string, p: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income" }) => api<{ transaction: Transaction }>(`/api/transactions/${id}`, { method: "PATCH", body: JSON.stringify(p) });
+export const updateTransaction = (id: string, p: { amount?: number; category?: string; note?: string | null; occurred_on?: string; type?: "expense" | "income"; event_id?: string | null }) => api<{ transaction: Transaction }>(`/api/transactions/${id}`, { method: "PATCH", body: JSON.stringify(p) });
 export const deleteTransaction = (id: string) => api(`/api/transactions/${id}`, { method: "DELETE" });
 export const fetchTransactions = () => get<{ transactions: Transaction[] }>("/api/transactions?limit=100");
 export const fetchEvents = () => get<{ events: EventItem[] }>("/api/events");
