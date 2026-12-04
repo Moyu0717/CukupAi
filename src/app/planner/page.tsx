@@ -6,6 +6,7 @@ import { Card, BottomNav, PreviewBanner, rm, Loading, ErrorNote, Button } from "
 import { SegTabs } from "@/components/SegTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyLeaves } from "@/components/illustrations";
+import { CloseIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import {
   fetchEvents,
@@ -448,6 +449,9 @@ function PlannerInner() {
 
   const tileBg = { plan: "bg-butter", birthday: "bg-peach", holiday: "bg-leaf" };
 
+// Calendar period markers: small coloured dots instead of emoji icons.
+const periodDot: Record<CalendarPeriod["kind"], string> = { break: "#F5D27A", exam: "#D9822B", holiday: "#8FAE7C", term: "#4F6B42" };
+
   const rowShell = (children: ReactNode, onClick?: () => void, key?: string) =>
     onClick ? (
       <div
@@ -636,16 +640,19 @@ function PlannerInner() {
                 </p>
                 {(periods ?? []).map((p) => (
                   <div key={p.id ?? `${p.kind}-${p.start_date}`} className="flex items-center gap-2">
-                    <p className="min-w-0 flex-1 truncate text-[15px] text-ink">
-                      {p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label}: {fmtShort(p.start_date)} – {fmtShort(p.end_date)}
+                    <p className="flex min-w-0 flex-1 items-center gap-2 truncate text-[15px] text-ink">
+                      <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: periodDot[p.kind] }} />
+                      <span className="truncate">
+                        {p.label}: {fmtShort(p.start_date)} – {fmtShort(p.end_date)}
+                      </span>
                     </p>
                     {p.id && (
                       <button
                         onClick={() => setDeleting({ kind: "period", id: p.id!, name: p.label })}
                         aria-label={malay ? `Buang ${p.label}` : `Delete ${p.label}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-ink-soft transition-colors hover:bg-sand/60 hover:text-risk"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sand/60 hover:text-risk"
                       >
-                        ✕
+                        <CloseIcon size={14} aria-hidden />
                       </button>
                     )}
                   </div>
@@ -670,8 +677,9 @@ function PlannerInner() {
                   <div className="mt-2 rounded-[14px] bg-cream/70 p-3">
                     <ul className="space-y-1.5">
                       {calParsed.map((p, i) => (
-                        <li key={i} className="text-[13px] text-ink">
-                          {p.kind === "break" ? "🌴" : p.kind === "exam" ? "📝" : p.kind === "holiday" ? "🏖" : "📚"} {p.label}: {fmtShort(p.start_date)} – {fmtShort(p.end_date)}
+                        <li key={i} className="flex items-center gap-2 text-[13px] text-ink">
+                          <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: periodDot[p.kind] }} />
+                          {p.label}: {fmtShort(p.start_date)} – {fmtShort(p.end_date)}
                         </li>
                       ))}
                     </ul>
@@ -767,9 +775,9 @@ function PlannerInner() {
                       askDelete(r.kind, r.id, r.name);
                     }}
                     aria-label={malay ? `Buang ${r.name}` : `Delete ${r.name}`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-ink-soft transition-colors hover:bg-sand/60 hover:text-risk"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sand/60 hover:text-risk"
                   >
-                    ✕
+                    <CloseIcon size={14} aria-hidden />
                   </button>
                 </div>
               ))}
@@ -794,9 +802,9 @@ function PlannerInner() {
                 type="button"
                 onClick={closeSheet}
                 aria-label="Close"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-ink-soft transition-colors hover:bg-sand/60 hover:text-ink"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sand/60 hover:text-ink"
               >
-                ✕
+                <CloseIcon size={14} aria-hidden />
               </button>
             </div>
             <form

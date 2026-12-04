@@ -212,3 +212,24 @@ export const PinIcon = ({ className, size }: IconProps) => (
     <circle cx="12" cy="10" r="2.2" />
   </svg>
 );
+
+export const ShoppingBagIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M5 8.5h14l-1.2 11a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8.5Z" />
+    <path d="M8.5 11V7a3.5 3.5 0 0 1 7 0v4" />
+  </svg>
+);
+
+export const InfoCircleIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 11v5M12 8v.5" />
+  </svg>
+);
+
+export const RotateCcwIcon = ({ className, size }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M4 5v5h5" />
+    <path d="M4.5 10a8 8 0 1 1 1.7 6.5" />
+  </svg>
+);

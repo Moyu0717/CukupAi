@@ -744,9 +744,9 @@ function RecordsInner() {
                     onClick={(e) => { e.stopPropagation(); setConfirmTx(t); }}
                     disabled={delBusy}
                     aria-label={`${malay ? "Padam" : "Delete"} ${t.note || t.category}`}
-                    className="shrink-0 text-[12px] font-medium text-ink-soft/70 transition-colors hover:text-risk disabled:opacity-40"
+                    className="shrink-0 text-ink-soft/70 transition-colors hover:text-risk disabled:opacity-40"
                   >
-                    ✕
+                    <CloseIcon size={14} aria-hidden />
                   </button>
                 </Card>
               </div>
@@ -822,7 +822,7 @@ function RecordsInner() {
                       aria-label={`${malay ? "Padam" : "Delete"} ${r.who}`}
                       className="flex h-8 w-8 shrink-0 items-center justify-center text-ink-soft transition-colors hover:text-risk disabled:opacity-40"
                     >
-                      ✕
+                      <CloseIcon size={14} aria-hidden />
                     </button>
                     <button
                       onClick={() => { setRepayId(repayId === r.id ? null : r.id); setRepayMode("all"); setRepayAmount(""); setRecvErr(""); }}

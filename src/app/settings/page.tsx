@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Card, PageTitle, Button, Pill } from "@/components/ui";
+import { SegTabs } from "@/components/SegTabs";
 import { SproutLogo } from "@/components/illustrations";
 import { ChevronRight } from "@/components/icons";
 import { BuddyAvatar } from "@/components/BuddyAvatar";
@@ -114,9 +115,9 @@ export default function SettingsPage() {
     }
   }
 
-  async function toggleLanguage(v: boolean) {
+  async function toggleLanguage(v: "mixed" | "ms" | "zh") {
     try {
-      setState(await patchProfile({ language: v ? "ms" : "mixed" }));
+      setState(await patchProfile({ language: v }));
     } catch (e) {
       setLangMsg(e instanceof Error ? e.message : null);
     }
@@ -174,9 +175,6 @@ export default function SettingsPage() {
               onChange={(e) => setMoney({ ...money, balance: e.target.value })}
               className={inputCls}
             />
-            <p className="mt-1 text-[11.5px] text-ink-soft">
-              {malay ? "Tersilap? Betulkan dan kami akan betulkan." : "Got this wrong? Change it and we'll correct it."}
-            </p>
             <p className="mt-3 text-[13px] font-medium text-ink">{malay ? "Belanja harian" : "Daily spending"}</p>
             <input
               inputMode="decimal"
@@ -201,9 +199,7 @@ export default function SettingsPage() {
             />
             {money.income.trim() === "" && p.next_income != null && (
               <p className="mt-1 text-[11.5px] text-warn">
-                {malay
-                  ? "Menyimpan akan membuang jumlah elaun seterusnya."
-                  : "Saving will remove your next allowance amount."}
+                {malay ? "Menyimpan akan buang jumlah elaun." : "Saving will clear this amount."}
               </p>
             )}
             <div className="mt-3 flex gap-2">
@@ -266,25 +262,21 @@ export default function SettingsPage() {
             </span>
             <ChevronRight size={16} className="text-ink-soft" />
           </Link>
-          <div className="flex items-center gap-3 border-t border-line/70 py-3.5">
-            <span className="flex-1">
-              <span className="block text-[13.5px] font-medium text-ink">{malay ? "Bahasa" : "Language"}</span>
-              <span className="text-ink-soft block text-[12px]">
-                {malay ? "Paparkan aplikasi dalam Bahasa Melayu" : "Show the app in Bahasa Melayu"}
-              </span>
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={malay}
-              aria-label="Bahasa Melayu"
-              onClick={() => void toggleLanguage(!malay)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${malay ? "bg-forest" : "bg-sand"}`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${malay ? "left-[22px]" : "left-0.5"}`}
-              />
-            </button>
+          <div className="border-t border-line/70 py-3.5">
+            <span className="block text-[13.5px] font-medium text-ink">{malay ? "Bahasa" : "Language"}</span>
+            <SegTabs<"mixed" | "ms" | "zh">
+              size="sm"
+              value={(p?.language === "ms" || p?.language === "zh" ? p.language : "mixed") as "mixed" | "ms" | "zh"}
+              onChange={(k) => void toggleLanguage(k)}
+              tabs={[
+                { key: "mixed", label: "English" },
+                { key: "ms", label: "Bahasa Melayu" },
+                { key: "zh", label: "中文" },
+              ]}
+            />
+            {p?.language === "zh" && (
+              <p className="mt-2 text-[12px] text-ink-soft">The website shows English; the app and your buddy use 中文.</p>
+            )}
           </div>
           {langMsg && <p className="pb-3 text-[12.5px] text-risk">{langMsg}</p>}
         </Card>
@@ -305,10 +297,8 @@ export default function SettingsPage() {
 
         <Card className="p-4">
           <p className="text-[13px] font-semibold text-ink">{malay ? "Tentuan data anda" : "About your data"}</p>
-          <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">
-            {malay
-              ? "Nombor anda disimpan dalam Supabase dengan row-level security — hanya anda boleh membacanya. Rakan anda tidak pernah mengira sendiri; setiap jumlah dikira oleh kod yang telah diuji. Tiada apa-apa ditulis sehingga anda tekan Sahkan."
-              : "Your numbers live in Supabase with row-level security — only you can read them. Your buddy never does the maths itself; every amount is computed by tested code. Nothing is written until you press Confirm."}
+          <p className="mt-1.5 text-[12.5px] text-ink-soft">
+            {malay ? "Disimpan dalam Supabase; hanya anda boleh baca." : "Stored in Supabase; only you can read it."}
           </p>
         </Card>
 

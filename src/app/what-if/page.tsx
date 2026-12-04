@@ -6,6 +6,7 @@ import { BottomNav, Card, Loading, rm, PreviewBanner } from "@/components/ui";
 import { SegTabs } from "@/components/SegTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { BalanceAreaChart, EmptyLeaves } from "@/components/illustrations";
+import { InfoCircleIcon, ShoppingBagIcon } from "@/components/icons";
 import { useApp } from "@/lib/app-shell";
 import { fetchWhatIf, fetchRewind, fetchTransactions, type WhatIfResponse, type Rewind, type Transaction } from "@/lib/client";
 import { previewWhatIf } from "@/lib/preview";
@@ -149,8 +150,8 @@ function Future() {
     <>
       <div className="glass rounded-[22px] p-3.5">
         <div className="flex items-center gap-3">
-          <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-butter text-[18px]" aria-hidden>
-            🛍
+          <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[14px] bg-butter text-forest-deep" aria-hidden>
+            <ShoppingBagIcon size={20} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[12px] text-ink-soft">{malay ? "Bagaimana jika saya beli ini hari ini?" : "What if I buy this today?"}</p>
@@ -269,7 +270,10 @@ function Future() {
         </div>
       )}
 
-      <p className="px-1 text-[11.5px] text-ink-soft">ⓘ {malay ? "Simulasi sahaja. Rekod anda tidak berubah." : "Simulation only. Your records won't change."}</p>
+      <p className="flex items-center gap-1.5 px-1 text-[11.5px] text-ink-soft">
+        <InfoCircleIcon size={14} className="shrink-0" aria-hidden />
+        {malay ? "Simulasi sahaja. Rekod anda tidak berubah." : "Simulation only. Your records won't change."}
+      </p>
     </>
   );
 }
@@ -340,7 +344,10 @@ function Past({ txs }: { txs: Transaction[] }) {
         </div>
       </Card>
 
-      <p className="px-1 text-[11.5px] text-ink-soft">ⓘ {malay ? "Simulasi sahaja. Rekod anda tidak berubah." : "Simulation only. Your records won't change."}</p>
+      <p className="flex items-center gap-1.5 px-1 text-[11.5px] text-ink-soft">
+        <InfoCircleIcon size={14} className="shrink-0" aria-hidden />
+        {malay ? "Simulasi sahaja. Rekod anda tidak berubah." : "Simulation only. Your records won't change."}
+      </p>
     </>
   );
 }

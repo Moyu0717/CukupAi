@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomNav, PreviewBanner, rm, ErrorNote, Loading } from "@/components/ui";
 import { LifelineCard } from "@/components/LifelineCard";
-import { CalendarIcon, PinIcon, ReceiptIcon, SettingsIcon } from "@/components/icons";
+import { CalendarIcon, PinIcon, ReceiptIcon, RotateCcwIcon, SettingsIcon } from "@/components/icons";
 import { fetchPendingActions } from "@/lib/client";
 import { useApp } from "@/lib/app-shell";
 
@@ -232,7 +232,7 @@ export default function HomePage() {
             href="/what-if?tab=past"
             className="flex h-[52px] items-center gap-2 rounded-2xl bg-butter px-2.5 text-[12.5px] font-bold text-ink"
           >
-            <span className="shrink-0">↺</span>
+            <RotateCcwIcon size={16} className="shrink-0" aria-hidden />
             <span className="truncate">{malay ? "Undur" : "Rewind"}</span>
           </Link>
           <Link
