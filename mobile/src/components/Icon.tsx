@@ -2,7 +2,7 @@ import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import { C } from "@/lib/theme";
 
 // Minimal stroked line icons (24x24, round caps/joins) so the app UI carries no emoji glyphs.
-export type IconName = "close" | "check" | "pencil" | "mic" | "stop" | "gear" | "bag" | "box" | "boxChecked";
+export type IconName = "close" | "check" | "pencil" | "mic" | "stop" | "gear" | "bag" | "box" | "boxChecked" | "plus" | "chevronLeft" | "chevronRight";
 
 export function Icon({ name, size = 18, color = C.ink, strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
   const stroke = { stroke: color, strokeWidth, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -44,6 +44,9 @@ export function Icon({ name, size = 18, color = C.ink, strokeWidth = 2 }: { name
           <Path d="M9 12.2 L11.2 14.4 L15.2 9.6" {...stroke} />
         </>
       )}
+      {name === "plus" && <Path d="M12 5 L12 19 M5 12 L19 12" {...stroke} />}
+      {name === "chevronLeft" && <Path d="M14.5 5.5 L8 12 L14.5 18.5" {...stroke} />}
+      {name === "chevronRight" && <Path d="M9.5 5.5 L16 12 L9.5 18.5" {...stroke} />}
     </Svg>
   );
 }

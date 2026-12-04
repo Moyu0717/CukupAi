@@ -10,7 +10,7 @@ import { CATEGORIES, type LifeEvent, type PendingAction, type Transaction } from
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
-import { C, fmtDay, glass, rm } from "@/lib/theme";
+import { C, fmtDay, glass, rm, shadow, shadowLift } from "@/lib/theme";
 
 type Tab = "all" | "confirm" | "owed";
 
@@ -53,6 +53,9 @@ export default function Records() {
   const [repaying, setRepaying] = useState(false);
   const savingRef = useRef(false);
 
+  // add-record bottom sheet (opened by the floating + button)
+  const [addOpen, setAddOpen] = useState(false);
+
   // edit-record sheet
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [editType, setEditType] = useState<"expense" | "income">("expense");
@@ -71,7 +74,7 @@ export default function Records() {
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
   const load = useCallback(() => {
-    api.transactions(50).then((x) => setTxs(x.transactions)).catch(() => undefined);
+    api.transactions(200).then((x) => setTxs(x.transactions)).catch(() => undefined);
     api.pendingActions().then((x) => setPending(x.actions)).catch(() => undefined);
     api.events().then((x) => setPlans(x.events.filter((e) => e.status === "planned"))).catch(() => undefined);
   }, []);
@@ -89,6 +92,44 @@ export default function Records() {
 
   const showBank = pending.length > 0 && (tab === "all" || tab === "confirm");
   const today = state?.today ?? "";
+
+  // All-tab month view: the selected month as "YYYY-MM" (local dates). Defaults to the current month.
+  const [month, setMonth] = useState(() => {
+    if (today) return today.slice(0, 7);
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const locale = state?.profile.language === "zh" ? "zh-CN" : state?.profile.language === "ms" ? "ms-MY" : "en-MY";
+  const monthYear = useMemo(() => {
+    const [y, m] = (month || today.slice(0, 7) || "1970-01").split("-").map(Number);
+    const d = new Date(y, m - 1, 1);
+    return { y, m, label: d.toLocaleDateString(locale, { month: "long", year: "numeric" }) };
+  }, [month, today, locale]);
+  const shiftMonth = (delta: number) => {
+    const d = new Date(monthYear.y, monthYear.m - 1 + delta, 1);
+    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  };
+  const monthTxs = useMemo(() => txs.filter((t) => t.occurred_on.slice(0, 7) === month), [txs, month]);
+  const monthTotals = useMemo(() => {
+    let spent = 0;
+    let income = 0;
+    for (const t of monthTxs) {
+      if (t.type === "expense") spent += t.amount;
+      else income += t.amount;
+    }
+    return { spent, income, balance: income - spent };
+  }, [monthTxs]);
+  // group by occurred_on (Map keeps rows in API order within a day), then newest day first
+  const dayGroups = useMemo(() => {
+    const byDay = new Map<string, Transaction[]>();
+    for (const t of monthTxs) {
+      const list = byDay.get(t.occurred_on);
+      if (list) list.push(t);
+      else byDay.set(t.occurred_on, [t]);
+    }
+    return [...byDay.entries()].sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0)).map(([day, txsOfDay]) => ({ day, txs: txsOfDay }));
+  }, [monthTxs]);
+  const daySpentSum = (dayTxs: Transaction[]) => dayTxs.reduce((sum, t) => sum + (t.type === "expense" ? t.amount : 0), 0);
   const yesterday = useMemo(() => {
     if (!today) return "";
     const d = new Date(`${today}T00:00:00Z`);
@@ -150,6 +191,7 @@ export default function Records() {
       setOtherDate("");
       const [s] = await Promise.all([api.state(), Promise.resolve(load())]);
       setState(s);
+      setAddOpen(false);
     } catch (e) {
       const x = e as { code?: string; message: string };
       if (x.code === "possible_duplicate") {
@@ -349,7 +391,7 @@ export default function Records() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }} keyboardShouldPersistTaps="handled">
         <View style={{ paddingHorizontal: 20 }}>
           <PageHeader title={tr.records} subtitle={tr.recordsSub(rm(weekSpent))} image={require("../../../assets/cukup/records-wallet.webp")} />
         </View>
@@ -521,112 +563,171 @@ export default function Records() {
 
           {tab === "all" && (
             <>
-              <View style={{ backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 8 }}>
-                <View style={{ flexDirection: "row", height: 38, padding: 4, gap: 4, borderRadius: 19, ...glass }}>
-                  {([["expense", tr.typeExpense], ["income", tr.typeIncome]] as const).map(([key, label]) => {
-                    const selected = txType === key;
-                    return (
-                      <Pressable
-                        key={key}
-                        onPress={() => switchType(key)}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected }}
-                        style={{ flex: 1, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: selected ? C.night : "transparent" }}
-                      >
-                        <Text style={{ fontSize: 13, fontWeight: selected ? "700" : "600", color: selected ? "#FFFBF5" : C.inkSoft }}>{label}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.amountPh} keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
-                <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.notePh} value={note} onChangeText={editNote} />
-                <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipDate}</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {([["today", tr.dateToday], ["yesterday", tr.dateYesterday], ["other", tr.dateOther]] as const).map(([key, label]) => (
-                    <Pressable key={key} onPress={() => editDateMode(key)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: dateMode === key ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
-                      <Text style={{ color: dateMode === key ? "#fff" : C.ink, fontSize: 13 }}>{label}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-                {dateMode === "other" && (
-                  <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.dateOtherHint} value={otherDate} onChangeText={editOtherDate} autoCapitalize="none" />
-                )}
-                <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipCategory}</Text>
-                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                  {typeCategories.map((c) => (
-                    <Pressable key={c} onPress={() => { setCategory(c); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
-                      <Text style={{ color: category === c ? "#fff" : C.ink, fontSize: 13 }}>{cap(c)}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-                {txType === "expense" && plans.length > 0 && (
-                  <View style={{ gap: 6 }}>
-                    <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.forPlan}</Text>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                      <Pressable onPress={() => { setPlanId(null); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: planId === null ? C.forest : C.sand }}>
-                        <Text style={{ color: planId === null ? "#fff" : C.ink, fontSize: 13 }}>{tr.notForPlan}</Text>
-                      </Pressable>
-                      {plans.map((p) => (
-                        <Pressable key={p.id} onPress={() => { setPlanId(p.id); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: planId === p.id ? C.forest : C.sand }}>
-                          <Text numberOfLines={1} style={{ color: planId === p.id ? "#fff" : C.ink, fontSize: 13 }}>{p.name}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                    <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.forPlanHint}</Text>
-                  </View>
-                )}
-                {err && errAt === "add" && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
-                {txType === "income" ? (
-                  <Pressable onPress={add} disabled={saving || !(num(amount) > 0)} style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: saving || !(num(amount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}>
-                    <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addIncome}</Text>
+              <View style={{ backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 12, ...shadow }}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={tr.prevMonth} onPress={() => shiftMonth(-1)} hitSlop={10} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.sand, alignItems: "center", justifyContent: "center" }}>
+                    <Icon name="chevronLeft" color={C.ink} size={16} />
                   </Pressable>
-                ) : (
-                  <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(num(amount) > 0)} />
-                )}
+                  <Text style={{ fontSize: 16, fontWeight: "800", color: C.ink }}>{monthYear.label}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={tr.nextMonth} onPress={() => shiftMonth(1)} hitSlop={10} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.sand, alignItems: "center", justifyContent: "center" }}>
+                    <Icon name="chevronRight" color={C.ink} size={16} />
+                  </Pressable>
+                </View>
+                <View style={{ flexDirection: "row" }}>
+                  {([["spent", tr.monthSpent, monthTotals.spent, C.ink], ["income", tr.monthIncome, monthTotals.income, C.forestDeep], ["balance", tr.monthBalance, monthTotals.balance, monthTotals.balance < 0 ? C.risk : C.ink]] as const).map(([key, label, value, color]) => (
+                    <View key={key} style={{ flex: 1, alignItems: "center", gap: 3 }}>
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: C.inkSoft }}>{label}</Text>
+                      <Text style={{ fontSize: 15, fontWeight: "800", color }} numberOfLines={1} adjustsFontSizeToFit>
+                        {(key === "balance" && value >= 0 ? "+" : key === "income" ? "+" : "-")}{rm(value < 0 ? -value : value)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
               </View>
 
-              <Text style={{ fontSize: 14, fontWeight: "700", color: C.ink }}>{tr.recent}</Text>
-              {txs.map((t) => (
-                <Pressable
-                  key={t.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${tr.editRecord} ${t.note ?? t.category}`}
-                  onPress={() => openEdit(t)}
-                  style={{ height: 52, borderRadius: 16, backgroundColor: C.card, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6, opacity: deleting === t.id ? 0.4 : 1 }}
-                >
-                  <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: t.type === "income" ? C.leaf : C.peach, alignItems: "center", justifyContent: "center" }}>
-                    <Text style={{ fontSize: 14, fontWeight: "800", color: C.ink }}>{(t.category[0] ?? "").toUpperCase()}</Text>
+              {dayGroups.length === 0 && (
+                <Text style={{ fontSize: 13, color: C.inkSoft, textAlign: "center", paddingVertical: 24 }}>{tr.noRecordsMonth}</Text>
+              )}
+
+              {dayGroups.map((g) => {
+                const d = new Date(`${g.day}T00:00:00`);
+                const dayLabel = `${d.getDate()} ${d.toLocaleDateString(locale, { month: "short" })}`;
+                const spentSum = daySpentSum(g.txs);
+                return (
+                  <View key={g.day} style={{ gap: 6 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 2 }}>
+                      <Text style={{ fontSize: 13, fontWeight: "700", color: C.ink }}>
+                        {dayLabel} · {tr.weekdaysShort[d.getDay()]}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.daySpent(rm(spentSum))}</Text>
+                    </View>
+                    {g.txs.map((t) => (
+                      <Pressable
+                        key={t.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${tr.editRecord} ${t.note ?? t.category}`}
+                        onPress={() => openEdit(t)}
+                        onLongPress={() => Alert.alert(
+                          tr.deleteRecordTitle,
+                          tr.deleteRecordBody(t.note ?? t.category, rm(t.amount), fmtDay(t.occurred_on)),
+                          [
+                            { text: tr.cancelBtn, style: "cancel" },
+                            { text: tr.deleteBtn, style: "destructive", onPress: () => void remove(t.id) },
+                          ],
+                        )}
+                        delayLongPress={350}
+                        style={{ height: 56, borderRadius: 16, backgroundColor: C.card, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 12, opacity: deleting === t.id ? 0.4 : 1 }}
+                      >
+                        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.butter, alignItems: "center", justifyContent: "center" }}>
+                          <Text style={{ fontSize: 15, fontWeight: "800", color: C.ink }}>{(t.category[0] ?? "").toUpperCase()}</Text>
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 13.5, fontWeight: "700", color: C.ink }} numberOfLines={1}>{t.note ?? cap(t.category)}</Text>
+                          <Text style={{ fontSize: 10.5, color: C.inkSoft }} numberOfLines={1}>{cap(t.category)}{t.source === "notification" ? " · auto" : ""}</Text>
+                        </View>
+                        <Text style={{ fontSize: 14, fontWeight: "700", color: t.type === "income" ? C.forestDeep : C.ink }}>
+                          {t.type === "income" ? "+" : "-"}{t.amount.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </Text>
+                      </Pressable>
+                    ))}
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13, fontWeight: "700", color: C.ink }} numberOfLines={1}>{t.note ?? cap(t.category)}</Text>
-                    <Text style={{ fontSize: 10.5, color: C.inkSoft }} numberOfLines={1}>{fmtDay(t.occurred_on)}{t.source === "notification" ? " · auto" : ""}</Text>
-                  </View>
-                  <Text style={{ fontSize: 13.5, fontWeight: "700", color: t.type === "income" ? C.forestDeep : C.ink }}>
-                    {t.type === "income" ? "+" : "−"}{rm(t.amount)}
-                  </Text>
-                  <Pressable
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${tr.deleteBtn} ${t.note ?? t.category}`}
-                    disabled={deleting === t.id}
-                    onPress={() => Alert.alert(
-                      tr.deleteRecordTitle,
-                      tr.deleteRecordBody(t.note ?? t.category, rm(t.amount), fmtDay(t.occurred_on)),
-                      [
-                        { text: tr.cancelBtn, style: "cancel" },
-                        { text: tr.deleteBtn, style: "destructive", onPress: () => void remove(t.id) },
-                      ],
-                    )}
-                    style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
-                  >
-                    <Icon name="close" color={C.inkSoft} size={16} />
-                  </Pressable>
-                </Pressable>
-              ))}
+                );
+              })}
             </>
           )}
         </View>
       </ScrollView>
+
+      {tab === "all" && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr.addRecord}
+          onPress={() => setAddOpen(true)}
+          style={({ pressed }) => [{ position: "absolute", right: 20, bottom: 24, width: 56, height: 56, borderRadius: 28, backgroundColor: C.forest, alignItems: "center", justifyContent: "center", ...shadowLift }, pressed && { opacity: 0.85 }]}
+        >
+          <Icon name="plus" color="#fff" size={26} strokeWidth={2.5} />
+        </Pressable>
+      )}
+
+      <Modal transparent animationType="slide" visible={addOpen} onRequestClose={() => setAddOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setAddOpen(false)} accessibilityLabel={tr.cancelBtn} />
+          <View style={{ backgroundColor: C.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ fontSize: 17, fontWeight: "800", color: C.ink }}>{tr.addRecord}</Text>
+              <Pressable
+                onPress={() => setAddOpen(false)}
+                accessibilityLabel={tr.cancelBtn}
+                hitSlop={10}
+                style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.page }}
+              >
+                <Icon name="close" color={C.inkSoft} size={16} />
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: "row", height: 38, padding: 4, gap: 4, borderRadius: 19, ...glass }}>
+              {([["expense", tr.typeExpense], ["income", tr.typeIncome]] as const).map(([key, label]) => {
+                const selected = txType === key;
+                return (
+                  <Pressable
+                    key={key}
+                    onPress={() => switchType(key)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    style={{ flex: 1, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: selected ? C.night : "transparent" }}
+                  >
+                    <Text style={{ fontSize: 13, fontWeight: selected ? "700" : "600", color: selected ? "#FFFBF5" : C.inkSoft }}>{label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.amountPh} keyboardType="decimal-pad" value={amount} onChangeText={editAmount} />
+            <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.notePh} value={note} onChangeText={editNote} />
+            <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipDate}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {([["today", tr.dateToday], ["yesterday", tr.dateYesterday], ["other", tr.dateOther]] as const).map(([key, label]) => (
+                <Pressable key={key} onPress={() => editDateMode(key)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: dateMode === key ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
+                  <Text style={{ color: dateMode === key ? "#fff" : C.ink, fontSize: 13 }}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {dateMode === "other" && (
+              <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.dateOtherHint} value={otherDate} onChangeText={editOtherDate} autoCapitalize="none" />
+            )}
+            <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.chipCategory}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {typeCategories.map((c) => (
+                <Pressable key={c} onPress={() => { setCategory(c); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === c ? (txType === "income" ? C.forestDeep : C.forest) : C.sand }}>
+                  <Text style={{ color: category === c ? "#fff" : C.ink, fontSize: 13 }}>{cap(c)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {txType === "expense" && plans.length > 0 && (
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: "700", color: C.inkSoft }}>{tr.forPlan}</Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                  <Pressable onPress={() => { setPlanId(null); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: planId === null ? C.forest : C.sand }}>
+                    <Text style={{ color: planId === null ? "#fff" : C.ink, fontSize: 13 }}>{tr.notForPlan}</Text>
+                  </Pressable>
+                  {plans.map((p) => (
+                    <Pressable key={p.id} onPress={() => { setPlanId(p.id); setForceNext(false); setErr(null); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: planId === p.id ? C.forest : C.sand }}>
+                      <Text numberOfLines={1} style={{ color: planId === p.id ? "#fff" : C.ink, fontSize: 13 }}>{p.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={{ fontSize: 11, color: C.inkSoft }}>{tr.forPlanHint}</Text>
+              </View>
+            )}
+            {err && errAt === "add" && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
+            {txType === "income" ? (
+              <Pressable onPress={add} disabled={saving || !(num(amount) > 0)} style={({ pressed }) => [s.btn, { backgroundColor: C.forestDeep, opacity: saving || !(num(amount) > 0) ? 0.5 : pressed ? 0.85 : 1 }]}>
+                <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addIncome}</Text>
+              </Pressable>
+            ) : (
+              <Button title={saving ? tr.savingBtn : forceNext ? tr.saveAnyway : tr.addBtn} onPress={add} disabled={saving || !(num(amount) > 0)} />
+            )}
+          </View>
+        </View>
+      </Modal>
 
       <Modal transparent animationType="slide" visible={editingTx !== null} onRequestClose={() => setEditingTx(null)}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" }}>
