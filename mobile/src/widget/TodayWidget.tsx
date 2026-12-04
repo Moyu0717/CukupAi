@@ -1,5 +1,5 @@
 import { FlexWidget, TextWidget } from "react-native-android-widget";
-import { DICTS, type Lang } from "@/lib/i18n";
+import { DICTS, type Lang } from "@/lib/i18n-dicts";
 import type { WidgetData } from "@/lib/today-cache";
 
 // "YYYY-MM-DD" -> "31 Dec", using UTC math so the date is never shifted by the

@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import type { TodayBudget } from "./cukup-api";
-import { DICTS, langOf } from "./i18n";
+import { DICTS, langOf } from "./i18n-dicts";
 import { getSetting } from "./settings";
 
 // The ongoing "RMxx left for today" notification. Android shows ongoing notifications on the

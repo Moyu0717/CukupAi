@@ -1,5 +1,5 @@
 import { API_URL } from "./config";
-import { DICTS } from "./i18n";
+import { DICTS } from "./i18n-dicts";
 import { supabase } from "./supabase";
 
 // React Native's FormData takes {uri, name, type} instead of a Blob, so the shared client's
