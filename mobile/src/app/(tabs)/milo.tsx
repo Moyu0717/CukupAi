@@ -17,6 +17,13 @@ interface Msg extends ChatTurn { reply?: ChatReply }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+const LABEL_KEYS: Record<string, "lblType" | "lblAmount" | "lblCategory" | "lblNote" | "lblDate" | "lblName" | "lblBudget" | "lblPaid" | "lblWho" | "lblExpected" | "lblPlan"> = {
+  type: "lblType", amount: "lblAmount", category: "lblCategory", note: "lblNote", date: "lblDate",
+  name: "lblName", budget: "lblBudget", paid: "lblPaid", who: "lblWho", expected_date: "lblExpected", plan: "lblPlan",
+};
+const MONEY_KEYS = new Set(["amount", "budget", "paid"]);
+const DATE_KEYS = new Set(["date", "expected_date"]);
+
 const ACT_TITLES: Record<string, "actNewTx" | "actNewEvent" | "actNewOwed" | "actSettle" | "actDeleteTx" | "actCancelEvent" | "actEveryYear" | "actDeleteOwed"> = {
   record_transaction: "actNewTx",
   create_event: "actNewEvent",
@@ -30,8 +37,24 @@ const ACT_TITLES: Record<string, "actNewTx" | "actNewEvent" | "actNewOwed" | "ac
 
 export default function Milo() {
   const { setState, state } = useSession();
-  const { buddy } = useBuddy();
+  const { buddy, setBuddy } = useBuddy();
   const tr = useT();
+
+  const actLabel = (k: string): string => {
+    const key = LABEL_KEYS[k];
+    return key ? tr[key] : k;
+  };
+
+  const actValue = (k: string, v: unknown): string => {
+    if (MONEY_KEYS.has(k)) return `RM ${Number(v).toFixed(2)}`;
+    if (DATE_KEYS.has(k)) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));
+      if (m) return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1] ?? m[2]} ${m[1]}`;
+    }
+    if (k === "type") return String(v) === "income" ? tr.typeIncome : tr.typeExpense;
+    if (k === "category") return String(v).charAt(0).toUpperCase() + String(v).slice(1);
+    return String(v);
+  };
   const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([{ role: "assistant", content: "" }]);
   const [text, setText] = useState("");
@@ -103,7 +126,6 @@ export default function Milo() {
   }
 
   const firstLine = tr.personaLine(buddy.persona, rm(state?.today_budget.left ?? 0));
-  const personaTitle = buddy.persona === "gentle" ? tr.personaGentle : buddy.persona === "coach" ? tr.personaCoach : tr.personaCheeky;
 
   const render = ({ item, index }: { item: Msg; index: number }) => (
     <View style={{ alignItems: item.role === "user" ? "flex-end" : "flex-start", gap: 6 }}>
@@ -121,14 +143,14 @@ export default function Milo() {
               const budget = a.args.budget_sen != null ? `RM ${(Number(a.args.budget_sen) / 100).toFixed(2)}` : null;
               return [name, yearly, budget].filter((r): r is string => r != null).map((text, i) => ({ k: ["name", "yearly", "budget"][i], text }));
             })()
-          : Object.entries(a.args).filter(([k, v]) => v != null && !k.endsWith("_id") && k !== "relation").map(([k, v]) => ({ k, text: k === "description" || k === "label" ? String(v) : `${k}: ${String(v)}` }));
+          : Object.entries(a.args).filter(([k, v]) => v != null && !k.endsWith("_id") && k !== "relation").map(([k, v]) => ({ k, text: k === "description" || k === "label" ? String(v) : `${actLabel(k)}: ${actValue(k, v)}` }));
         return (
           <Card key={a.id} style={{ width: "85%" }}>
             <Pill tone={a.possible_duplicate ? "warn" : "sage"}>{a.possible_duplicate ? tr.possibleDup : titleKey ? tr[titleKey] : tr.actOther}</Pill>
             {rows.map((r) => <Body key={r.k}>{r.text}</Body>)}
             {done[a.id] ? <Body soft>{done[a.id]}</Body> : (
               <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}><Button title={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? tr.yesDelete : tr.confirmBtn} onPress={() => act(a, true)} disabled={actingId === a.id} /></View>
+                <View style={{ flex: 1 }}><Button title={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? tr.yesDelete : tr.confirmBtn} variant={a.tool_name === "delete_transaction" || a.tool_name === "cancel_event" || a.tool_name === "delete_receivable" ? "danger" : "primary"} onPress={() => act(a, true)} disabled={actingId === a.id} /></View>
                 <View style={{ flex: 1 }}><Button title={tr.cancelBtn} variant="ghost" onPress={() => act(a, false)} disabled={actingId === a.id} /></View>
               </View>
             )}
@@ -152,9 +174,20 @@ export default function Milo() {
             <Text style={{ fontSize: 24, color: C.ink }}>‹</Text>
           </Pressable>
           <BuddyAvatar look={buddy.look} size={46} />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, gap: 4 }}>
             <Text style={{ fontSize: 16, fontWeight: "800", color: C.ink }}>{buddy.name}</Text>
-            <Text style={{ fontSize: 11.5, color: C.inkSoft }}>{personaTitle} · EN / BM / 中文</Text>
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {([["gentle", tr.personaGentle], ["cheeky", tr.personaCheeky], ["coach", tr.personaCoach]] as const).map(([p, label]) => (
+                <Pressable
+                  key={p}
+                  accessibilityLabel={label}
+                  onPress={() => setBuddy({ ...buddy, persona: p })}
+                  style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: buddy.persona === p ? C.forest : C.sand }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: "600", color: buddy.persona === p ? "#fff" : C.ink }}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
           <Pressable
             accessibilityLabel="Customise buddy"
