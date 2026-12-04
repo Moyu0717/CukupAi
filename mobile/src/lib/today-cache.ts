@@ -1,7 +1,23 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { TodayBudget } from "./cukup-api";
+import type { AppState } from "./cukup-api";
 
-// Last known budget, so the widget can draw something when it is offline.
+// Shape the home-screen widget renders: today's budget plus the lifeline's
+// lowest point before the next allowance.
+export interface WidgetData {
+  date: string;
+  left: number;
+  allowance: number;
+  spent: number;
+  status: "ok" | "tight" | "over";
+  daysToIncome: number | null;
+  now: number;
+  low: number;
+  lowDate: string | null;
+  shortfallDate: string | null;
+  ms: boolean;
+}
+
+// Last known widget data, so the widget can draw something when it is offline.
 // The stored entry is scoped to one signed-in user and one calendar day:
 // a stale or foreign-user entry must never be shown as today's number.
 const KEY = "cukup.today";
@@ -12,17 +28,35 @@ export function todayMY(): string {
   return new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
 }
 
-export async function saveToday(t: TodayBudget, userId: string) {
-  await AsyncStorage.setItem(userKey(userId), JSON.stringify(t)).catch(() => undefined);
+export function widgetDataFrom(s: AppState): WidgetData {
+  const low = s.lifeline.min_balance;
+  const lowDay = s.lifeline.days.find((d) => d.balance === low);
+  return {
+    date: s.today_budget.date,
+    left: s.today_budget.left,
+    allowance: s.today_budget.allowance,
+    spent: s.today_budget.spent,
+    status: s.today_budget.status,
+    daysToIncome: s.today_budget.days_to_income ?? null,
+    now: s.lifeline.days[0]?.balance ?? s.profile.balance,
+    low,
+    lowDate: lowDay?.date ?? null,
+    shortfallDate: s.lifeline.shortfall_date,
+    ms: s.profile.language === "ms",
+  };
+}
+
+export async function saveToday(d: WidgetData, userId: string) {
+  await AsyncStorage.setItem(userKey(userId), JSON.stringify(d)).catch(() => undefined);
 }
 
 // Returns null when the cached entry is from another day or another user.
-export async function loadToday(userId: string): Promise<TodayBudget | null> {
+export async function loadToday(userId: string): Promise<WidgetData | null> {
   try {
     const raw = await AsyncStorage.getItem(userKey(userId));
     if (!raw) return null;
-    const t = JSON.parse(raw) as TodayBudget;
-    return t.date === todayMY() ? t : null;
+    const d = JSON.parse(raw) as WidgetData;
+    return d.date === todayMY() ? d : null;
   } catch {
     return null;
   }

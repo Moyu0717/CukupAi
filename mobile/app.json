@@ -50,13 +50,13 @@
           "widgets": [
             {
               "name": "TodayBudget",
-              "label": "CukupAI today",
-              "description": "Money left for today",
-              "minWidth": "180dp",
-              "minHeight": "110dp",
-              "targetCellWidth": 3,
-              "targetCellHeight": 2,
-              "resizeMode": "horizontal|vertical",
+              "label": "CukupAI lifeline",
+              "description": "Money left today and your lowest point before allowance",
+              "minWidth": "250dp",
+              "minHeight": "60dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 1,
+              "resizeMode": "horizontal",
               "updatePeriodMillis": 1800000
             }
           ]

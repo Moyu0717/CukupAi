@@ -3,6 +3,7 @@ import * as TaskManager from "expo-task-manager";
 import { Platform } from "react-native";
 import { fetchToday, refreshWidget } from "@/widget/handler";
 import { updateTodayNotification } from "./today-notification";
+import { api } from "./supabase";
 
 // Keeps the ongoing notification and the widget fresh while the app is closed (at most every ~30 min;
 // Android decides the exact time).
@@ -10,10 +11,15 @@ const TASK = "cukup-refresh-today";
 
 TaskManager.defineTask(TASK, async () => {
   try {
-    const t = await fetchToday();
-    if (t) {
-      await updateTodayNotification(t);
-      await refreshWidget(t);
+    const d = await fetchToday();
+    if (d) {
+      // the notification reads fields the widget data doesn't carry; fetch them separately
+      try {
+        await updateTodayNotification(await api.today());
+      } catch {
+        // offline: leave the notification as it is
+      }
+      await refreshWidget();
     }
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {

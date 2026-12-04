@@ -67,7 +67,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStateRaw(s);
     setNeedsOnboarding(false);
     void updateTodayNotification(s.today_budget);
-    void refreshWidget(s.today_budget, session?.user?.id);
+    void refreshWidget(s, session?.user?.id);
     void registerBackgroundRefresh().catch(() => undefined);
   }, [session?.user?.id]);
 
