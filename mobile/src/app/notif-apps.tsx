@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { FlatList, Image, Switch, Text, TextInput, View } from "react-native";
+import { FlatList, Image, ActivityIndicator, Switch, Text, TextInput, View } from "react-native";
 import { getInstalledApps, type InstalledApp } from "../../modules/installed-apps";
 import { Body, Card, PH, Screen, s } from "@/components/ui";
 import { useT } from "@/lib/i18n";
@@ -54,13 +54,23 @@ export default function NotifApps() {
     return matched.sort((a, b) => Number(read.has(b.packageName)) - Number(read.has(a.packageName)));
   }, [installed, read, seen, query]);
 
-  if (!read || !rows) return null;
+  const loading = !read || !rows;
+  if (loading)
+    return (
+      <Screen scroll={false}>
+        <Stack.Screen options={{ title: tr.readApps }} />
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 12 }}>
+          <ActivityIndicator size="large" color={C.forest} />
+          <Text style={{ fontSize: 14, color: C.inkSoft }}>{tr.loading}</Text>
+        </View>
+      </Screen>
+    );
 
   return (
     <Screen scroll={false}>
       <Stack.Screen options={{ title: tr.readApps }} />
       <View style={{ flex: 1, padding: 20, paddingBottom: 40, gap: 14 }}>
-        <TextInput style={s.input} placeholderTextColor={PH} value={query} onChangeText={setQuery} />
+        <TextInput style={s.input} placeholderTextColor={PH} placeholder={tr.searchApps} value={query} onChangeText={setQuery} />
         {installed?.length === 0 && (
           <Card>
             <Body soft>{tr.appsNeedUpdate}</Body>

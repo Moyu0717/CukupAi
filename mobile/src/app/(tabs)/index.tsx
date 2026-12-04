@@ -23,11 +23,16 @@ export default function Home() {
   const { state, error, refresh } = useSession();
   const tr = useT();
   const [pending, setPending] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   useFocusEffect(
     useCallback(() => {
       api.pendingActions().then((r) => setPending(r.actions.length)).catch(() => setPending(0));
     }, [])
   );
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    void Promise.resolve(refresh()).finally(() => setRefreshing(false));
+  }, [refresh]);
   if (!state) return error ? <SafeAreaView style={{ flex: 1, padding: 20, backgroundColor: C.cream }}><ErrorNote message={error} onRetry={refresh} /></SafeAreaView> : <Loading label="Reading your lifeline…" />;
   const t = state.today_budget;
   const tone = TONE[t.status];
@@ -44,7 +49,7 @@ export default function Home() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
-      <ScrollView contentContainerStyle={{ padding: 0, paddingBottom: 140 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}>
+      <ScrollView contentContainerStyle={{ padding: 0, paddingBottom: 140 }} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingTop: 8 }}>
           <Pressable
             onPress={() => router.push("/settings")}

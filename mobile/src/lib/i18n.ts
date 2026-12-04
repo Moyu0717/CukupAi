@@ -155,6 +155,12 @@ const en = {
   loadFailed: "Couldn't load. Pull down or try again.", tryAgain: "Try again",
   showAll: "Show all", nothingThatDay: "Nothing on this day.",
   datePlaceholder: "D/M/YYYY",
+  photoTooBig: "That photo is too large. Try a smaller one.",
+  monthNames: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  monthNamesShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  loadingMonth: "Loading older records…",
+  loading: "Loading…",
+  searchApps: "Search apps",
 };
 type Strings = typeof en;
 const ms: Strings = {
@@ -311,6 +317,12 @@ const ms: Strings = {
   loadFailed: "Tidak dapat dimuatkan. Tarik ke bawah atau cuba lagi.", tryAgain: "Cuba lagi",
   showAll: "Tunjuk semua", nothingThatDay: "Tiada apa-apa hari ini.",
   datePlaceholder: "H/B/TTTT",
+  photoTooBig: "Foto terlalu besar. Cuba foto yang lebih kecil.",
+  monthNames: ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"],
+  monthNamesShort: ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"],
+  loadingMonth: "Memuatkan rekod lama…",
+  loading: "Memuatkan…",
+  searchApps: "Cari aplikasi",
 };
 const zh: Strings = {
   home: "主页", planner: "计划", milo: "Milo", whatIf: "假如", records: "记账",
@@ -466,6 +478,12 @@ const zh: Strings = {
   loadFailed: "加载失败，请下拉或重试。", tryAgain: "重试",
   showAll: "显示全部", nothingThatDay: "这天没有安排。",
   datePlaceholder: "日/月/年",
+  photoTooBig: "图片太大，请换一张小一点的。",
+  monthNames: ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"],
+  monthNamesShort: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
+  loadingMonth: "正在加载更早的记录…",
+  loading: "加载中…",
+  searchApps: "搜索应用",
 };
 
 /** Selectable app languages; "zh" = Simplified Chinese, others fall back to English. */

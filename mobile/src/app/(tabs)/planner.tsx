@@ -86,6 +86,7 @@ export default function Planner() {
   const [item, setItem] = useState({ title: "", date: "", dayMonth: "", budget: "", paid: "" });
   const [savingItem, setSavingItem] = useState(false);
   const [busyPastId, setBusyPastId] = useState<string | null>(null);
+  const [readingPhoto, setReadingPhoto] = useState(false);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const locale = calLocale(state?.profile.language);
   // shared wrapper: a failed save must tell the user, not die as an unhandled rejection
@@ -313,7 +314,8 @@ export default function Planner() {
     return rows.sort((a, b) => a.date.localeCompare(b.date));
   }, [events, people]);
 
-  // One dot per calendar day: tiers written lowest priority first, so event > birthday > holiday > period.
+  // One dot per calendar day, from ALL items (not the capped "Coming up" list) so later months still show dots.
+  // Tiers written lowest priority first, so event > birthday > holiday > period.
   const marks = useMemo(() => {
     const m: Record<string, string> = {};
     const put = (iso: string, color: string) => { m[iso] = color; };
@@ -323,10 +325,10 @@ export default function Planner() {
       for (let t = toUTC(p.start_date); t <= toUTC(p.end_date); t += 86400000) put(new Date(t).toISOString().slice(0, 10), color);
     }
     for (const h of holidays) put(h.date, C.amber);
-    for (const r of upcoming) if (r.kind === "birthday") put(r.date, C.warn);
-    for (const r of upcoming) if (r.kind === "plan") put(r.date, C.forest);
+    for (const p of people) put(p.next, C.warn);
+    for (const e of events) put(e.date, C.forest);
     return m;
-  }, [periods, holidays, upcoming]);
+  }, [periods, holidays, people, events]);
 
   const visibleRows = useMemo(() => (selectedDay ? upcoming.filter((r) => r.date === selectedDay) : upcoming), [upcoming, selectedDay]);
 
@@ -526,16 +528,36 @@ export default function Planner() {
                   </View>
                 )}
                 <Button
-                  title={tr.readPhoto}
+                  title={readingPhoto ? tr.sending : tr.readPhoto}
                   variant="ghost"
-                  onPress={() =>
-                    void run(async () => {
-                      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], base64: true, quality: 0.6 });
-                      const a = r.canceled ? null : r.assets[0];
-                      if (!a?.base64) return null;
-                      return api.parseCalendar({ image: `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}` });
-                    }).then((r) => r && setParsed(r.periods))
-                  }
+                  disabled={readingPhoto}
+                  onPress={() => {
+                    if (readingPhoto) return;
+                    setReadingPhoto(true);
+                    setErr(null);
+                    void (async () => {
+                      try {
+                        // quality + downscale keep the base64 upload small enough for the server
+                        // imageMaxWidth/Height is only honoured by picker versions that support it
+                        const options: ImagePicker.ImagePickerOptions & { imageMaxWidth?: number; imageMaxHeight?: number } = {
+                          mediaTypes: ["images"],
+                          base64: true,
+                          quality: 0.5,
+                          imageMaxWidth: 1600,
+                          imageMaxHeight: 1600,
+                        };
+                        const r = await ImagePicker.launchImageLibraryAsync(options);
+                        const a = r.canceled ? null : r.assets[0];
+                        if (!a?.base64) return;
+                        const res = await api.parseCalendar({ image: `data:${a.mimeType ?? "image/jpeg"};base64,${a.base64}` });
+                        setParsed(res.periods);
+                      } catch (e) {
+                        setErr((e as Error).message || tr.photoTooBig);
+                      } finally {
+                        setReadingPhoto(false);
+                      }
+                    })();
+                  }}
                 />
               </Card>
 

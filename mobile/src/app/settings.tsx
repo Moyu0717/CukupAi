@@ -49,6 +49,8 @@ export default function Settings() {
   const [deleting, setDeleting] = useState(false);
   const p = state?.profile;
   const [money, setMoney] = useState({ balance: "", daily: "", date: null as string | null, income: "", cadence: "monthly" as "monthly" | "semester" });
+  const [moneyDirty, setMoneyDirty] = useState(false); // true while the user has unsaved edits
+  const editMoney = (v: Partial<typeof money>) => { setMoney((m) => ({ ...m, ...v })); setMoneyDirty(true); };
   const [savingMoney, setSavingMoney] = useState(false);
   const [moneyMsg, setMoneyMsg] = useState<string | null>(null);
   const [simulating, setSimulating] = useState(false);
@@ -56,9 +58,10 @@ export default function Settings() {
   const [readCount, setReadCount] = useState<number | null>(null);
   const loadRecent = () => void recentNotifications().then(setRecent);
 
-  // pre-fill (and re-sync) the form whenever the server profile changes
+  // pre-fill (and re-sync) the form whenever the server profile changes —
+  // but never while the user has unsaved edits in it
   useEffect(() => {
-    if (!p) return;
+    if (!p || moneyDirty) return;
     setMoney({
       balance: String(p.balance),
       daily: String(p.daily_essential),
@@ -66,7 +69,7 @@ export default function Settings() {
       income: p.next_income === null || p.next_income === undefined ? "" : String(p.next_income),
       cadence: p.income_cadence === "semester" ? "semester" : "monthly",
     });
-  }, [p?.balance, p?.daily_essential, p?.next_income_date, p?.next_income, p?.income_cadence]);
+  }, [p?.balance, p?.daily_essential, p?.next_income_date, p?.next_income, p?.income_cadence, moneyDirty]);
 
   // notification-listener access can only change in Android's settings app, so re-check on return
   useEffect(() => {
@@ -140,6 +143,7 @@ export default function Settings() {
       if (money.cadence !== p.income_cadence) updates.income_cadence = money.cadence;
       let result = Object.keys(updates).length ? await api.updateProfile(updates) : await api.state();
       setState(result);
+      setMoneyDirty(false);
       setMoneyMsg(tr.saved);
       setTimeout(() => setMoneyMsg(null), 3000);
     } catch (e) {
@@ -203,7 +207,7 @@ export default function Settings() {
               keyboardType="decimal-pad"
               placeholderTextColor={PH}
               value={money.balance}
-              onChangeText={(v) => setMoney({ ...money, balance: v })}
+              onChangeText={(v) => editMoney({ balance: v })}
             />
           </View>
           <View>
@@ -213,12 +217,12 @@ export default function Settings() {
               keyboardType="decimal-pad"
               placeholderTextColor={PH}
               value={money.daily}
-              onChangeText={(v) => setMoney({ ...money, daily: v })}
+              onChangeText={(v) => editMoney({ daily: v })}
             />
           </View>
           <View>
             <Label>{tr.nextIncomeDate}</Label>
-            <DateField value={money.date} onChange={(iso) => setMoney({ ...money, date: iso })} placeholder={tr.datePh} />
+            <DateField value={money.date} onChange={(iso) => editMoney({ date: iso })} placeholder={tr.datePh} />
           </View>
           <View>
             <Label>{tr.nextIncomeAmount}</Label>
@@ -227,12 +231,12 @@ export default function Settings() {
               keyboardType="decimal-pad"
               placeholderTextColor={PH}
               value={money.income}
-              onChangeText={(v) => setMoney({ ...money, income: v })}
+              onChangeText={(v) => editMoney({ income: v })}
             />
           </View>
           <View style={{ flexDirection: "row", gap: 6 }}>
             {(([["monthly", tr.incomeMonthly], ["semester", tr.incomeSemester]] as const).map(([k, name]) => (
-              <Pressable key={k} onPress={() => setMoney({ ...money, cadence: k })} style={{ flex: 1, padding: 8, borderRadius: 12, alignItems: "center", backgroundColor: money.cadence === k ? C.forest : C.sand }}>
+              <Pressable key={k} onPress={() => editMoney({ cadence: k })} style={{ flex: 1, padding: 8, borderRadius: 12, alignItems: "center", backgroundColor: money.cadence === k ? C.forest : C.sand }}>
                 <Text style={{ color: money.cadence === k ? "#fff" : C.ink, fontSize: 13 }}>{name}</Text>
               </Pressable>
             )))}

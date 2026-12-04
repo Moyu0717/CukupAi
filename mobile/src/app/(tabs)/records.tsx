@@ -94,23 +94,58 @@ export default function Records() {
   const showBank = pending.length > 0 && (tab === "all" || tab === "confirm");
   const today = state?.today ?? "";
 
-  // All-tab month view: the selected month as "YYYY-MM" (local dates). Defaults to the current month.
-  const [month, setMonth] = useState(() => {
-    if (today) return today.slice(0, 7);
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  });
-  const locale = state?.profile.language === "zh" ? "zh-CN" : state?.profile.language === "ms" ? "ms-MY" : "en-MY";
-  const monthYear = useMemo(() => {
-    const [y, m] = (month || today.slice(0, 7) || "1970-01").split("-").map(Number);
-    const d = new Date(y, m - 1, 1);
-    return { y, m, label: d.toLocaleDateString(locale, { month: "long", year: "numeric" }) };
-  }, [month, today, locale]);
+  // All-tab month view: the selected month as "YYYY-MM" (local dates). Held as null until the
+  // server's today arrives, so a wrong phone clock can't open the view on the wrong month.
+  const [month, setMonth] = useState<string | null>(null);
+  useEffect(() => {
+    if (today && month === null) setMonth(today.slice(0, 7));
+  }, [today, month]);
+  const monthBase = month ?? (today || todayMY()).slice(0, 7);
+  const monthLabel = useMemo(() => {
+    const [y, m] = monthBase.split("-").map(Number);
+    const lang = state?.profile.language;
+    return lang === "zh" ? `${y}年${m}月` : `${tr.monthNames[m - 1] ?? ""} ${y}`;
+  }, [monthBase, state?.profile.language, tr]);
   const shiftMonth = (delta: number) => {
-    const d = new Date(monthYear.y, monthYear.m - 1 + delta, 1);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+    const [y, m] = monthBase.split("-").map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+    setMonth(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`);
   };
-  const monthTxs = useMemo(() => txs.filter((t) => t.occurred_on.slice(0, 7) === month), [txs, month]);
+  const monthTxs = useMemo(() => txs.filter((t) => t.occurred_on.slice(0, 7) === monthBase), [txs, monthBase]);
+  // The initial load only fetches the latest 200 records; if the selected month is older than
+  // the oldest loaded one, page back with a bigger limit until the month is covered.
+  const [fetchingMonth, setFetchingMonth] = useState(false);
+  const deepFetchedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const oldest = txs.length > 0 ? txs.reduce((min, t) => (t.occurred_on < min ? t.occurred_on : min), txs[0].occurred_on) : "";
+    if (!month || month >= oldest || deepFetchedFor.current === month) {
+      setFetchingMonth(false);
+      return;
+    }
+    deepFetchedFor.current = month;
+    let cancelled = false;
+    setFetchingMonth(true);
+    (async () => {
+      try {
+        let limit = 200;
+        for (let i = 0; i < 6; i++) {
+          const x = await api.transactions(limit);
+          if (cancelled) return;
+          const oldestFetched = x.transactions.length ? x.transactions.reduce((min, t) => (t.occurred_on < min ? t.occurred_on : min), x.transactions[0].occurred_on) : oldest;
+          if (month >= oldestFetched || x.transactions.length < limit) {
+            setTxs(x.transactions);
+            break;
+          }
+          limit *= 3;
+        }
+      } catch {
+        // leave whatever was already loaded; the list still renders
+      } finally {
+        if (!cancelled) setFetchingMonth(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [month, txs]);
   const monthTotals = useMemo(() => {
     let spent = 0;
     let income = 0;
@@ -569,7 +604,7 @@ export default function Records() {
                   <Pressable accessibilityRole="button" accessibilityLabel={tr.prevMonth} onPress={() => shiftMonth(-1)} hitSlop={10} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.sand, alignItems: "center", justifyContent: "center" }}>
                     <Icon name="chevronLeft" color={C.ink} size={16} />
                   </Pressable>
-                  <Text style={{ fontSize: 16, fontWeight: "800", color: C.ink }}>{monthYear.label}</Text>
+                  <Text style={{ fontSize: 16, fontWeight: "800", color: C.ink }}>{monthLabel}</Text>
                   <Pressable accessibilityRole="button" accessibilityLabel={tr.nextMonth} onPress={() => shiftMonth(1)} hitSlop={10} style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.sand, alignItems: "center", justifyContent: "center" }}>
                     <Icon name="chevronRight" color={C.ink} size={16} />
                   </Pressable>
@@ -586,19 +621,23 @@ export default function Records() {
                 </View>
               </View>
 
-              {dayGroups.length === 0 && (
+              {fetchingMonth && <Text style={{ fontSize: 12, color: C.inkSoft, textAlign: "center" }}>{tr.loadingMonth}</Text>}
+
+              {dayGroups.length === 0 && !fetchingMonth && (
                 <Text style={{ fontSize: 13, color: C.inkSoft, textAlign: "center", paddingVertical: 24 }}>{tr.noRecordsMonth}</Text>
               )}
 
               {dayGroups.map((g) => {
-                const d = new Date(`${g.day}T00:00:00`);
-                const dayLabel = `${d.getDate()} ${d.toLocaleDateString(locale, { month: "short" })}`;
+                const dayNum = Number(g.day.slice(8, 10));
+                const wd = new Date(`${g.day}T00:00:00Z`).getUTCDay();
+                const lang = state?.profile.language;
+                const dayLabel = lang === "zh" ? `${dayNum}月${Number(g.day.slice(5, 7))}日` : `${dayNum} ${tr.monthNamesShort[Number(g.day.slice(5, 7)) - 1] ?? ""}`;
                 const spentSum = daySpentSum(g.txs);
                 return (
                   <View key={g.day} style={{ gap: 6 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 2 }}>
                       <Text style={{ fontSize: 13, fontWeight: "700", color: C.ink }}>
-                        {dayLabel} · {tr.weekdaysShort[d.getDay()]}
+                        {dayLabel} · {tr.weekdaysShort[wd]}
                       </Text>
                       <Text style={{ fontSize: 12, color: C.inkSoft }}>{tr.daySpent(rm(spentSum))}</Text>
                     </View>
