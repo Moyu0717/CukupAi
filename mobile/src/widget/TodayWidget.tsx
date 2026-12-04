@@ -40,9 +40,9 @@ export function LifelineBarWidget({ d }: { d?: WidgetData | null }) {
   }
 
   const over = d.spent > d.allowance;
-  const fill = d.shortfallDate ? 1 : d.now > 0 ? Math.min(1, Math.max(0, d.low / d.now)) : 0;
-  const barColor = d.shortfallDate ? "#C8553D" : d.status === "tight" ? "#D9A441" : "#6F8B5E";
-  const gap = d.shortfallDate ? "#7E2A1C" : "#D9822B";
+  const fill = d.allowance > 0 ? Math.min(1, Math.max(0, d.left / d.allowance)) : 0;
+  const barColor = over || fill <= 0 ? "#C8553D" : fill < 0.3 ? "#D9A441" : "#6F8B5E";
+  const gap = barColor;
 
   return (
     <FlexWidget

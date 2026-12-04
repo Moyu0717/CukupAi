@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_NOTIFICATIONS, parseNotification } from "./notify";
+import { SAMPLE_NOTIFICATIONS, isOwnName, parseNotification } from "./notify";
 
 describe("notification parser", () => {
   it("reads the demo samples", () => {
@@ -66,6 +66,20 @@ describe("ILMUcode review cases", () => {
   it("#13 Malay incoming transfer and merchant in title", () => {
     expect(p("MAE", "Pindahan RM50.00 dari ALI bin ABU berjaya")).toMatchObject({ ok: true, parsed: { type: "income", amount: 50 } });
     expect(p("Paid at WARUNG KAK NAH", "You paid RM9.00")).toMatchObject({ ok: true, parsed: { merchant: "WARUNG KAK NAH", category: "food" } });
+  });
+});
+
+describe("own-name matching (own-account transfers)", () => {
+  it("matches only when every display-name token appears in the merchant", () => {
+    expect(isOwnName("Celine Hew Boon Ling", "Celine Hew")).toBe(true);
+    expect(isOwnName("Celine Tan", "Celine Hew")).toBe(false);
+    expect(isOwnName("Celine Hew Boon Ling", "Celine")).toBe(false);
+  });
+  it("returns false for missing inputs", () => {
+    expect(isOwnName(null, "Celine Hew")).toBe(false);
+    expect(isOwnName("Celine Hew", null)).toBe(false);
+    expect(isOwnName(null, null)).toBe(false);
+    expect(isOwnName(undefined, undefined)).toBe(false);
   });
 });
 

@@ -34,6 +34,16 @@ export function isFinanceApp(pkg: string): boolean {
   return pkg in FINANCE_APPS || looksLikeFinanceApp(pkg);
 }
 
+/** True when the merchant is the user's own name: a transfer between own accounts. */
+export function isOwnName(merchant: string | null | undefined, displayName: string | null | undefined): boolean {
+  const tokens = (s: string | null | undefined) =>
+    (s ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+  const own = tokens(displayName);
+  if (own.length < 2) return false;
+  const merch = tokens(merchant);
+  return own.every((t) => merch.includes(t));
+}
+
 export interface ParsedNotification {
   type: "expense" | "income";
   amount: number; // RM
