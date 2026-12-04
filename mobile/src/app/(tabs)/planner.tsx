@@ -12,6 +12,7 @@ import type { CalendarPeriod, Holiday, LifeEvent, Person } from "@/lib/cukup-api
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
+import { todayMY } from "@/lib/today-cache";
 import { C, fmtDay, rm, shadow } from "@/lib/theme";
 
 type Tab = "upcoming" | "calendar" | "mine";
@@ -61,7 +62,7 @@ function toMonthDay(input: string): string | null {
 export default function Planner() {
   const { refresh, state } = useSession();
   const tr = useT();
-  const today = state?.today ?? new Date().toISOString().slice(0, 10);
+  const today = state?.today ?? todayMY();
   const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
   const [tab, setTab] = useState<Tab>("upcoming");
   useEffect(() => {
@@ -101,11 +102,15 @@ export default function Planner() {
     }
   }
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const load = useCallback(() => {
-    api.events().then((x) => setEvents(x.events.filter((e) => e.status === "planned"))).catch(() => undefined);
-    api.people().then((x) => setPeople(x.people)).catch(() => undefined);
-    api.calendar().then((x) => setPeriods(x.periods)).catch(() => undefined);
-    api.holidays().then((x) => setHolidays(x.holidays)).catch(() => undefined);
+    const jobs = [
+      api.events().then((x) => setEvents(x.events.filter((e) => e.status === "planned"))),
+      api.people().then((x) => setPeople(x.people)),
+      api.calendar().then((x) => setPeriods(x.periods)),
+      api.holidays().then((x) => setHolidays(x.holidays)),
+    ];
+    Promise.allSettled(jobs).then((rs) => setLoadFailed(rs.some((r) => r.status === "rejected")));
   }, []);
   useFocusEffect(load);
 
@@ -337,6 +342,19 @@ export default function Planner() {
           <PageHeader title={tr.planner} subtitle={tr.plannerSub} image={require("../../../assets/cukup/planner-calendar.webp")} />
         </View>
         <View style={{ paddingHorizontal: 20, gap: 14 }}>
+          {loadFailed && (
+            <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 10, alignItems: "center" }}>
+              <Text style={{ fontSize: 13, color: C.inkSoft, textAlign: "center" }}>{tr.loadFailed}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={tr.tryAgain}
+                onPress={load}
+                style={{ borderRadius: 999, backgroundColor: C.forest, paddingHorizontal: 18, paddingVertical: 8 }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>{tr.tryAgain}</Text>
+              </Pressable>
+            </View>
+          )}
           {err && <Text style={{ color: C.risk, fontSize: 13 }}>{err}</Text>}
 
           <SegTabs

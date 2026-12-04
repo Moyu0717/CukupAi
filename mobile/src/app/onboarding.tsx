@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { DateField } from "@/components/DateField";
 import { Body, Button, Card, H1, Label, PH, Screen, s } from "@/components/ui";
@@ -25,6 +25,8 @@ export default function Onboarding() {
   const t = useT();
   const [f, setF] = useState({ name: "", balance: "", daily: "", income: "", incomeDate: null as string | null, incomeMin: "", incomeMax: "", state: "", cadence: "monthly" as "monthly" | "semester" });
   const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [tried, setTried] = useState(false);
   const missing = tried && (!f.balance.trim() || !f.daily.trim() || !f.state);
   const field = (key: keyof typeof f, label: string, placeholder: string, numeric = true, required = false) => {
@@ -45,6 +47,9 @@ export default function Onboarding() {
   };
 
   async function save() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
     try {
       if (!f.balance.trim() || !f.daily.trim() || !f.state) {
         setTried(true);
@@ -80,6 +85,9 @@ export default function Onboarding() {
       router.replace("/");
     } catch (e) {
       setErr((e as Error).message);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
@@ -123,7 +131,7 @@ export default function Onboarding() {
           {missing && !f.state && <Text style={{ fontSize: 12, color: C.risk }}>{t.obFillRequired}</Text>}
         </View>
         {err && <Text style={{ color: C.risk }}>{err}</Text>}
-        <Button title={t.startBtn} onPress={save} />
+        <Button title={saving ? t.savingBtn : t.startBtn} onPress={save} disabled={saving} />
       </Card>
     </Screen>
   );

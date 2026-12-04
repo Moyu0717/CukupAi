@@ -152,6 +152,7 @@ const en = {
   deleteAll: "Delete all my data",
   deleteAllAgain: "Tap again to delete everything",
   deletingAll: "Deleting…",
+  loadFailed: "Couldn't load. Pull down or try again.", tryAgain: "Try again",
   showAll: "Show all", nothingThatDay: "Nothing on this day.",
   datePlaceholder: "D/M/YYYY",
 };
@@ -307,6 +308,7 @@ const ms: Strings = {
   deleteAll: "Padam semua data saya",
   deleteAllAgain: "Tekan sekali lagi untuk padam semua",
   deletingAll: "Sedang memadam…",
+  loadFailed: "Tidak dapat dimuatkan. Tarik ke bawah atau cuba lagi.", tryAgain: "Cuba lagi",
   showAll: "Tunjuk semua", nothingThatDay: "Tiada apa-apa hari ini.",
   datePlaceholder: "H/B/TTTT",
 };
@@ -461,6 +463,7 @@ const zh: Strings = {
   deleteAll: "删除我的所有数据",
   deleteAllAgain: "再点一次就全部删除",
   deletingAll: "删除中…",
+  loadFailed: "加载失败，请下拉或重试。", tryAgain: "重试",
   showAll: "显示全部", nothingThatDay: "这天没有安排。",
   datePlaceholder: "日/月/年",
 };

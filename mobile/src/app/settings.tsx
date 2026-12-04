@@ -38,7 +38,7 @@ function Section({ title, summary, open, onToggle, children }: { title: string; 
 }
 
 export default function Settings() {
-  const { session, state, setState } = useSession();
+  const { session, state, setState, reset } = useSession();
   const { buddy } = useBuddy();
   const tr = useT();
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -104,6 +104,8 @@ export default function Settings() {
         await clearToday(session.user.id);
         await refreshWidget(undefined, null);
       }
+      // drop the in-memory AppState first so Back on Home can't show deleted data
+      reset();
       router.replace("/onboarding");
     } catch (e) {
       setMsg((e as Error).message || "Could not delete your data. Try again.");

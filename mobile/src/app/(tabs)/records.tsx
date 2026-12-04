@@ -10,6 +10,7 @@ import { CATEGORIES, type LifeEvent, type PendingAction, type Transaction } from
 import { useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n";
 import { api } from "@/lib/supabase";
+import { todayMY } from "@/lib/today-cache";
 import { C, fmtDay, glass, rm, shadow, shadowLift } from "@/lib/theme";
 
 type Tab = "all" | "confirm" | "owed";
@@ -81,14 +82,14 @@ export default function Records() {
   useFocusEffect(load);
 
   const weekSpent = useMemo(() => {
-    if (!state) return 0;
-    const from = new Date(`${state.today}T00:00:00Z`);
-    from.setUTCDate(from.getUTCDate() - 6);
-    const fromStr = from.toISOString().slice(0, 10);
-    return state.transactions
-      .filter((t) => t.type === "expense" && t.occurred_on >= fromStr && t.occurred_on <= state.today)
+    const from = state?.today ?? todayMY();
+    const d = new Date(`${from}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 6);
+    const fromStr = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+    return txs
+      .filter((t) => t.type === "expense" && t.occurred_on >= fromStr && t.occurred_on <= from)
       .reduce((sum, t) => sum + t.amount, 0);
-  }, [state]);
+  }, [txs, state?.today]);
 
   const showBank = pending.length > 0 && (tab === "all" || tab === "confirm");
   const today = state?.today ?? "";

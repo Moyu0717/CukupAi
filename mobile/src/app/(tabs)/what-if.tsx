@@ -52,6 +52,7 @@ function Future() {
   const [extra, setExtra] = useState("100");
   const [onTime, setOnTime] = useState(false);
   const [r, setR] = useState<WhatIf | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   // a slow older request must not overwrite the result of a newer one
   const reqId = useRef(0);
   const [focusKey, setFocusKey] = useState(0);
@@ -68,10 +69,16 @@ function Future() {
       api
         .whatIf({ extra: n, onTime })
         .then((res) => {
-          if (reqId.current === id) setR(res);
+          if (reqId.current === id) {
+            setR(res);
+            setLoadFailed(false);
+          }
         })
         .catch(() => {
-          if (reqId.current === id) setR(null);
+          if (reqId.current === id) {
+            setR(null);
+            setLoadFailed(true);
+          }
         });
     }, 400);
     return () => clearTimeout(t);
@@ -123,6 +130,20 @@ function Future() {
           <Icon name={onTime ? "boxChecked" : "box"} size={16} color={C.forestDeep} />
           <Text style={{ fontSize: 13, color: C.ink, flex: 1 }}>{tr.wiFriends}</Text>
         </Pressable>
+      )}
+
+      {loadFailed && !r && (
+        <View style={{ backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 10, alignItems: "center" }}>
+          <Text style={{ fontSize: 13, color: C.inkSoft, textAlign: "center" }}>{tr.loadFailed}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tr.tryAgain}
+            onPress={() => setFocusKey((k) => k + 1)}
+            style={{ borderRadius: 999, backgroundColor: C.forest, paddingHorizontal: 18, paddingVertical: 8 }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>{tr.tryAgain}</Text>
+          </Pressable>
+        </View>
       )}
 
       {r && (

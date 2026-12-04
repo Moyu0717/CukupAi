@@ -16,6 +16,7 @@ interface Ctx {
   error: string | null;
   refresh: () => Promise<void>;
   setState: (s: AppState) => void;
+  reset: () => void;
 }
 
 const SessionContext = createContext<Ctx | null>(null);
@@ -80,9 +81,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       const err = e as { status?: number; code?: string; message: string };
       if (err.code === "needs_onboarding") setNeedsOnboarding(true);
+      else if (err.status === 401) {
+        // token expired server-side: refresh the Supabase session once, then retry
+        try {
+          await supabase.auth.refreshSession();
+          setState(await api.state());
+          lastRefreshAt.current = Date.now();
+        } catch (e2) {
+          const err2 = e2 as { code?: string };
+          if (err2?.code === "needs_onboarding") setNeedsOnboarding(true);
+          else {
+            // still failing with a bad token — sign out so the app shows sign-in
+            await supabase.auth.signOut().catch(() => undefined);
+          }
+        }
+      }
       else setError(err.message);
     }
   }, [session, setState]);
+
+  // wipe the in-memory budget state (used after "delete all my data", so Back
+  // on Home can never re-show data that no longer exists)
+  const reset = useCallback(() => {
+    setStateRaw(null);
+    setNeedsOnboarding(true);
+    setError(null);
+  }, []);
 
   useEffect(() => {
     refreshRef.current = refresh;
@@ -101,7 +125,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [session, refresh]);
 
   return (
-    <SessionContext.Provider value={{ session, ready, state, needsOnboarding, error, refresh, setState }}>
+    <SessionContext.Provider value={{ session, ready, state, needsOnboarding, error, refresh, setState, reset }}>
       {children}
     </SessionContext.Provider>
   );
