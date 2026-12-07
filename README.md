@@ -40,6 +40,10 @@ Our real user is a university friend who often overspent without noticing and fo
 
 <img src="docs/real-user/records.jpeg" alt="Real user's Records screen" width="300">
 
+On the same phone (7 Dec): the home-screen widget, the lock-screen budget bar, and Settings with bank notifications being read.
+
+<img src="docs/real-user/widget.png" alt="Home-screen widget" width="220"> <img src="docs/real-user/lock-screen.png" alt="Lock-screen budget notification" width="220"> <img src="docs/real-user/settings.png" alt="Settings with bank-notification reading on" width="220">
+
 ## Repository layout
 
 | Folder | What is in it |
