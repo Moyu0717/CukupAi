@@ -34,6 +34,12 @@ No real payment needed to try it: **Settings → Notifications → Simulate a ba
 - **Pending money**: money friends owe you is tracked but never counted as cash until it arrives.
 - English, Bahasa Melayu and 中文 throughout.
 
+## Real user
+
+Our real user is a university friend who often overspent without noticing and found it hard to keep logging expenses and working out what was left. They agreed to take part and to appear in this submission, installed the APK and used CukupAI on their own phone. Their Records screen (5–7 Dec) shows TNG eWallet payments recorded automatically from bank alerts ("auto"), plus entries they logged themselves.
+
+<img src="docs/real-user/records.jpeg" alt="Real user's Records screen" width="300">
+
 ## Repository layout
 
 | Folder | What is in it |
@@ -43,7 +49,7 @@ No real payment needed to try it: **Settings → Notifications → Simulate a ba
 | `supabase/` | Database schema, functions and migrations |
 | `client/` | Typed API client shared with the frontend |
 | `public/` | Web icons and images |
-| `docs/` | Plans and development log |
+| `docs/` | Plans, development log and real-user proof (`docs/real-user`) |
 | `design-reference/` | UI reference images |
 | `mocks/`, `scripts/` | Sample API responses and developer scripts |
 
