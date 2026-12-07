@@ -44,6 +44,10 @@ On the same phone (7 Dec): the home-screen widget, the lock-screen budget bar, a
 
 <img src="docs/real-user/widget.png" alt="Home-screen widget" width="220"> <img src="docs/real-user/lock-screen.png" alt="Lock-screen budget notification" width="220"> <img src="docs/real-user/settings.png" alt="Settings with bank-notification reading on" width="220">
 
+Our chat with the user (shared with their permission): the invitation, installing the APK, and their feedback. They liked the lock-screen budget and automatic recording, and asked for a warning before going over the daily budget, which is on our roadmap.
+
+<img src="docs/real-user/chat-1.png" alt="Chat with real user, part 1" width="160"> <img src="docs/real-user/chat-2.png" alt="Chat with real user, part 2" width="160"> <img src="docs/real-user/chat-3.png" alt="Chat with real user, part 3" width="160"> <img src="docs/real-user/chat-4.png" alt="Chat with real user, part 4" width="160"> <img src="docs/real-user/chat-5.png" alt="Chat with real user, part 5" width="160"> <img src="docs/real-user/chat-6.png" alt="Chat with real user, part 6" width="160">
+
 ## Repository layout
 
 | Folder | What is in it |
@@ -145,4 +149,4 @@ Password reset: the Supabase Auth redirect allowlist must include `https://cukup
 
 ## Roadmap
 
-Receipt scanning, root-cause analysis of shortfalls, proactive reminders, more countries' school calendars.
+A warning before going over today's budget (asked for by our real user), receipt scanning, root-cause analysis of shortfalls, proactive reminders, more countries' school calendars.
