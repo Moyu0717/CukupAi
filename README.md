@@ -38,11 +38,9 @@ No real payment needed to try it: **Settings → Notifications → Simulate a ba
 
 Our real user is a university friend who often overspent without noticing and found it hard to keep logging expenses and working out what was left. They agreed to take part and to appear in this submission, installed the APK and used CukupAI on their own phone. Their Records screen (5–7 Dec) shows TNG eWallet payments recorded automatically from bank alerts ("auto"), plus entries they logged themselves.
 
-<img src="docs/real-user/records.jpeg" alt="Real user's Records screen" width="300">
+On their phone: the Records screen, the home-screen widget, the lock-screen budget bar, and Settings with bank notifications being read.
 
-On the same phone (7 Dec): the home-screen widget, the lock-screen budget bar, and Settings with bank notifications being read.
-
-<img src="docs/real-user/widget.png" alt="Home-screen widget" width="220"> <img src="docs/real-user/lock-screen.png" alt="Lock-screen budget notification" width="220"> <img src="docs/real-user/settings.png" alt="Settings with bank-notification reading on" width="220">
+<img src="docs/real-user/records.jpeg" alt="Real user's Records screen" width="190"> <img src="docs/real-user/widget.png" alt="Home-screen widget" width="190"> <img src="docs/real-user/lock-screen.png" alt="Lock-screen budget notification" width="190"> <img src="docs/real-user/settings.png" alt="Settings with bank-notification reading on" width="190">
 
 Our chat with the user (shared with their permission): the invitation, installing the APK, and their feedback. They liked the lock-screen budget and automatic recording, and asked for a warning before going over the daily budget, which is on our roadmap.
 
