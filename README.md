@@ -1,21 +1,57 @@
 # CukupAI
 
-**Your financial lifeline for everyday life.** Don't just track your money. Understand how long it can support your life.
+**Know what you can spend today, before the allowance runs out.**
 
-CukupAI helps university students in Malaysia see how many days their money will last, what they can safely spend today, and what happens *before* they make a purchase. They talk to **Milo**, a voice and chat assistant, in Chinese, English, Malay or a mix.
+CukupAI is an AI money buddy for university students in Malaysia. It tracks spending for you (bank alerts, voice or chat), works out how many days your money will last, and tells you what you can safely spend today. Built for ILMUcode: Jom Bina 2026.
+
+## Try it
+
+| | |
+| --- | --- |
+| **Android app** (full features) | [Download the latest APK](https://github.com/Moyu0717/CukupAi/releases/latest) |
+| **Web app** | https://cukup-ai.vercel.app |
+
+Sign up with any email and password (no email confirmation), then fill in the 30-second setup.
+
+### Install the Android app
+
+1. On an Android phone, open the [latest release](https://github.com/Moyu0717/CukupAi/releases/latest) and download `CukupAI.apk`.
+2. Open the file. If asked, allow your browser to "Install unknown apps".
+3. Open CukupAI, sign up and finish setup.
+4. Bank alerts: **Settings → Notifications → Read bank notifications**, then allow CukupAI under Android's *Notification access*. Pick your bank and e-wallet apps under **Apps to read**.
+5. Widget: long-press your home screen → Widgets → CukupAI.
+
+No real payment needed to try it: **Settings → Notifications → Simulate a bank notification (demo)**.
 
 ## What it does
 
-- **Financial Lifeline**: a day-by-day cash-flow projection until the next allowance or PTPTN. It shows safe-to-spend, the first risk day and the first day the money runs out.
-- **Milo**: say "下星期去 KL 比赛，大概 RM150" and Milo turns it into a planned event. Every change is shown on a confirm card, with its effect on safe-to-spend, before anything is saved.
-- **What-if**: "如果我现在买 RM100 的鞋呢？" runs a simulation, comparing a friend paying back on time with paying late, without touching real records.
+- **Today's budget + Lifeline**: a day-by-day projection until the next allowance or PTPTN, with today's safe-to-spend amount and the first day the money would run out.
+- **Automatic bank alerts (Android)**: reads notifications only from the bank and e-wallet apps you pick (TNG eWallet, GX Bank, Maybank, …) and turns them into records: one tap to confirm, or fully automatic. Transfers between your own accounts don't count as spending.
+- **Mochi, your AI buddy**: say or type "I spent RM2 just now" in English, BM, Chinese or a mix. Mochi asks for anything missing and shows a confirm card before saving. Three personalities: gentle bestie, cheeky friend, strict coach.
+- **What-if**: try a purchase before you make it and see whether you would run out before the allowance.
+- **Planner**: semester dates, public holidays (by state), birthdays and planned events are all counted in the Lifeline. The academic calendar can be read from a photo.
+- **Always in sight**: a lock-screen notification bar and a home-screen widget show what is left today.
 - **Pending money**: money friends owe you is tracked but never counted as cash until it arrives.
+- English, Bahasa Melayu and 中文 throughout.
+
+## Repository layout
+
+| Folder | What is in it |
+| --- | --- |
+| `src/` | Next.js web app and the API (`src/app/api`), plus the Lifeline engine and tests (`src/lib`) |
+| `mobile/` | Android app (Expo / React Native): screens, widget, and the native notification listener (`mobile/modules/installed-apps`) |
+| `supabase/` | Database schema, functions and migrations |
+| `client/` | Typed API client shared with the frontend |
+| `public/` | Web icons and images |
+| `docs/` | Plans and development log |
+| `design-reference/` | UI reference images |
+| `mocks/`, `scripts/` | Sample API responses and developer scripts |
 
 ## Responsible AI
 
 - **The LLM never does the maths.** It only turns sentences into structured tool calls. Every amount, date and balance is computed by deterministic, tested code (`src/lib/lifeline.ts`).
 - **Confirm before write.** Nothing reaches the database until the user confirms it on screen.
-- **Ask, don't guess.** If a date, amount or payment status is missing, Milo asks.
+- **Ask, don't guess.** If a date, amount or payment status is missing, Mochi asks.
 - **Pending ≠ cash.** Expected money is used only in clearly labelled scenarios.
 - **Privacy.** Row-level security isolates each user's data, and users can wipe their own data (`DELETE /api/me`). No bank passwords, no payments, no transfers.
 
@@ -61,8 +97,8 @@ All endpoints need `Authorization: Bearer <Supabase access token>`. Amounts are 
 | GET/POST | `/api/transactions` · PATCH/DELETE `/api/transactions/:id` | Spending and income (PATCH fixes a wrong amount/category/date atomically) |
 | GET/POST | `/api/events` · PATCH/DELETE `/api/events/:id` | Future plans |
 | GET/POST | `/api/receivables` · POST `/api/receivables/:id/settle` · DELETE `/api/receivables/:id` | Money owed to you (delete drops the reminder; received money stays) |
-| POST | `/api/chat` | Talk to Milo → proposed actions or a simulation; optional `persona` (`gentle` / `sassy` / `coach`) |
-| POST | `/api/actions/:id/confirm` · `/reject` | Confirm or reject Milo's proposal |
+| POST | `/api/chat` | Talk to Mochi (the buddy) → proposed actions or a simulation; optional `persona` (`gentle` / `sassy` / `coach`) |
+| POST | `/api/actions/:id/confirm` · `/reject` | Confirm or reject the buddy's proposal |
 | POST | `/api/transcribe` | Audio (`audio` form field) → text |
 | GET | `/api/cron/keepalive` | Daily Vercel Cron ping so the free Supabase project is never paused |
 | GET | `/api/today` | Today's allowance, spent, left, status + ready-made notification text (widget / ongoing notification / lock screen) |
@@ -90,12 +126,12 @@ Password reset: the Supabase Auth redirect allowlist must include `https://cukup
 
 ## Known limitations
 
-- Single currency (RM), single cash balance. No bank integration: transactions are entered by voice, chat or by hand.
+- Single currency (RM), single cash balance. No direct bank connection: transactions come from Android bank/e-wallet notifications, voice, chat or manual entry.
 - The planning window ends at the next income date. If none is set, a 14-day estimate is used and labelled.
 - The habit model is plain statistics over the last 60 days (no AI), blended with the user's own estimate until there is a week of data.
 - Reading notifications only works on Android. iOS does not allow it.
 - Holidays come from officeholidays.com iCal feeds (cached for a day). If the feed is down, those days count as normal days.
-- Edits by voice: Milo can delete a wrong transaction ("delete my last one"), cancel a plan by name, add yearly items and delete pending-money reminders — all through the same confirm card. Manual edits are on the Records and Planner pages.
+- Edits by voice: Mochi can delete a wrong transaction ("delete my last one"), cancel a plan by name, add yearly items and delete pending-money reminders — all through the same confirm card. Manual edits are on the Records and Planner pages.
 
 ## Roadmap
 
