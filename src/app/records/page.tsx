@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BottomNav, Card, Pill, PreviewBanner, rm, Loading, ErrorNote, Button } from "@/components/ui";
 import { SegTabs } from "@/components/SegTabs";
@@ -84,6 +84,9 @@ function RecordsInner() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState<PendingAction[] | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [simResult, setSimResult] = useState<{ sent: string; status: string } | null>(null);
+  // cycle through the demo samples in order; index 4 is the TAC one, never sent
+  const simIndex = useRef(0);
 
   const loadPending = async () => {
     if (previewMode) {
@@ -138,12 +141,31 @@ function RecordsInner() {
     }
   };
 
+  // The four demo texts the button cycles through, matching src/lib/notify.ts
+  // SAMPLE_NOTIFICATIONS (index 4, the TAC one, is deliberately not offered).
+  const SIM_SAMPLES = [
+    "You have paid RM8.50 to ZUS COFFEE UTEM.",
+    "You've spent RM23.90 at GRABFOOD on 02 Dec.",
+    "RM12.00 paid for your Grab ride to Melaka Sentral.",
+    "You have received RM50.00 from ALI BIN AHMAD.",
+  ];
+
   const simulateAlert = async () => {
     setActionBusy("simulate");
     setError("");
+    const i = simIndex.current % SIM_SAMPLES.length;
+    simIndex.current = i + 1;
+    const sent = SIM_SAMPLES[i];
     try {
-      await simulateBankAlert(Math.floor(Math.random() * 5));
+      const res = await simulateBankAlert(i);
+      const verdict =
+        res.status === "recorded" ? (malay ? "→ direkodkan secara automatik" : "→ recorded automatically")
+        : res.status === "proposed" ? (malay ? "→ menunggu anda sahkan" : "→ waiting for you to confirm")
+        : res.status === "duplicate" ? (malay ? "→ pendua, diabaikan" : "→ duplicate")
+        : (malay ? "→ diabaikan" : "→ ignored");
+      setSimResult({ sent: `${sent} ${verdict}`, status: res.status });
       await loadPending();
+      await loadAll();
     } catch (err) {
       const e2 = err as Error & { status?: number };
       setError(e2.status === 429 ? (malay ? "Terlalu banyak permintaan, cuba lagi sebentar" : "Too many requests, try again in a minute") : e2.message || (malay ? "Tidak dapat simulasi." : "Could not simulate."));
@@ -525,6 +547,11 @@ function RecordsInner() {
               ? actionBusy === "simulate" ? "Menghantar…" : "Simulasi amaran bank"
               : actionBusy === "simulate" ? "Sending…" : "Simulate a bank alert"}
           </button>
+        )}
+        {simResult && !previewMode && (tab === "all" || tab === "confirm") && (
+          <p className="mt-1 px-1 text-[11.5px] leading-relaxed text-ink-soft">
+            {malay ? `Dihantar: ${simResult.sent}` : `Sent: ${simResult.sent}`}
+          </p>
         )}
         {showBank && (
           <div className="mt-4 animate-fade">

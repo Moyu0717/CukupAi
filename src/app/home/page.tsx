@@ -62,7 +62,7 @@ const STATUS_LABEL: Record<TodayBudgetStatus, { malay: string; english: string }
 
 export default function HomePage() {
   const router = useRouter();
-  const { state, loading, error, previewMode, refresh, signOut, malay } = useApp();
+  const { state, loading, error, previewMode, refresh, malay } = useApp();
   const [pendingCount, setPendingCount] = useState(0);
   const [greetingWord, setGreetingWord] = useState("");
   useEffect(() => { setGreetingWord(greeting(malay)); }, [malay]);
@@ -96,9 +96,11 @@ export default function HomePage() {
   if (loading) return <Loading label="Reading your lifeline…" />;
   if (error) return <div className="paper-texture min-h-dvh px-5"><ErrorNote message={error} onRetry={() => void refresh()} /></div>;
   if (!state) {
+    // no session — go straight to the welcome/sign-in flow
+    router.replace("/welcome");
     return (
       <div className="paper-texture min-h-dvh px-5">
-        <ErrorNote message="Not signed in." onRetry={() => { signOut(); router.replace("/welcome"); }} />
+        <Loading label={malay ? "Menuju log masuk…" : "Taking you to sign in…"} />
       </div>
     );
   }

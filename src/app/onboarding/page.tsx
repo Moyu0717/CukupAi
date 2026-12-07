@@ -140,7 +140,7 @@ export default function Onboarding() {
               <div className="animate-fade">
                 <h1 className="text-[20px] font-extrabold tracking-tight text-ink">Emergency reserve</h1>
                 <p className="mt-1.5 text-[13px] text-ink-soft">
-                  An amount you keep untouched for emergencies. Milo keeps it out of safe-to-spend.
+                  An amount you keep untouched for emergencies. Mochi keeps it out of safe-to-spend.
                 </p>
                 <input
                   autoFocus

@@ -44,6 +44,14 @@ export default function Welcome() {
         <Button onClick={start} className="w-full py-3.5">
           Get Started <span aria-hidden>→</span>
         </Button>
+        <a
+          href="https://github.com/Moyu0717/CukupAi/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 block w-full text-center text-[12.5px] text-forest underline"
+        >
+          Full features on the Android app: download APK
+        </a>
         <button
           onClick={() => router.push("/signin")}
           className="mt-4 w-full py-2 text-center text-[13.5px] font-medium text-ink-soft transition-colors hover:text-ink"

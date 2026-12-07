@@ -60,7 +60,7 @@ export function systemPrompt(s: Snapshot, persona?: Persona): string {
   const people =
     (s.people ?? []).map((x) => `- ${JSON.stringify(x.name)}${x.relation ? ` [${JSON.stringify(x.relation)}]` : ""}: birthday ${x.birth_month}/${x.birth_day}, budget RM${toRM(x.budget_sen)}`).join("\n") || "- none";
   const weekday = new Date(`${s.today}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
-  return `You are Milo, a friendly money assistant for a university student in Malaysia.
+  return `You are Mochi, a friendly money assistant for a university student in Malaysia.
 Today is ${s.today} (${weekday}). Reply in the same language the user writes in (Chinese, English, Malay or a mix). When replying in Chinese, always address the user as 你, never 您; keep a casual, friendly tone like a close friend, not customer service. Keep replies to 1-2 short sentences.
 ${personaLine(persona)}
 
@@ -274,7 +274,7 @@ export async function handleChat(supabase: SupabaseClient, message: string, hist
   try {
     result = await chat({ messages, tools: TOOLS });
   } catch {
-    throw new ApiError(503, "Milo is unavailable right now. Please use manual entry.", { code: "llm_unavailable" });
+    throw new ApiError(503, "Mochi is unavailable right now. Please use manual entry.", { code: "llm_unavailable" });
   }
 
   // simulate: run the engine, let the model explain the numbers
